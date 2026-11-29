@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import api from '../api/axiosInstance'
+import api, { API_BASE_URL } from '../api/axiosInstance'
 import { validateDocumentUpload } from '../access/maintenanceWorkflow.js'
 
 export default function DocumentUploadModal({
@@ -7,6 +7,7 @@ export default function DocumentUploadModal({
   onClose,
   entityType = 'CALIBRATION_CERTIFICATE',
   entityId,
+  initialDocumentId,
   title = 'Document Attachments',
   onSuccess,
 }) {
@@ -25,20 +26,37 @@ export default function DocumentUploadModal({
       setSuccessMsg('')
       setFile(null)
       setUploadProgress(0)
-      if (entityId) {
+      if (entityId || initialDocumentId) {
         fetchDocuments()
       } else {
         setDocuments([])
       }
     }
-  }, [isOpen, entityType, entityId])
+  }, [isOpen, entityType, entityId, initialDocumentId])
 
   async function fetchDocuments() {
-    if (!entityId) return
     setLoadingDocs(true)
     try {
-      const res = await api.get(`/api/documents/entity/${encodeURIComponent(entityType)}/${encodeURIComponent(entityId)}`)
-      setDocuments(Array.isArray(res.data) ? res.data : [])
+      let docs = []
+      if (entityId) {
+        try {
+          const res = await api.get(`/api/documents/entity/${encodeURIComponent(entityType)}/${encodeURIComponent(entityId)}`)
+          docs = Array.isArray(res.data) ? res.data : []
+        } catch {
+          // Fall back to initialDocumentId if entity documents query yields no results
+        }
+      }
+      if (docs.length === 0 && initialDocumentId) {
+        try {
+          const singleRes = await api.get(`/api/documents/${encodeURIComponent(initialDocumentId)}`)
+          if (singleRes.data && singleRes.data.id) {
+            docs = [singleRes.data]
+          }
+        } catch {
+          // Ignore fallback fetch error
+        }
+      }
+      setDocuments(docs)
     } catch (err) {
       console.warn('Could not load documents for entity', err)
     } finally {
@@ -128,7 +146,8 @@ export default function DocumentUploadModal({
       const res = await api.get(`/api/documents/${doc.id}/access-url`)
       const url = res.data?.accessUrl
       if (url) {
-        window.open(url, '_blank', 'noopener,noreferrer')
+        const fullUrl = url.startsWith('/') ? `${API_BASE_URL}${url}` : url
+        window.open(fullUrl, '_blank', 'noopener,noreferrer')
       } else {
         setError('Could not retrieve access URL for this document.')
       }

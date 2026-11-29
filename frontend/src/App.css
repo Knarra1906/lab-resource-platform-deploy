@@ -116,6 +116,12 @@
   padding: 8px 12px 6px;
 }
 
+.sidebar-section {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+
 /* Collapsible Section Header Button */
 .sidebar-section-toggle {
   width: 100%;
@@ -159,10 +165,13 @@
 
 /* Stacked Full-Width Navigation Links */
 .sidebar-nav .navbar-links {
-  display: flex;
-  flex-direction: column;
+  order: unset !important;
+  display: flex !important;
+  flex-direction: column !important;
+  flex-wrap: nowrap !important;
   gap: 3px;
   width: 100%;
+  margin-top: 4px;
 }
 
 .sidebar-nav .navbar-link {
@@ -639,7 +648,7 @@
 
 .button-primary {
   background: var(--primary);
-  color: #ffffff;
+  color: var(--primary-text, #ffffff);
 }
 
 .button-primary:hover {
@@ -1201,7 +1210,7 @@
   border-radius: 10px;
   border: 1px solid var(--primary);
   background: var(--primary);
-  color: #ffffff;
+  color: var(--primary-text, #ffffff);
   transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
 }
 
@@ -2624,7 +2633,7 @@
 
 .primary-button {
   background: var(--primary);
-  color: #ffffff;
+  color: var(--primary-text, #ffffff);
 }
 
 .primary-button:hover:not(:disabled) {
@@ -2636,6 +2645,31 @@
   opacity: 0.65;
 }
 
+:root[data-theme="dark"] .primary-button,
+:root[data-theme="dark"] .button-primary,
+:root[data-theme="dark"] a.primary-button,
+:root[data-theme="dark"] a.button-primary,
+:root[data-theme="dark"] button.primary-button,
+:root[data-theme="dark"] button.button-primary,
+:root[data-theme="dark"] .auth-submit,
+:root[data-theme="dark"] .register-submit-btn {
+  background: var(--primary) !important;
+  color: #042f2e !important;
+  font-weight: 700 !important;
+}
+
+:root[data-theme="dark"] .primary-button:hover:not(:disabled),
+:root[data-theme="dark"] .button-primary:hover:not(:disabled),
+:root[data-theme="dark"] a.primary-button:hover,
+:root[data-theme="dark"] a.button-primary:hover,
+:root[data-theme="dark"] button.primary-button:hover:not(:disabled),
+:root[data-theme="dark"] button.button-primary:hover:not(:disabled),
+:root[data-theme="dark"] .auth-submit:hover:not(:disabled),
+:root[data-theme="dark"] .register-submit-btn:hover:not(:disabled) {
+  background: var(--primary-hover) !important;
+  color: #042f2e !important;
+}
+
 .secondary-button {
   background: var(--surface-secondary);
   color: var(--text);
@@ -2644,6 +2678,50 @@
 
 .secondary-button:hover {
   border-color: var(--primary);
+}
+
+.secondary-button.active {
+  background: var(--primary);
+  color: var(--primary-text, #ffffff);
+  border-color: var(--primary);
+}
+
+:root[data-theme="dark"] .secondary-button.active {
+  background: var(--primary) !important;
+  color: #042f2e !important;
+  border-color: var(--primary) !important;
+  font-weight: 700 !important;
+}
+
+.secondary-nav-pill {
+  padding: 6px 12px;
+  font-size: 12.5px;
+  font-weight: 600;
+  border-radius: 6px;
+  text-decoration: none;
+  background: var(--surface-secondary);
+  color: var(--primary);
+  border: 1px solid var(--border);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.secondary-nav-pill:hover {
+  background: var(--surface);
+  border-color: var(--primary);
+}
+
+:root[data-theme="dark"] .secondary-nav-pill {
+  background: var(--surface-secondary);
+  color: var(--primary);
+  border-color: var(--border);
+}
+
+:root[data-theme="dark"] .secondary-nav-pill:hover {
+  background: var(--surface);
+  color: var(--primary-hover);
 }
 
 .utilization-summary-grid {
@@ -3532,7 +3610,7 @@
   border: 1px solid var(--primary);
   border-radius: 10px;
   background: var(--primary);
-  color: #ffffff;
+  color: var(--primary-text, #ffffff);
   font-size: 14px;
   font-weight: 700;
   line-height: 1.4;
@@ -3547,7 +3625,7 @@
 .auth-submit:hover:not(:disabled) {
   border-color: var(--primary-hover);
   background: var(--primary-hover);
-  color: #ffffff;
+  color: var(--primary-text, #ffffff);
 }
 
 /* ===== Logout button theme fix ===== */

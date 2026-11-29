@@ -39,6 +39,7 @@ export default function Calibration() {
   // Document modal
   const [docModalOpen, setDocModalOpen] = useState(false)
   const [selectedEntityId, setSelectedEntityId] = useState(null)
+  const [selectedInitialDocId, setSelectedInitialDocId] = useState(null)
   const [selectedEntityType, setSelectedEntityType] = useState('CALIBRATION_CERTIFICATE')
   const [docModalTitle, setDocModalTitle] = useState('')
 
@@ -107,6 +108,7 @@ export default function Calibration() {
   function openCertificateModal(item) {
     setSelectedEntityId(item.equipmentId)
     setSelectedEntityType('CALIBRATION_CERTIFICATE')
+    setSelectedInitialDocId(item.latestCertificateDocumentId || null)
     setDocModalTitle(`Calibration Certificates — ${item.equipmentName}`)
     setDocModalOpen(true)
   }
@@ -405,6 +407,18 @@ export default function Calibration() {
                         {item.latestResult && (
                           <span className="ml-1.5 text-xs font-semibold text-slate-500">({item.latestResult})</span>
                         )}
+                        {item.latestCertificateNumber && (
+                          <div className="text-xs mt-0.5">
+                            <button
+                              type="button"
+                              className="text-indigo-600 dark:text-indigo-400 hover:underline inline-flex items-center gap-1 font-mono text-[11px]"
+                              onClick={() => openCertificateModal(item)}
+                              title="View Certificate"
+                            >
+                              📜 {item.latestCertificateNumber}
+                            </button>
+                          </div>
+                        )}
                       </td>
                       <td className="py-3 px-4 text-slate-700 dark:text-slate-300 font-medium whitespace-nowrap">
                         {item.nextDueDate || '—'}
@@ -573,6 +587,7 @@ export default function Calibration() {
         onClose={() => setDocModalOpen(false)}
         entityType={selectedEntityType}
         entityId={selectedEntityId}
+        initialDocumentId={selectedInitialDocId}
         title={docModalTitle}
         onSuccess={() => {
           fetchOverview()

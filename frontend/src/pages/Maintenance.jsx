@@ -672,38 +672,14 @@ export default function Maintenance() {
         <div style={{ marginLeft: 'auto', display: 'flex', gap: '8px', paddingBottom: '4px', flexWrap: 'wrap' }}>
           <Link
             to="/calibration"
-            style={{
-              padding: '6px 12px',
-              fontSize: '12.5px',
-              fontWeight: 600,
-              borderRadius: '6px',
-              textDecoration: 'none',
-              background: 'var(--surface-muted, #f1f5f9)',
-              color: 'var(--primary)',
-              border: '1px solid var(--border)',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '4px',
-            }}
+            className="secondary-nav-pill"
           >
             🎯 Calibration Tracking
           </Link>
           {(isTechnician || isStaff) && (
             <Link
               to="/my-tasks"
-              style={{
-                padding: '6px 12px',
-                fontSize: '12.5px',
-                fontWeight: 600,
-                borderRadius: '6px',
-                textDecoration: 'none',
-                background: 'var(--surface-muted, #f1f5f9)',
-                color: 'var(--primary)',
-                border: '1px solid var(--border)',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '4px',
-              }}
+              className="secondary-nav-pill"
             >
               📋 My Tasks
             </Link>
@@ -711,19 +687,7 @@ export default function Maintenance() {
           {isStaff && (
             <Link
               to="/technicians"
-              style={{
-                padding: '6px 12px',
-                fontSize: '12.5px',
-                fontWeight: 600,
-                borderRadius: '6px',
-                textDecoration: 'none',
-                background: 'var(--surface-muted, #f1f5f9)',
-                color: 'var(--primary)',
-                border: '1px solid var(--border)',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '4px',
-              }}
+              className="secondary-nav-pill"
             >
               👷 Technicians Workload
             </Link>

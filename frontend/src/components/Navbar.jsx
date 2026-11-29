@@ -350,130 +350,131 @@ export default function Navbar() {
         </div>
 
         <nav className="sidebar-nav" aria-label="Main navigation">
-          <button
-            type="button"
-            className="sidebar-section-toggle"
-            onClick={() => toggleSection('main')}
-            aria-expanded={!collapsedSections.main}
-          >
-            <span>Navigation</span>
-            <span
-              className={`sidebar-section-arrow ${collapsedSections.main ? 'collapsed' : ''}`}
-              aria-hidden="true"
+          <div className="sidebar-section">
+            <button
+              type="button"
+              className="sidebar-section-toggle"
+              onClick={() => toggleSection('main')}
+              aria-expanded={!collapsedSections.main}
             >
-              ▼
-            </span>
-          </button>
+              <span>Navigation</span>
+              <span
+                className={`sidebar-section-arrow ${collapsedSections.main ? 'collapsed' : ''}`}
+                aria-hidden="true"
+              >
+                ▼
+              </span>
+            </button>
 
-          {!collapsedSections.main && (
-            <div className="navbar-links">
-              <NavLink to="/" end className={navLinkClass} onClick={closeDrawer}>
-                <span className="sidebar-link-icon" aria-hidden="true">
-                  {ROUTE_ICONS['/']}
-                </span>
-                <span className="sidebar-link-text">Home</span>
-              </NavLink>
+            {!collapsedSections.main && (
+              <div className="navbar-links">
+                <NavLink to="/" end className={navLinkClass} onClick={closeDrawer}>
+                  <span className="sidebar-link-icon" aria-hidden="true">
+                    {ROUTE_ICONS['/']}
+                  </span>
+                  <span className="sidebar-link-text">Home</span>
+                </NavLink>
 
-              {!isAuthenticated ? (
-                <>
-                  <NavLink to="/login" className={navLinkClass} onClick={closeDrawer}>
-                    <span className="sidebar-link-icon" aria-hidden="true">
-                      {ROUTE_ICONS['/login']}
-                    </span>
-                    <span className="sidebar-link-text">Login</span>
-                  </NavLink>
-                  <NavLink to="/register" className={navLinkClass} onClick={closeDrawer}>
-                    <span className="sidebar-link-icon" aria-hidden="true">
-                      {ROUTE_ICONS['/register']}
-                    </span>
-                    <span className="sidebar-link-text">Register</span>
-                  </NavLink>
-                  <NavLink to="/register-institution" className={navLinkClass} onClick={closeDrawer}>
-                    <span className="sidebar-link-icon" aria-hidden="true">
-                      {ROUTE_ICONS['/register-institution']}
-                    </span>
-                    <span className="sidebar-link-text">Register Institution</span>
-                  </NavLink>
-                </>
-              ) : (
-                <>
-                  {roleNavigation.map((item) => (
-                    <NavLink
-                      to={item.to}
-                      className={navLinkClass}
-                      key={item.to}
-                      onClick={closeDrawer}
-                    >
+                {!isAuthenticated ? (
+                  <>
+                    <NavLink to="/login" className={navLinkClass} onClick={closeDrawer}>
                       <span className="sidebar-link-icon" aria-hidden="true">
-                        {ROUTE_ICONS[item.to] || '📌'}
+                        {ROUTE_ICONS['/login']}
                       </span>
-                      <span className="sidebar-link-text">{item.label}</span>
+                      <span className="sidebar-link-text">Login</span>
                     </NavLink>
-                  ))}
-
-                  {canViewWorkOrders(user?.roles) && (
-                    <NavLink to="/calibration" className={navLinkClass} onClick={closeDrawer}>
+                    <NavLink to="/register" className={navLinkClass} onClick={closeDrawer}>
                       <span className="sidebar-link-icon" aria-hidden="true">
-                        {ROUTE_ICONS['/calibration']}
+                        {ROUTE_ICONS['/register']}
                       </span>
-                      <span className="sidebar-link-text">Calibration</span>
+                      <span className="sidebar-link-text">Register</span>
                     </NavLink>
-                  )}
-
-                  {canAccessMyTasks(user?.roles) && (
-                    <NavLink to="/my-tasks" className={navLinkClass} onClick={closeDrawer}>
+                    <NavLink to="/register-institution" className={navLinkClass} onClick={closeDrawer}>
                       <span className="sidebar-link-icon" aria-hidden="true">
-                        {ROUTE_ICONS['/my-tasks']}
+                        {ROUTE_ICONS['/register-institution']}
                       </span>
-                      <span className="sidebar-link-text">My Tasks</span>
+                      <span className="sidebar-link-text">Register Institution</span>
                     </NavLink>
-                  )}
-
-                  {canViewTechnicianWorkload(user?.roles) && (
-                    <NavLink to="/technicians" className={navLinkClass} onClick={closeDrawer}>
-                      <span className="sidebar-link-icon" aria-hidden="true">
-                        {ROUTE_ICONS['/technicians']}
-                      </span>
-                      <span className="sidebar-link-text">Technicians</span>
-                    </NavLink>
-                  )}
-
-                  <NavLink to="/notifications" className={navLinkClass} onClick={closeDrawer}>
-                    <span className="sidebar-link-icon" aria-hidden="true">
-                      {ROUTE_ICONS['/notifications']}
-                    </span>
-                    <span className="sidebar-link-text" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
-                      <span>Notifications</span>
-                      {formatUnreadCount(unreadCount) && (
-                        <span
-                          style={{
-                            background: '#ef4444',
-                            color: '#ffffff',
-                            fontSize: '0.7rem',
-                            fontWeight: 700,
-                            borderRadius: 10,
-                            padding: '1px 6px',
-                            marginLeft: 8,
-                          }}
-                        >
-                          {formatUnreadCount(unreadCount)}
+                  </>
+                ) : (
+                  <>
+                    {roleNavigation.map((item) => (
+                      <NavLink
+                        to={item.to}
+                        className={navLinkClass}
+                        key={item.to}
+                        onClick={closeDrawer}
+                      >
+                        <span className="sidebar-link-icon" aria-hidden="true">
+                          {ROUTE_ICONS[item.to] || '📌'}
                         </span>
-                      )}
-                    </span>
-                  </NavLink>
-                </>
-              )}
-            </div>
-          )}
+                        <span className="sidebar-link-text">{item.label}</span>
+                      </NavLink>
+                    ))}
+
+                    {canViewWorkOrders(user?.roles) && (
+                      <NavLink to="/calibration" className={navLinkClass} onClick={closeDrawer}>
+                        <span className="sidebar-link-icon" aria-hidden="true">
+                          {ROUTE_ICONS['/calibration']}
+                        </span>
+                        <span className="sidebar-link-text">Calibration</span>
+                      </NavLink>
+                    )}
+
+                    {canAccessMyTasks(user?.roles) && (
+                      <NavLink to="/my-tasks" className={navLinkClass} onClick={closeDrawer}>
+                        <span className="sidebar-link-icon" aria-hidden="true">
+                          {ROUTE_ICONS['/my-tasks']}
+                        </span>
+                        <span className="sidebar-link-text">My Tasks</span>
+                      </NavLink>
+                    )}
+
+                    {canViewTechnicianWorkload(user?.roles) && (
+                      <NavLink to="/technicians" className={navLinkClass} onClick={closeDrawer}>
+                        <span className="sidebar-link-icon" aria-hidden="true">
+                          {ROUTE_ICONS['/technicians']}
+                        </span>
+                        <span className="sidebar-link-text">Technicians</span>
+                      </NavLink>
+                    )}
+
+                    <NavLink to="/notifications" className={navLinkClass} onClick={closeDrawer}>
+                      <span className="sidebar-link-icon" aria-hidden="true">
+                        {ROUTE_ICONS['/notifications']}
+                      </span>
+                      <span className="sidebar-link-text" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
+                        <span>Notifications</span>
+                        {formatUnreadCount(unreadCount) && (
+                          <span
+                            style={{
+                              background: '#ef4444',
+                              color: '#ffffff',
+                              fontSize: '0.7rem',
+                              fontWeight: 700,
+                              borderRadius: 10,
+                              padding: '1px 6px',
+                              marginLeft: 8,
+                            }}
+                          >
+                            {formatUnreadCount(unreadCount)}
+                          </span>
+                        )}
+                      </span>
+                    </NavLink>
+                  </>
+                )}
+              </div>
+            )}
+          </div>
 
           {isAuthenticated && (
-            <>
+            <div className="sidebar-section" style={{ marginTop: 14 }}>
               <button
                 type="button"
                 className="sidebar-section-toggle"
                 onClick={() => toggleSection('billing')}
                 aria-expanded={!collapsedSections.billing}
-                style={{ marginTop: 14 }}
               >
                 <span>Billing & Costs</span>
                 <span
@@ -539,7 +540,7 @@ export default function Navbar() {
                   )}
                 </div>
               )}
-            </>
+            </div>
           )}
         </nav>
 

@@ -987,6 +987,11 @@ export default function Bookings() {
                 ? 'No booking records are currently available.'
                 : 'Try changing your search or status filter.'}
             </p>
+            {bookings.length === 0 && (
+              <Link to="/equipment" className="primary-button" style={{ marginTop: 14 }}>
+                Browse Equipment & Reserve
+              </Link>
+            )}
           </div>
         ) : (
           <>

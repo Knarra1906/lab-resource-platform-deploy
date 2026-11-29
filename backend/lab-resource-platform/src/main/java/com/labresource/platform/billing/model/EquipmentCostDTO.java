@@ -1,5 +1,6 @@
 package com.labresource.platform.billing.model;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -26,4 +27,14 @@ public class EquipmentCostDTO {
     private BigDecimal unassignedCost;
     private BigDecimal totalUsageCost;
     private BigDecimal maintenanceCost;
+
+    @JsonProperty("internalUsageCost")
+    public BigDecimal getInternalUsageCost() {
+        return internalCost;
+    }
+
+    @JsonProperty("externalUsageCost")
+    public BigDecimal getExternalUsageCost() {
+        return externalCost;
+    }
 }

@@ -252,7 +252,8 @@ INSERT INTO equipment_downtime_logs (id, equipment_id, work_order_id, start_time
 INSERT INTO stored_documents (id, entity_type, entity_id, file_name, file_type, file_size, file_reference, uploaded_by, created_at, updated_at) VALUES
     (1, 'CALIBRATION_CERTIFICATE', 1, 'CAL-KEY-2026-0891-Cert.pdf', 'application/pdf', 245120, '/documents/calibration/cal-key-2026-0891.pdf', 8, NOW() - INTERVAL '30 days', NOW() - INTERVAL '30 days'),
     (2, 'EQUIPMENT_MANUAL', 1, 'Confocal_Microscope_User_Manual.pdf', 'application/pdf', 8421000, '/documents/manuals/confocal-manual.pdf', 7, NOW() - INTERVAL '25 days', NOW() - INTERVAL '25 days'),
-    (3, 'MAINTENANCE_REPORT', 2, 'WO-2026-000002-ServiceReport.pdf', 'application/pdf', 184500, '/documents/maintenance/wo-2026-000002.pdf', 8, NOW() - INTERVAL '4 days', NOW() - INTERVAL '4 days');
+    (3, 'MAINTENANCE_REPORT', 2, 'WO-2026-000002-ServiceReport.pdf', 'application/pdf', 184500, '/documents/maintenance/wo-2026-000002.pdf', 8, NOW() - INTERVAL '4 days', NOW() - INTERVAL '4 days'),
+    (4, 'CALIBRATION_CERTIFICATE', 2, 'CAL-KEY-2026-0891-Cert.pdf', 'application/pdf', 245120, '/documents/calibration/cal-key-2026-0891.pdf', 8, NOW() - INTERVAL '30 days', NOW() - INTERVAL '30 days');
 
 -- 23. Calibration Records (VALID, DUE_SOON, EXPIRED states)
 INSERT INTO calibration_records (id, equipment_id, calibration_date, next_due_date, scheduled_date, result, status, assigned_to, certificate_number, certificate_document_id, certificate_reference, work_order_id, notes, created_at) VALUES

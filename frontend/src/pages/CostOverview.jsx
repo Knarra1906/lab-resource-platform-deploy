@@ -93,12 +93,12 @@ export default function CostOverview() {
   // Equipment Cost data
   const [equipmentCosts, setEquipmentCosts] = useState([])
   const [loadingEquipment, setLoadingEquipment] = useState(true)
+  const [equipmentError, setEquipmentError] = useState('')
 
   // Department Allocation data
-  const [departmentData, setDepartmentData] = useState({ allocations: [], totalInstitutionalCost: 0, unallocatedCost: 0 })
+  const [departmentData, setDepartmentData] = useState({ allocations: [], totalInstitutionalCost: 0, unallocatedCost: 0, grandTotalCost: 0 })
   const [loadingDepartment, setLoadingDepartment] = useState(true)
-
-  const [error, setError] = useState('')
+  const [departmentError, setDepartmentError] = useState('')
 
   // Load institutions if SYSTEM_ADMIN
   useEffect(() => {
@@ -117,7 +117,7 @@ export default function CostOverview() {
 
   const fetchEquipmentCosts = useCallback(async () => {
     setLoadingEquipment(true)
-    setError('')
+    setEquipmentError('')
     try {
       const params = {}
       if (fromDate) {
@@ -134,7 +134,7 @@ export default function CostOverview() {
       setEquipmentCosts(Array.isArray(res.data) ? res.data : [])
     } catch (err) {
       console.error('Failed to load equipment costs', err)
-      setError('Unable to load equipment costs.')
+      setEquipmentError('Unable to load equipment costs.')
     } finally {
       setLoadingEquipment(false)
     }
@@ -142,7 +142,7 @@ export default function CostOverview() {
 
   const fetchDepartmentAllocations = useCallback(async () => {
     setLoadingDepartment(true)
-    setError('')
+    setDepartmentError('')
     try {
       const params = {}
       if (fromDate) {
@@ -156,19 +156,22 @@ export default function CostOverview() {
       if (institutionId) params.institutionId = institutionId
 
       const res = await api.get('/api/billing/allocations/department', { params })
-      setDepartmentData(res.data || { allocations: [], totalInstitutionalCost: 0, unallocatedCost: 0 })
+      setDepartmentData(res.data || { allocations: [], totalInstitutionalCost: 0, unallocatedCost: 0, grandTotalCost: 0 })
     } catch (err) {
       console.error('Failed to load department allocations', err)
-      setError('Unable to load department allocations.')
+      setDepartmentError('Unable to load department allocations.')
     } finally {
       setLoadingDepartment(false)
     }
   }, [fromDate, toDate, institutionId])
 
   useEffect(() => {
+    if (isSysAdmin && !institutionId) {
+      return
+    }
     fetchEquipmentCosts()
     fetchDepartmentAllocations()
-  }, [fetchEquipmentCosts, fetchDepartmentAllocations])
+  }, [isSysAdmin, institutionId, fetchEquipmentCosts, fetchDepartmentAllocations])
 
   return (
     <div className="page-container" style={{ maxWidth: 1250, margin: '0 auto', padding: '24px 16px' }}>
@@ -258,12 +261,6 @@ export default function CostOverview() {
         )}
       </div>
 
-      {error && (
-        <div className="alert alert-danger" style={{ marginBottom: 20, padding: 12, borderRadius: 6, background: '#fee2e2', color: '#991b1b' }}>
-          {error}
-        </div>
-      )}
-
       {/* Tabs */}
       <div style={{ display: 'flex', gap: 8, borderBottom: '1px solid var(--border-color, #e2e8f0)', marginBottom: 20 }}>
         <button
@@ -303,6 +300,19 @@ export default function CostOverview() {
       {/* TAB 1: Equipment Costs */}
       {activeTab === 'EQUIPMENT' && (
         <div>
+          {equipmentError && (
+            <div className="alert alert-danger" style={{ marginBottom: 20, padding: 12, borderRadius: 6, background: '#fee2e2', color: '#991b1b', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span>{equipmentError}</span>
+              <button
+                type="button"
+                onClick={fetchEquipmentCosts}
+                style={{ cursor: 'pointer', background: 'none', border: 'none', color: '#991b1b', fontWeight: 600, textDecoration: 'underline' }}
+              >
+                Retry
+              </button>
+            </div>
+          )}
+
           {/* Chart */}
           <CostBarChart items={equipmentCosts} />
 
@@ -345,10 +355,10 @@ export default function CostOverview() {
                           </div>
                         </td>
                         <td style={{ padding: '12px 16px', textAlign: 'right', fontSize: '0.9rem', whiteSpace: 'nowrap' }}>
-                          {formatAmount(item.internalUsageCost)}
+                          {formatAmount(item.internalCost ?? item.internalUsageCost)}
                         </td>
                         <td style={{ padding: '12px 16px', textAlign: 'right', fontSize: '0.9rem', whiteSpace: 'nowrap' }}>
-                          {formatAmount(item.externalUsageCost)}
+                          {formatAmount(item.externalCost ?? item.externalUsageCost)}
                         </td>
                         <td style={{ padding: '12px 16px', textAlign: 'right', fontWeight: 700, color: '#0284c7', whiteSpace: 'nowrap' }}>
                           {formatAmount(item.totalUsageCost)}
@@ -369,8 +379,21 @@ export default function CostOverview() {
       {/* TAB 2: Department Allocations */}
       {activeTab === 'DEPARTMENT' && (
         <div>
+          {departmentError && (
+            <div className="alert alert-danger" style={{ marginBottom: 20, padding: 12, borderRadius: 6, background: '#fee2e2', color: '#991b1b', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span>{departmentError}</span>
+              <button
+                type="button"
+                onClick={fetchDepartmentAllocations}
+                style={{ cursor: 'pointer', background: 'none', border: 'none', color: '#991b1b', fontWeight: 600, textDecoration: 'underline' }}
+              >
+                Retry
+              </button>
+            </div>
+          )}
+
           {/* Unallocated charges warning if any */}
-          {Number(departmentData?.unallocatedCost || 0) > 0 && (
+          {Number(departmentData?.unallocated?.totalCost ?? departmentData?.unallocatedCost ?? 0) > 0 && (
             <div style={{
               background: '#fff7ed',
               border: '1px solid #fdba74',
@@ -385,7 +408,7 @@ export default function CostOverview() {
                 <span style={{ fontSize: '1.25rem' }}>⚠️</span>
                 <div>
                   <div style={{ fontWeight: 600, color: '#9a3412', fontSize: '0.9rem' }}>
-                    Unallocated Charges Detected: {formatAmount(departmentData.unallocatedCost)}
+                    Unallocated Charges Detected: {formatAmount(departmentData?.unallocated?.totalCost ?? departmentData?.unallocatedCost)}
                   </div>
                   <small style={{ color: '#c2410c' }}>
                     Some usage charges belong to users without an assigned department.
@@ -410,8 +433,8 @@ export default function CostOverview() {
               <div style={{ fontSize: '0.85rem', color: 'var(--text-muted, #64748b)', fontWeight: 600, textTransform: 'uppercase' }}>
                 Total Institutional Spend
               </div>
-              <div style={{ fontSize: '1.5rem', fontWeight: 700, color: '#0f172a', marginTop: 4 }}>
-                {formatAmount(departmentData.totalInstitutionalCost)}
+              <div style={{ fontSize: '1.5rem', fontWeight: 700, color: 'var(--text, #0f172a)', marginTop: 4 }}>
+                {formatAmount(departmentData?.grandTotalCost ?? departmentData?.totalInstitutionalCost ?? 0)}
               </div>
             </div>
             <div style={{ textAlign: 'right' }}>

@@ -54,6 +54,10 @@ public class BillingAnalyticsService {
      */
     @Transactional(readOnly = true)
     public List<EquipmentCostDTO> getEquipmentCosts(Long institutionId, Long departmentId, LocalDate startDate, LocalDate endDate) {
+        if (institutionId == null) {
+            return List.of();
+        }
+
         List<Equipment> equipmentList;
         if (departmentId != null) {
             equipmentList = equipmentRepository.findByInstitutionIdAndDepartmentId(institutionId, departmentId);
@@ -101,7 +105,7 @@ public class BillingAnalyticsService {
         }
 
         Map<Long, Department> deptMap = departmentRepository.findByInstitutionId(institutionId).stream()
-                .collect(Collectors.toMap(Department::getId, d -> d));
+                .collect(Collectors.toMap(Department::getId, d -> d, (d1, d2) -> d1));
 
         return equipmentList.stream().map(eq -> {
             List<UsageCharge> eqCharges = chargesByEquip.getOrDefault(eq.getId(), List.of());
@@ -162,6 +166,14 @@ public class BillingAnalyticsService {
      */
     @Transactional(readOnly = true)
     public DepartmentAllocationResponse getDepartmentAllocations(Long institutionId, LocalDate startDate, LocalDate endDate) {
+        if (institutionId == null) {
+            return DepartmentAllocationResponse.builder()
+                    .allocations(List.of())
+                    .unallocated(null)
+                    .grandTotalCost(BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP))
+                    .build();
+        }
+
         List<Department> departments = departmentRepository.findByInstitutionId(institutionId);
 
         LocalDateTime startDt = startDate != null ? startDate.atStartOfDay() : null;
