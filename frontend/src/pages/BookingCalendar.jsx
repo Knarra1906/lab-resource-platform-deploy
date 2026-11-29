@@ -117,7 +117,16 @@ export default function BookingCalendar() {
               next: 'Next',
             }}
             events={events}
-            eventClassNames={(arg) => [getCalendarEventClass(arg.event)]}
+            eventDisplay="block"
+            eventClass={(arg) => `fc-event ${getCalendarEventClass(arg.event)}`}
+            eventClassNames={(arg) => ['fc-event', getCalendarEventClass(arg.event)]}
+            eventDidMount={(info) => {
+              const cls = getCalendarEventClass(info.event)
+              if (cls && info.el) {
+                info.el.classList.add('fc-event', cls)
+                info.el.setAttribute('data-category', cls)
+              }
+            }}
             eventTimeFormat={{ hour: 'numeric', minute: '2-digit', hour12: true }}
             eventClick={({ event }) => setSelectedEvent({
               title: event.title,

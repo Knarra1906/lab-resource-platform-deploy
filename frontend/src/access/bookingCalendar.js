@@ -22,6 +22,7 @@ export function toBookingCalendarEvents(bookings) {
           equipmentId: booking.equipmentId,
           status,
           purpose: booking.purpose || '',
+          ...(booking.type ? { type: booking.type } : {}),
           ...(isExternal ? { isExternal: true, sharingAgreementId: booking.sharingAgreementId } : {}),
         },
       }
@@ -29,24 +30,30 @@ export function toBookingCalendarEvents(bookings) {
 }
 
 export function getCalendarEventClass(event) {
-  const props = event?.extendedProps || {}
+  const props = event?.extendedProps || event || {}
   const status = String(props.status || '').toUpperCase()
+  const type = String(props.type || props.bookingType || props.workOrderType || '').toUpperCase()
   const isExternal = Boolean(
     props.isExternal ||
     props.sharingAgreementId != null ||
     status === 'EXTERNAL_SHARING' ||
-    status === 'SHARING'
+    status === 'SHARING' ||
+    type === 'EXTERNAL_SHARING' ||
+    type === 'SHARING'
   )
   if (isExternal) {
     return 'fc-event-sharing'
   }
   if (
+    type === 'MAINTENANCE' ||
+    type === 'CALIBRATION' ||
     status === 'MAINTENANCE' ||
     status === 'UNDER_MAINTENANCE' ||
     status === 'CALIBRATION' ||
     status === 'CANCELLED' ||
     status === 'REJECTED' ||
-    status === 'OUT_OF_SERVICE'
+    status === 'OUT_OF_SERVICE' ||
+    status === 'NO_SHOW'
   ) {
     return 'fc-event-maintenance'
   }
