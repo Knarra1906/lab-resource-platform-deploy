@@ -4462,3 +4462,197 @@
     box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.2);
   }
 }
+
+/* ===== Booking Calendar 4-Color Semantic Legend & Event Styling ===== */
+.calendar-legend-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 18px;
+  margin-bottom: 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+}
+
+.calendar-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text);
+}
+
+.calendar-legend-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  display: inline-block;
+}
+
+.legend-dot-active {
+  background-color: #0d9488;
+  box-shadow: 0 0 0 2px rgba(13, 148, 136, 0.2);
+}
+
+.legend-dot-pending {
+  background-color: #d97706;
+  box-shadow: 0 0 0 2px rgba(217, 119, 6, 0.2);
+}
+
+.legend-dot-sharing {
+  background-color: #4f46e5;
+  box-shadow: 0 0 0 2px rgba(79, 70, 229, 0.2);
+}
+
+.legend-dot-maintenance {
+  background-color: #e11d48;
+  box-shadow: 0 0 0 2px rgba(225, 29, 72, 0.2);
+}
+
+:root[data-theme="dark"] .legend-dot-active {
+  background-color: #14b8a6;
+  box-shadow: 0 0 0 2px rgba(20, 184, 166, 0.3);
+}
+
+:root[data-theme="dark"] .legend-dot-pending {
+  background-color: #f59e0b;
+  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.3);
+}
+
+:root[data-theme="dark"] .legend-dot-sharing {
+  background-color: #6366f1;
+  box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.3);
+}
+
+:root[data-theme="dark"] .legend-dot-maintenance {
+  background-color: #f43f5e;
+  box-shadow: 0 0 0 2px rgba(244, 63, 94, 0.3);
+}
+
+/* FullCalendar event override classes */
+.fc-theme-standard .fc-event.fc-event-active,
+.fc-event.fc-event-active {
+  background-color: #0d9488 !important;
+  border-color: #0f766e !important;
+  color: #ffffff !important;
+}
+
+.fc-theme-standard .fc-event.fc-event-pending,
+.fc-event.fc-event-pending {
+  background-color: #d97706 !important;
+  border-color: #b45309 !important;
+  color: #ffffff !important;
+}
+
+.fc-theme-standard .fc-event.fc-event-sharing,
+.fc-event.fc-event-sharing {
+  background-color: #4f46e5 !important;
+  border-color: #4338ca !important;
+  color: #ffffff !important;
+}
+
+.fc-theme-standard .fc-event.fc-event-maintenance,
+.fc-event.fc-event-maintenance {
+  background-color: #e11d48 !important;
+  border-color: #be123c !important;
+  color: #ffffff !important;
+}
+
+:root[data-theme="dark"] .fc-theme-standard .fc-event.fc-event-active,
+:root[data-theme="dark"] .fc-event.fc-event-active {
+  background-color: #0f766e !important;
+  border-color: #14b8a6 !important;
+  color: #f0fdfa !important;
+}
+
+:root[data-theme="dark"] .fc-theme-standard .fc-event.fc-event-pending,
+:root[data-theme="dark"] .fc-event.fc-event-pending {
+  background-color: #b45309 !important;
+  border-color: #f59e0b !important;
+  color: #fffbeb !important;
+}
+
+:root[data-theme="dark"] .fc-theme-standard .fc-event.fc-event-sharing,
+:root[data-theme="dark"] .fc-event.fc-event-sharing {
+  background-color: #4338ca !important;
+  border-color: #6366f1 !important;
+  color: #eef2ff !important;
+}
+
+:root[data-theme="dark"] .fc-theme-standard .fc-event.fc-event-maintenance,
+:root[data-theme="dark"] .fc-event.fc-event-maintenance {
+  background-color: #be123c !important;
+  border-color: #f43f5e !important;
+  color: #fff1f2 !important;
+}
+
+.fc-event .fc-event-main {
+  color: inherit !important;
+  padding: 2px 4px !important;
+  font-weight: 550 !important;
+}
+
+/* ===== Remaining Unit Capacity Badge & Selection Banner ===== */
+.capacity-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 9999px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  line-height: 1.4;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+
+.capacity-badge-available {
+  background-color: var(--status-active-bg, #dcfce7);
+  color: var(--status-active, #15803d);
+  border: 1px solid var(--status-active-border, #86efac);
+}
+
+.capacity-badge-unavailable {
+  background-color: var(--status-danger-bg, #ffe4e6);
+  color: var(--status-danger, #be123c);
+  border: 1px solid var(--status-danger-border, #fecdd3);
+}
+
+.capacity-badge-warning {
+  background-color: var(--status-pending-bg, #fef3c7);
+  color: var(--status-pending, #b45309);
+  border: 1px solid var(--status-pending-border, #fde68a);
+}
+
+:root[data-theme="dark"] .capacity-badge-available {
+  background-color: var(--status-active-bg, #052e16);
+  color: var(--status-active, #22c55e);
+  border: 1px solid var(--status-active-border, #166534);
+}
+
+:root[data-theme="dark"] .capacity-badge-unavailable {
+  background-color: var(--status-danger-bg, #4c0519);
+  color: var(--status-danger, #f43f5e);
+  border: 1px solid var(--status-danger-border, #881337);
+}
+
+:root[data-theme="dark"] .capacity-badge-warning {
+  background-color: var(--status-pending-bg, #451a03);
+  color: var(--status-pending, #f59e0b);
+  border: 1px solid var(--status-pending-border, #78350f);
+}
+
+.booking-equipment-capacity-banner {
+  margin-top: 8px;
+  padding: 10px 14px;
+  background: var(--surface-secondary, #f8fafc);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+

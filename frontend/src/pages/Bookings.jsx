@@ -16,6 +16,7 @@ import {
   formatBookingStatus,
   getAvailabilityRequest,
 } from '../access/bookingWorkflow.js'
+import { getEquipmentCapacity } from '../access/equipmentWorkflow.js'
 import { buildBookingPayload } from '../access/bookingDateTime.js'
 import SchedulingRecommendations from '../components/booking/SchedulingRecommendations.jsx'
 import PendingApprovalsQueue from '../components/booking/PendingApprovalsQueue.jsx'
@@ -100,6 +101,48 @@ export default function Bookings() {
   const [previewLoading, setPreviewLoading] = useState(false)
   const [recommendations, setRecommendations] = useState(null)
   const [recommendationsLoading, setRecommendationsLoading] = useState(false)
+
+  const selectedEquipment = useMemo(
+    () => equipment.find((item) => String(item.id) === String(form.equipmentId)) || null,
+    [equipment, form.equipmentId]
+  )
+  const selectedEquipmentCapacity = useMemo(
+    () => getEquipmentCapacity(selectedEquipment),
+    [selectedEquipment]
+  )
+  const [slotAvailability, setSlotAvailability] = useState(null)
+
+  useEffect(() => {
+    if (!form.equipmentId || !form.startTime || !form.endTime) {
+      setSlotAvailability(null)
+      return
+    }
+    if (form.endTime <= form.startTime) {
+      setSlotAvailability(null)
+      return
+    }
+    let active = true
+    const timer = setTimeout(async () => {
+      try {
+        const resp = await api.get('/api/bookings/availability', {
+          params: {
+            equipmentId: form.equipmentId,
+            startTime: form.startTime,
+            endTime: form.endTime,
+          },
+        })
+        if (active && resp.data) {
+          setSlotAvailability(resp.data)
+        }
+      } catch {
+        if (active) setSlotAvailability(null)
+      }
+    }, 300)
+    return () => {
+      active = false
+      clearTimeout(timer)
+    }
+  }, [form.equipmentId, form.startTime, form.endTime])
 
   const loadCounts = useCallback(async () => {
     if (canApproveBookings(user?.roles)) {
@@ -657,16 +700,47 @@ export default function Bookings() {
                   const status = String(
                     item.status || 'UNKNOWN',
                   ).toUpperCase()
+                  const cap = getEquipmentCapacity(item)
 
                   return (
-                      <option key={item.id} value={item.id}>
+                    <option key={item.id} value={item.id}>
                       {item.name || `Equipment #${item.id}`}
                       {' — '}
                       {status.replaceAll('_', ' ')}
+                      {` (${cap.label})`}
                     </option>
                   )
                 })}
               </select>
+
+              {selectedEquipment && (
+                <div className="booking-equipment-capacity-banner" role="region" aria-label="Equipment capacity status">
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text)' }}>
+                        {selectedEquipment.name || `Equipment #${selectedEquipment.id}`}
+                      </span>
+                      <span className={`equipment-status status-badge-${String(selectedEquipment.status || '').toLowerCase()}`} style={{ fontSize: '11px', padding: '2px 8px' }}>
+                        {String(selectedEquipment.status || 'UNKNOWN').replaceAll('_', ' ')}
+                      </span>
+                    </div>
+                    <span className={`capacity-badge ${selectedEquipmentCapacity.badgeClass}`}>
+                      <span aria-hidden="true">{selectedEquipmentCapacity.isAvailable ? '⚡' : '🔒'}</span>
+                      {selectedEquipmentCapacity.label}
+                    </span>
+                  </div>
+                  {slotAvailability && (
+                    <div style={{ marginTop: '8px', paddingTop: '6px', borderTop: '1px solid var(--border)', fontSize: '12.5px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '6px' }}>
+                      <span style={{ fontWeight: 600 }}>Selected Slot Availability:</span>
+                      <span style={{ color: slotAvailability.available ? 'var(--status-active, #15803d)' : 'var(--status-danger, #be123c)', fontWeight: 600 }}>
+                        {slotAvailability.available
+                          ? `✓ Available (${slotAvailability.remainingUnits} of ${slotAvailability.totalUnits} unit${slotAvailability.totalUnits === 1 ? '' : 's'} free)`
+                          : `✕ Conflict: 0 of ${slotAvailability.totalUnits} unit${slotAvailability.totalUnits === 1 ? '' : 's'} free`}
+                      </span>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
 
             <div className="booking-time-grid">

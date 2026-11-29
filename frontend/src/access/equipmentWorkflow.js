@@ -24,6 +24,48 @@ export function getEquipmentPermissions(roles = []) {
   }
 }
 
+export function getEquipmentCapacity(item) {
+  const rawQuantity = Number(item?.quantity)
+  const total = Number.isInteger(rawQuantity) && rawQuantity > 0 ? rawQuantity : 1
+  const status = String(item?.status || 'UNKNOWN').toUpperCase()
+
+  let available
+  if (item?.availableUnits != null) {
+    const rawAvail = Number(item.availableUnits)
+    available = Number.isInteger(rawAvail) ? Math.max(0, Math.min(total, rawAvail)) : 0
+  } else if (status === 'AVAILABLE') {
+    available = total
+  } else {
+    available = 0
+  }
+
+  const unitWord = total === 1 ? 'unit' : 'units'
+  let label = `${available} / ${total} ${unitWord} available`
+  let badgeClass = 'capacity-badge-available'
+
+  if (status === 'UNDER_MAINTENANCE') {
+    label = `0 / ${total} ${unitWord} (Maintenance)`
+    badgeClass = 'capacity-badge-unavailable'
+  } else if (status === 'OUT_OF_SERVICE' || status === 'RETIRED') {
+    label = `0 / ${total} ${unitWord} (Unavailable)`
+    badgeClass = 'capacity-badge-unavailable'
+  } else if (available === 0) {
+    label = `0 / ${total} ${unitWord} available (Fully Booked)`
+    badgeClass = 'capacity-badge-unavailable'
+  } else if (available < total) {
+    label = `${available} / ${total} ${unitWord} available`
+    badgeClass = 'capacity-badge-warning'
+  }
+
+  return {
+    total,
+    available,
+    isAvailable: available > 0,
+    label,
+    badgeClass,
+  }
+}
+
 export function getEditableEquipmentStatuses(currentStatus, canChangeStatus, creating = false) {
   const current = String(currentStatus || 'AVAILABLE').toUpperCase()
   if (creating) return ['AVAILABLE']

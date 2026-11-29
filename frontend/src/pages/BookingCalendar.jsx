@@ -5,7 +5,7 @@ import timeGridPlugin from '@fullcalendar/react/timegrid'
 import '@fullcalendar/react/skeleton.css'
 import api from '../api/axiosInstance'
 import { getBookingRecordsUrl } from '../access/roleAccess.js'
-import { toBookingCalendarEvents } from '../access/bookingCalendar.js'
+import { getCalendarEventClass, toBookingCalendarEvents } from '../access/bookingCalendar.js'
 import { useAuth } from '../context/AuthContext'
 
 const EMPTY_BOOKINGS = Object.freeze([])
@@ -77,6 +77,25 @@ export default function BookingCalendar() {
         This calendar displays existing booking records. It does not show free slots or guarantee availability; the backend checks conflicts when a request is submitted.
       </div>
 
+      <div className="calendar-legend-bar" role="region" aria-label="Booking calendar color legend">
+        <div className="calendar-legend-item">
+          <span className="calendar-legend-dot legend-dot-active" aria-hidden="true" />
+          <span className="calendar-legend-label">Confirmed / Active Booking</span>
+        </div>
+        <div className="calendar-legend-item">
+          <span className="calendar-legend-dot legend-dot-pending" aria-hidden="true" />
+          <span className="calendar-legend-label">Pending Approval / Waitlist Offer</span>
+        </div>
+        <div className="calendar-legend-item">
+          <span className="calendar-legend-dot legend-dot-sharing" aria-hidden="true" />
+          <span className="calendar-legend-label">External Sharing Slot</span>
+        </div>
+        <div className="calendar-legend-item">
+          <span className="calendar-legend-dot legend-dot-maintenance" aria-hidden="true" />
+          <span className="calendar-legend-label">Maintenance / Calibration Window</span>
+        </div>
+      </div>
+
       {loading ? (
         <div className="module-state" role="status"><span className="loading-spinner" /><p>Loading booking calendar…</p></div>
       ) : error ? (
@@ -98,18 +117,27 @@ export default function BookingCalendar() {
               next: 'Next',
             }}
             events={events}
+            eventClassNames={(arg) => [getCalendarEventClass(arg.event)]}
             eventTimeFormat={{ hour: 'numeric', minute: '2-digit', hour12: true }}
             eventClick={({ event }) => setSelectedEvent({
               title: event.title,
               start: event.start?.toLocaleString() || 'Unavailable',
               end: event.end?.toLocaleString() || 'Unavailable',
               purpose: event.extendedProps.purpose,
+              isExternal: Boolean(event.extendedProps.isExternal || event.extendedProps.sharingAgreementId != null),
             })}
             height="auto"
           />
           {selectedEvent && (
             <div className="calendar-event-details" role="status">
-              <strong>{selectedEvent.title}</strong>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
+                <strong>{selectedEvent.title}</strong>
+                {selectedEvent.isExternal && (
+                  <span className="sharing-badge-active" style={{ fontSize: '11px', padding: '1px 6px', borderRadius: '4px' }}>
+                    External Sharing Slot (User Masked)
+                  </span>
+                )}
+              </div>
               <p>{selectedEvent.start} – {selectedEvent.end}</p>
               {selectedEvent.purpose && <p>{selectedEvent.purpose}</p>}
             </div>

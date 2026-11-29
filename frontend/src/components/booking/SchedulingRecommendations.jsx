@@ -146,8 +146,13 @@ export default function SchedulingRecommendations({
                 }}
               >
                 <div>
-                  <div style={{ fontWeight: 600, fontSize: '13px' }}>{alt.equipmentName}</div>
-                  <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <span style={{ fontWeight: 600, fontSize: '13px' }}>{alt.equipmentName}</span>
+                    <span className="capacity-badge capacity-badge-available" style={{ fontSize: '11px', padding: '1px 6px' }}>
+                      ⚡ Available
+                    </span>
+                  </div>
+                  <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '2px' }}>
                     Tag: {alt.assetTag || 'N/A'} • Category: {alt.category || 'General'}
                   </div>
                 </div>

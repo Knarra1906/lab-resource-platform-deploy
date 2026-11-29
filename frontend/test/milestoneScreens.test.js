@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { getProfileDetails } from '../src/access/profile.js'
-import { toBookingCalendarEvents } from '../src/access/bookingCalendar.js'
+import { getCalendarEventClass, toBookingCalendarEvents } from '../src/access/bookingCalendar.js'
 
 test('profile uses trusted session fields and resolves the six role labels', () => {
   assert.deepEqual(getProfileDetails({
@@ -30,4 +30,18 @@ test('calendar events preserve LocalDateTime wall-clock strings and skip incompl
     extendedProps: { bookingId: 3, equipmentId: 8, status: 'PENDING', purpose: 'Microscopy' },
   }])
   assert.deepEqual(toBookingCalendarEvents(null), [])
+})
+
+test('calendar event classes map accurately across 4 semantic categories', () => {
+  assert.equal(getCalendarEventClass({ extendedProps: { status: 'CONFIRMED' } }), 'fc-event-active')
+  assert.equal(getCalendarEventClass({ extendedProps: { status: 'APPROVED' } }), 'fc-event-active')
+  assert.equal(getCalendarEventClass({ extendedProps: { status: 'IN_USE' } }), 'fc-event-active')
+  assert.equal(getCalendarEventClass({ extendedProps: { status: 'PENDING' } }), 'fc-event-pending')
+  assert.equal(getCalendarEventClass({ extendedProps: { status: 'WAITLIST' } }), 'fc-event-pending')
+  assert.equal(getCalendarEventClass({ extendedProps: { status: 'CONFIRMED', isExternal: true } }), 'fc-event-sharing')
+  assert.equal(getCalendarEventClass({ extendedProps: { status: 'CONFIRMED', sharingAgreementId: 5 } }), 'fc-event-sharing')
+  assert.equal(getCalendarEventClass({ extendedProps: { status: 'MAINTENANCE' } }), 'fc-event-maintenance')
+  assert.equal(getCalendarEventClass({ extendedProps: { status: 'UNDER_MAINTENANCE' } }), 'fc-event-maintenance')
+  assert.equal(getCalendarEventClass({ extendedProps: { status: 'CALIBRATION' } }), 'fc-event-maintenance')
+  assert.equal(getCalendarEventClass({ extendedProps: { status: 'CANCELLED' } }), 'fc-event-maintenance')
 })

@@ -4,6 +4,7 @@ import {
   buildEquipmentSearchParams,
   EQUIPMENT_STATUSES,
   getEditableEquipmentStatuses,
+  getEquipmentCapacity,
   getEquipmentPermissions,
   validateCalibrationForm,
   validateCertificationForm,
@@ -112,4 +113,40 @@ test('certification request validates entity fields, date order, and reference l
   assert.ok(invalid.errors.some((message) => message.includes('valid issue date')))
   assert.ok(invalid.errors.some((message) => message.includes('after the issue date')))
   assert.ok(invalid.errors.some((message) => message.includes('500 characters')))
+})
+
+test('getEquipmentCapacity calculates unit availability and badge state safely', () => {
+  const availableSingle = getEquipmentCapacity({ status: 'AVAILABLE' })
+  assert.equal(availableSingle.total, 1)
+  assert.equal(availableSingle.available, 1)
+  assert.equal(availableSingle.isAvailable, true)
+  assert.equal(availableSingle.label, '1 / 1 unit available')
+  assert.equal(availableSingle.badgeClass, 'capacity-badge-available')
+
+  const multi = getEquipmentCapacity({ quantity: 4, status: 'AVAILABLE' })
+  assert.equal(multi.total, 4)
+  assert.equal(multi.available, 4)
+  assert.equal(multi.label, '4 / 4 units available')
+
+  const partial = getEquipmentCapacity({ quantity: 4, availableUnits: 2, status: 'AVAILABLE' })
+  assert.equal(partial.total, 4)
+  assert.equal(partial.available, 2)
+  assert.equal(partial.label, '2 / 4 units available')
+  assert.equal(partial.badgeClass, 'capacity-badge-warning')
+
+  const booked = getEquipmentCapacity({ quantity: 2, status: 'BOOKED' })
+  assert.equal(booked.total, 2)
+  assert.equal(booked.available, 0)
+  assert.equal(booked.isAvailable, false)
+  assert.equal(booked.badgeClass, 'capacity-badge-unavailable')
+
+  const maint = getEquipmentCapacity({ quantity: 1, status: 'UNDER_MAINTENANCE' })
+  assert.equal(maint.total, 1)
+  assert.equal(maint.available, 0)
+  assert.equal(maint.label, '0 / 1 unit (Maintenance)')
+  assert.equal(maint.badgeClass, 'capacity-badge-unavailable')
+
+  const nullEquip = getEquipmentCapacity(null)
+  assert.equal(nullEquip.total, 1)
+  assert.equal(nullEquip.available, 0)
 })

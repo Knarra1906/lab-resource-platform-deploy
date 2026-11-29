@@ -6,6 +6,7 @@ import { canManageSharing } from '../access/roleAccess.js'
 import {
   buildEquipmentSearchParams,
   getEditableEquipmentStatuses,
+  getEquipmentCapacity,
   getEquipmentPermissions,
   validateCalibrationForm,
   validateCertificationForm,
@@ -627,8 +628,18 @@ export default function Equipment() {
                 {equipment.map((item) => {
                   const status = String(item.status ?? 'UNKNOWN').toUpperCase()
                   const tags = Array.isArray(item.tags) ? item.tags : []
+                  const capacity = getEquipmentCapacity(item)
                   return <article className="equipment-card" key={item.id}>
-                    <div className="equipment-card-top"><div className="equipment-icon" aria-hidden="true">🔬</div><span className={`equipment-status status-badge-${status.toLowerCase()}`}>{status.replaceAll('_', ' ')}</span></div>
+                    <div className="equipment-card-top">
+                      <div className="equipment-icon" aria-hidden="true">🔬</div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                        <span className={`capacity-badge ${capacity.badgeClass}`} title="Remaining capacity for reservation">
+                          <span aria-hidden="true">{capacity.isAvailable ? '⚡' : '🔒'}</span>
+                          {capacity.label}
+                        </span>
+                        <span className={`equipment-status status-badge-${status.toLowerCase()}`}>{status.replaceAll('_', ' ')}</span>
+                      </div>
+                    </div>
                     {status === 'UNDER_MAINTENANCE' && (
                       <div className="banner-under-maintenance" style={{
                         background: 'rgba(239, 68, 68, 0.1)',
@@ -652,7 +663,7 @@ export default function Equipment() {
                     <p className="equipment-description">{item.description || 'No description provided.'}</p>
                     <div className="equipment-details">
                       <div><span>Location</span><strong>{item.labLocation || 'Not specified'}</strong></div>
-                      <div><span>Quantity</span><strong>{item.quantity ?? '—'}</strong></div>
+                      <div><span>Capacity</span><strong>{capacity.label}</strong></div>
                       <div><span>Institution</span><strong>{institutions.find((i) => String(i.id) === String(item.institutionId))?.name || (item.institutionId ? `#${item.institutionId}` : '—')}</strong></div>
                       <div><span>Department</span><strong>{departments.find((d) => String(d.id) === String(item.departmentId))?.name || (item.departmentId ? `#${item.departmentId}` : 'General')}</strong></div>
                       <div><span>Specifications</span><strong>{Object.keys(item.specifications || {}).length ? Object.entries(item.specifications).map(([key, value]) => `${key}: ${typeof value === 'object' ? JSON.stringify(value) : String(value)}`).join('; ') : 'None recorded'}</strong></div>
