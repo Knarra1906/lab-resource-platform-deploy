@@ -104,18 +104,30 @@ export default function CostOverview() {
   useEffect(() => {
     if (isSysAdmin) {
       api.get('/api/institutions')
-        .then((res) => setInstitutions(Array.isArray(res.data) ? res.data : []))
+        .then((res) => {
+          const list = Array.isArray(res.data) ? res.data : []
+          setInstitutions(list)
+          if (list.length > 0 && !institutionId) {
+            setInstitutionId(String(list[0].id))
+          }
+        })
         .catch(() => setInstitutions([]))
     }
-  }, [isSysAdmin])
+  }, [isSysAdmin, institutionId])
 
   const fetchEquipmentCosts = useCallback(async () => {
     setLoadingEquipment(true)
     setError('')
     try {
       const params = {}
-      if (fromDate) params.from = fromDate
-      if (toDate) params.to = toDate
+      if (fromDate) {
+        params.from = fromDate
+        params.startDate = fromDate
+      }
+      if (toDate) {
+        params.to = toDate
+        params.endDate = toDate
+      }
       if (institutionId) params.institutionId = institutionId
 
       const res = await api.get('/api/billing/costs/equipment', { params })
@@ -133,8 +145,14 @@ export default function CostOverview() {
     setError('')
     try {
       const params = {}
-      if (fromDate) params.from = fromDate
-      if (toDate) params.to = toDate
+      if (fromDate) {
+        params.from = fromDate
+        params.startDate = fromDate
+      }
+      if (toDate) {
+        params.to = toDate
+        params.endDate = toDate
+      }
       if (institutionId) params.institutionId = institutionId
 
       const res = await api.get('/api/billing/allocations/department', { params })
@@ -174,7 +192,7 @@ export default function CostOverview() {
         alignItems: 'center'
       }}>
         {isSysAdmin && (
-          <div style={{ minWidth: 180 }}>
+          <div style={{ minWidth: 220 }}>
             <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, marginBottom: 4, color: 'var(--text-muted, #64748b)' }}>
               Institution
             </label>
@@ -184,7 +202,7 @@ export default function CostOverview() {
               className="input-select"
               style={{ width: '100%', padding: '6px 10px', borderRadius: 6, border: '1px solid var(--border-color, #cbd5e1)' }}
             >
-              <option value="">All My Institutions</option>
+              {institutions.length === 0 && <option value="">Loading institutions…</option>}
               {institutions.map((inst) => (
                 <option key={inst.id} value={inst.id}>{inst.name}</option>
               ))}
@@ -218,12 +236,20 @@ export default function CostOverview() {
           />
         </div>
 
-        {(fromDate || toDate || institutionId) && (
+        {(fromDate || toDate || (isSysAdmin && institutionId !== (institutions[0]?.id ? String(institutions[0].id) : ''))) && (
           <div style={{ alignSelf: 'flex-end', marginLeft: 'auto' }}>
             <button
               type="button"
               className="button-text"
-              onClick={() => { setFromDate(''); setToDate(''); setInstitutionId('') }}
+              onClick={() => {
+                setFromDate('')
+                setToDate('')
+                if (isSysAdmin && institutions.length > 0) {
+                  setInstitutionId(String(institutions[0].id))
+                } else {
+                  setInstitutionId('')
+                }
+              }}
               style={{ fontSize: '0.85rem', color: 'var(--text-muted, #64748b)', cursor: 'pointer' }}
             >
               Reset Filters

@@ -30,10 +30,31 @@ public final class DashboardDTOs {
 
     public record ResearcherUsageSummaryDTO(
             Map<String, Long> bookingsByStatus,
+            long completedBookings,
+            long totalBookings,
+            long cancelledBookings,
             double hoursUsed,
             long noShowCount,
+            long noShows,
             BigDecimal usageCost
-    ) {}
+    ) {
+        public ResearcherUsageSummaryDTO(
+                Map<String, Long> bookingsByStatus,
+                double hoursUsed,
+                long noShowCount,
+                BigDecimal usageCost) {
+            this(
+                    bookingsByStatus,
+                    bookingsByStatus != null ? (bookingsByStatus.getOrDefault("COMPLETED", 0L) + bookingsByStatus.getOrDefault("completed", 0L)) : 0L,
+                    bookingsByStatus != null ? bookingsByStatus.values().stream().mapToLong(Long::longValue).sum() : 0L,
+                    bookingsByStatus != null ? (bookingsByStatus.getOrDefault("CANCELLED", 0L) + bookingsByStatus.getOrDefault("cancelled", 0L)) : 0L,
+                    hoursUsed,
+                    noShowCount,
+                    noShowCount,
+                    usageCost
+            );
+        }
+    }
 
     public record WaitlistOfferDTO(
             Long waitlistId,

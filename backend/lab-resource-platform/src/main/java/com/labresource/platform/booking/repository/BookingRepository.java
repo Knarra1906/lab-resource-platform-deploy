@@ -101,7 +101,7 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
             org.springframework.data.domain.Pageable pageable
     );
 
-    @Query("SELECT b FROM Booking b WHERE b.userId = :userId AND b.createdAt >= :since")
+    @Query("SELECT b FROM Booking b WHERE b.userId = :userId AND (b.createdAt >= :since OR b.startTime >= :since)")
     List<Booking> findUserBookingsSince(
             @Param("userId") Long userId,
             @Param("since") LocalDateTime since

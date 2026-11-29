@@ -166,7 +166,17 @@ public class DashboardService {
         List<Booking> userRecentBookings = bookingRepository.findUserBookingsSince(userId, ninetyDaysAgo);
 
         Map<String, Long> bookingsByStatus = userRecentBookings.stream()
-                .collect(Collectors.groupingBy(b -> b.getStatus() != null ? b.getStatus() : "UNKNOWN", Collectors.counting()));
+                .collect(Collectors.groupingBy(b -> b.getStatus() != null ? b.getStatus().toUpperCase() : "UNKNOWN", Collectors.counting()));
+
+        long completedBookings = userRecentBookings.stream()
+                .filter(b -> "COMPLETED".equalsIgnoreCase(b.getStatus()))
+                .count();
+
+        long cancelledBookings = userRecentBookings.stream()
+                .filter(b -> "CANCELLED".equalsIgnoreCase(b.getStatus()))
+                .count();
+
+        long totalBookings = userRecentBookings.size();
 
         double hoursUsed = userRecentBookings.stream()
                 .filter(b -> "COMPLETED".equalsIgnoreCase(b.getStatus()))
@@ -186,7 +196,11 @@ public class DashboardService {
 
         ResearcherUsageSummaryDTO usageSummary = new ResearcherUsageSummaryDTO(
                 bookingsByStatus,
+                completedBookings,
+                totalBookings,
+                cancelledBookings,
                 hoursUsed,
+                noShowCount,
                 noShowCount,
                 usageCost
         );

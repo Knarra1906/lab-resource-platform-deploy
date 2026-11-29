@@ -183,10 +183,10 @@ export default function ResearcherDashboard() {
           <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 10, padding: 16 }}>
             <div style={{ color: 'var(--text-muted)', fontSize: '0.8rem', fontWeight: 600 }}>COMPLETED SESSIONS</div>
             <div style={{ fontSize: '1.8rem', fontWeight: 800, color: 'var(--text)', marginTop: 4 }}>
-              {usageSummary.completedBookings ?? 0}
+              {usageSummary.completedBookings ?? usageSummary.bookingsByStatus?.COMPLETED ?? usageSummary.bookingsByStatus?.completed ?? 0}
             </div>
             <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: 2 }}>
-              {usageSummary.totalBookings ?? 0} total bookings ({usageSummary.cancelledBookings ?? 0} cancelled)
+              {usageSummary.totalBookings ?? (usageSummary.bookingsByStatus ? Object.values(usageSummary.bookingsByStatus).reduce((a, b) => a + b, 0) : 0)} total bookings ({usageSummary.cancelledBookings ?? usageSummary.bookingsByStatus?.CANCELLED ?? usageSummary.bookingsByStatus?.cancelled ?? 0} cancelled)
             </div>
           </div>
 
@@ -205,13 +205,13 @@ export default function ResearcherDashboard() {
             <div style={{
               fontSize: '1.8rem',
               fontWeight: 800,
-              color: (usageSummary.noShows || 0) > 0 ? '#dc2626' : '#16a34a',
+              color: ((usageSummary.noShows ?? usageSummary.noShowCount ?? usageSummary.bookingsByStatus?.NO_SHOW ?? 0) > 0) ? '#dc2626' : '#16a34a',
               marginTop: 4
             }}>
-              {usageSummary.noShows ?? 0}
+              {usageSummary.noShows ?? usageSummary.noShowCount ?? usageSummary.bookingsByStatus?.NO_SHOW ?? 0}
             </div>
             <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: 2 }}>
-              {(usageSummary.noShows || 0) > 0 ? 'Missed scheduled slots' : 'Flawless attendance record'}
+              {((usageSummary.noShows ?? usageSummary.noShowCount ?? usageSummary.bookingsByStatus?.NO_SHOW ?? 0) > 0) ? 'Missed scheduled slots' : 'Flawless attendance record'}
             </div>
           </div>
 

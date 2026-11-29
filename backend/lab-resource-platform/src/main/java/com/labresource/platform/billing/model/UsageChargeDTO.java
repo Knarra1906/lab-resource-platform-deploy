@@ -44,4 +44,12 @@ public class UsageChargeDTO {
     private String invoiceNumber;
     private Long sharingAgreementId;
     private LocalDateTime createdAt;
+
+    public BigDecimal getHourlyRateSnapshot() {
+        return hourlyRate;
+    }
+
+    public BigDecimal getCalculatedAmount() {
+        return amount;
+    }
 }

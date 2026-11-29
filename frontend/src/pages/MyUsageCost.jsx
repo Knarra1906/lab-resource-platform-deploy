@@ -106,6 +106,8 @@ export default function MyUsageCost() {
                   const statusBadge = getChargeStatusBadge(charge.status)
                   const typeBadge = getChargeTypeBadge(charge.chargeType)
                   const durationHours = (Number(charge.usageMinutes || 0) / 60).toFixed(2)
+                  const rate = charge.hourlyRate != null ? charge.hourlyRate : charge.hourlyRateSnapshot
+                  const amount = charge.amount != null ? charge.amount : charge.calculatedAmount
 
                   return (
                     <tr key={charge.id} style={{ borderBottom: '1px solid var(--border-color, #e2e8f0)' }}>
@@ -121,7 +123,7 @@ export default function MyUsageCost() {
                         {charge.usageMinutes} mins ({durationHours} h)
                       </td>
                       <td style={{ padding: '12px 16px', fontSize: '0.9rem', whiteSpace: 'nowrap' }}>
-                        {charge.hourlyRateSnapshot != null ? `${formatAmount(charge.hourlyRateSnapshot)} / hr` : '—'}
+                        {rate != null ? `${formatAmount(rate)} / hr` : '—'}
                       </td>
                       <td style={{ padding: '12px 16px', whiteSpace: 'nowrap' }}>
                         <span style={{
@@ -148,7 +150,7 @@ export default function MyUsageCost() {
                         </span>
                       </td>
                       <td style={{ padding: '12px 16px', textAlign: 'right', fontWeight: 700, fontSize: '1rem', color: 'var(--text-primary, #0f172a)', whiteSpace: 'nowrap' }}>
-                        {formatAmount(charge.calculatedAmount)}
+                        {formatAmount(amount)}
                       </td>
                     </tr>
                   )

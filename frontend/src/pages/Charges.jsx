@@ -83,8 +83,8 @@ export default function Charges() {
       c.chargeType,
       c.status,
       c.usageMinutes,
-      c.hourlyRateSnapshot,
-      c.calculatedAmount,
+      c.hourlyRate != null ? c.hourlyRate : c.hourlyRateSnapshot,
+      c.amount != null ? c.amount : c.calculatedAmount,
       `"${c.createdAt || ''}"`,
     ])
     const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map((e) => e.join(','))].join('\n')
@@ -286,6 +286,8 @@ export default function Charges() {
                   const statusBadge = getChargeStatusBadge(charge.status)
                   const typeBadge = getChargeTypeBadge(charge.chargeType)
                   const durationHours = (Number(charge.usageMinutes || 0) / 60).toFixed(2)
+                  const rate = charge.hourlyRate != null ? charge.hourlyRate : charge.hourlyRateSnapshot
+                  const amount = charge.amount != null ? charge.amount : charge.calculatedAmount
 
                   return (
                     <tr key={charge.id} style={{ borderBottom: '1px solid var(--border-color, #e2e8f0)' }}>
@@ -309,7 +311,7 @@ export default function Charges() {
                         </div>
                       </td>
                       <td style={{ padding: '12px 16px', fontSize: '0.85rem', whiteSpace: 'nowrap' }}>
-                        {charge.hourlyRateSnapshot != null ? `${formatAmount(charge.hourlyRateSnapshot)}/h` : '—'}
+                        {rate != null ? `${formatAmount(rate)}/h` : '—'}
                       </td>
                       <td style={{ padding: '12px 16px', whiteSpace: 'nowrap' }}>
                         <span style={{
@@ -341,7 +343,7 @@ export default function Charges() {
                         )}
                       </td>
                       <td style={{ padding: '12px 16px', textAlign: 'right', fontWeight: 700, fontSize: '0.95rem', color: 'var(--text-primary, #0f172a)', whiteSpace: 'nowrap' }}>
-                        {formatAmount(charge.calculatedAmount)}
+                        {formatAmount(amount)}
                       </td>
                     </tr>
                   )

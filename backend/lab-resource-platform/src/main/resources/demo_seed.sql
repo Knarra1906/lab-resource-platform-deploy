@@ -163,19 +163,19 @@ INSERT INTO sharing_access_grants (id, agreement_id, user_id, status) VALUES
 
 -- 12. Bookings (Historical and Future across Internal and External)
 INSERT INTO bookings (id, equipment_id, user_id, start_time, end_time, purpose, status, sharing_agreement_id, created_at) VALUES
-    (1, 2, 9, NOW() - INTERVAL '10 days' + TIME '10:00:00' - TIME '00:00:00', NOW() - INTERVAL '10 days' + TIME '13:00:00' - TIME '00:00:00', 'Automated jitter and eye-diagram signal characterization', 'COMPLETED', NULL, NOW() - INTERVAL '12 days'),
-    (2, 1, 9, NOW() - INTERVAL '8 days' + TIME '09:00:00' - TIME '00:00:00', NOW() - INTERVAL '8 days' + TIME '15:00:00' - TIME '00:00:00', 'Live-cell fluorescence confocal imaging for drug-delivery assay', 'COMPLETED', NULL, NOW() - INTERVAL '10 days'),
-    (3, 2, 7, NOW() - INTERVAL '6 days' + TIME '09:00:00' - TIME '00:00:00', NOW() - INTERVAL '6 days' + TIME '17:00:00' - TIME '00:00:00', 'Multi-channel serial bus decode bench run', 'COMPLETED', NULL, NOW() - INTERVAL '8 days'),
-    (4, 1, 7, NOW() - INTERVAL '4 days' + TIME '09:00:00' - TIME '00:00:00', NOW() - INTERVAL '4 days' + TIME '17:00:00' - TIME '00:00:00', 'High-throughput fluorescent sample screening', 'COMPLETED', NULL, NOW() - INTERVAL '6 days'),
-    (5, 1, 7, NOW() - INTERVAL '2 days' + TIME '09:00:00' - TIME '00:00:00', NOW() - INTERVAL '2 days' + TIME '17:00:00' - TIME '00:00:00', 'Fluorescence correlation spectroscopy runs', 'COMPLETED', NULL, NOW() - INTERVAL '4 days'),
-    (6, 3, 8, NOW() - INTERVAL '15 days' + TIME '09:00:00' - TIME '00:00:00', NOW() - INTERVAL '15 days' + TIME '17:00:00' - TIME '00:00:00', 'SLA surgical guide dimensional test print', 'COMPLETED', NULL, NOW() - INTERVAL '16 days'),
-    (7, 3, 8, NOW() - INTERVAL '12 days' + TIME '09:00:00' - TIME '00:00:00', NOW() - INTERVAL '12 days' + TIME '17:00:00' - TIME '00:00:00', 'Biocompatible microfluidics prototype fabrication', 'COMPLETED', NULL, NOW() - INTERVAL '14 days'),
-    (8, 3, 8, NOW() - INTERVAL '9 days' + TIME '09:00:00' - TIME '00:00:00', NOW() - INTERVAL '9 days' + TIME '17:00:00' - TIME '00:00:00', 'Orthodontic aligner model batch printing', 'COMPLETED', NULL, NOW() - INTERVAL '11 days'),
-    (9, 1, 10, NOW() - INTERVAL '5 days' + TIME '09:00:00' - TIME '00:00:00', NOW() - INTERVAL '5 days' + TIME '17:00:00' - TIME '00:00:00', 'External partner cellular fluorescence study phase 1', 'COMPLETED', 1, NOW() - INTERVAL '7 days'),
-    (10, 1, 10, NOW() - INTERVAL '3 days' + TIME '09:00:00' - TIME '00:00:00', NOW() - INTERVAL '3 days' + TIME '17:00:00' - TIME '00:00:00', 'External partner cellular fluorescence study phase 2', 'COMPLETED', 1, NOW() - INTERVAL '5 days'),
-    (11, 2, 9, CURRENT_DATE + TIME '09:00:00', CURRENT_DATE + TIME '17:00:00', 'FPGA serial link transceivers signal integrity validation', 'APPROVED', NULL, NOW() - INTERVAL '1 day'),
-    (12, 1, 9, CURRENT_DATE + INTERVAL '1 day' + TIME '10:00:00', CURRENT_DATE + INTERVAL '1 day' + TIME '12:00:00', 'High-res confocal microscopy follow-up assay', 'APPROVED', NULL, NOW() - INTERVAL '1 day'),
-    (13, 4, 9, CURRENT_DATE + INTERVAL '2 days' + TIME '14:00:00', CURRENT_DATE + INTERVAL '2 days' + TIME '17:00:00', 'Edge-AI YOLOv8 inference accelerator quantization and testing', 'PENDING', NULL, NOW());
+    (1, 2, 9, CURRENT_TIMESTAMP - INTERVAL '10 days' + TIME '10:00:00' - TIME '00:00:00', CURRENT_TIMESTAMP - INTERVAL '10 days' + TIME '13:00:00' - TIME '00:00:00', 'Automated jitter and eye-diagram signal characterization', 'COMPLETED', NULL, CURRENT_TIMESTAMP - INTERVAL '12 days'),
+    (2, 1, 9, CURRENT_TIMESTAMP - INTERVAL '8 days' + TIME '09:00:00' - TIME '00:00:00', CURRENT_TIMESTAMP - INTERVAL '8 days' + TIME '15:00:00' - TIME '00:00:00', 'Live-cell fluorescence confocal imaging for drug-delivery assay', 'COMPLETED', NULL, CURRENT_TIMESTAMP - INTERVAL '10 days'),
+    (3, 2, 7, CURRENT_TIMESTAMP - INTERVAL '6 days' + TIME '09:00:00' - TIME '00:00:00', CURRENT_TIMESTAMP - INTERVAL '6 days' + TIME '17:00:00' - TIME '00:00:00', 'Multi-channel serial bus decode bench run', 'COMPLETED', NULL, CURRENT_TIMESTAMP - INTERVAL '8 days'),
+    (4, 1, 7, CURRENT_TIMESTAMP - INTERVAL '4 days' + TIME '09:00:00' - TIME '00:00:00', CURRENT_TIMESTAMP - INTERVAL '4 days' + TIME '17:00:00' - TIME '00:00:00', 'High-throughput fluorescent sample screening', 'COMPLETED', NULL, CURRENT_TIMESTAMP - INTERVAL '6 days'),
+    (5, 1, 7, CURRENT_TIMESTAMP - INTERVAL '2 days' + TIME '09:00:00' - TIME '00:00:00', CURRENT_TIMESTAMP - INTERVAL '2 days' + TIME '17:00:00' - TIME '00:00:00', 'Fluorescence correlation spectroscopy runs', 'COMPLETED', NULL, CURRENT_TIMESTAMP - INTERVAL '4 days'),
+    (6, 3, 8, CURRENT_TIMESTAMP - INTERVAL '15 days' + TIME '09:00:00' - TIME '00:00:00', CURRENT_TIMESTAMP - INTERVAL '15 days' + TIME '17:00:00' - TIME '00:00:00', 'SLA surgical guide dimensional test print', 'COMPLETED', NULL, CURRENT_TIMESTAMP - INTERVAL '16 days'),
+    (7, 3, 8, CURRENT_TIMESTAMP - INTERVAL '12 days' + TIME '09:00:00' - TIME '00:00:00', CURRENT_TIMESTAMP - INTERVAL '12 days' + TIME '17:00:00' - TIME '00:00:00', 'Biocompatible microfluidics prototype fabrication', 'COMPLETED', NULL, CURRENT_TIMESTAMP - INTERVAL '14 days'),
+    (8, 3, 8, CURRENT_TIMESTAMP - INTERVAL '9 days' + TIME '09:00:00' - TIME '00:00:00', CURRENT_TIMESTAMP - INTERVAL '9 days' + TIME '17:00:00' - TIME '00:00:00', 'Orthodontic aligner model batch printing', 'COMPLETED', NULL, CURRENT_TIMESTAMP - INTERVAL '11 days'),
+    (9, 1, 10, CURRENT_TIMESTAMP - INTERVAL '5 days' + TIME '09:00:00' - TIME '00:00:00', CURRENT_TIMESTAMP - INTERVAL '5 days' + TIME '17:00:00' - TIME '00:00:00', 'External partner cellular fluorescence study phase 1', 'COMPLETED', 1, CURRENT_TIMESTAMP - INTERVAL '7 days'),
+    (10, 1, 10, CURRENT_TIMESTAMP - INTERVAL '3 days' + TIME '09:00:00' - TIME '00:00:00', CURRENT_TIMESTAMP - INTERVAL '3 days' + TIME '17:00:00' - TIME '00:00:00', 'External partner cellular fluorescence study phase 2', 'COMPLETED', 1, CURRENT_TIMESTAMP - INTERVAL '5 days'),
+    (11, 2, 9, CURRENT_DATE + TIME '09:00:00', CURRENT_DATE + TIME '17:00:00', 'FPGA serial link transceivers signal integrity validation', 'APPROVED', NULL, CURRENT_TIMESTAMP - INTERVAL '1 day'),
+    (12, 1, 9, CURRENT_DATE + INTERVAL '1 day' + TIME '10:00:00', CURRENT_DATE + INTERVAL '1 day' + TIME '12:00:00', 'High-res confocal microscopy follow-up assay', 'APPROVED', NULL, CURRENT_TIMESTAMP - INTERVAL '1 day'),
+    (13, 4, 9, CURRENT_DATE + INTERVAL '2 days' + TIME '14:00:00', CURRENT_DATE + INTERVAL '2 days' + TIME '17:00:00', 'Edge-AI YOLOv8 inference accelerator quantization and testing', 'PENDING', NULL, CURRENT_TIMESTAMP);
 
 -- 13. Booking Audit Logs
 INSERT INTO booking_audit_logs (booking_id, event_type, previous_status, new_status, actor_email, occurred_at) VALUES
@@ -270,16 +270,16 @@ UPDATE work_orders SET report_document_id = 3, report_reference = '/documents/ma
 
 -- 24. Usage Charges (INTERNAL and EXTERNAL across PENDING, INVOICED, PAID)
 INSERT INTO usage_charges (id, booking_id, equipment_id, user_id, institution_id, user_institution_id, department_id, charge_type, hourly_rate, usage_minutes, amount, status, invoice_id, sharing_agreement_id, created_at) VALUES
-    (1, 1, 2, 9, 1, 1, 1, 'INTERNAL', 150.00, 180, 450.00, 'INVOICED', 1, NULL, NOW() - INTERVAL '10 days'),
-    (2, 2, 1, 9, 1, 1, 1, 'INTERNAL', 450.00, 360, 2700.00, 'INVOICED', 1, NULL, NOW() - INTERVAL '8 days'),
-    (3, 3, 2, 7, 1, 1, 2, 'INTERNAL', 150.00, 480, 1200.00, 'PENDING', NULL, NULL, NOW() - INTERVAL '6 days'),
-    (4, 4, 1, 7, 1, 1, 2, 'INTERNAL', 450.00, 480, 3600.00, 'PENDING', NULL, NULL, NOW() - INTERVAL '4 days'),
-    (5, 5, 1, 7, 1, 1, 2, 'INTERNAL', 450.00, 480, 3600.00, 'PENDING', NULL, NULL, NOW() - INTERVAL '2 days'),
-    (6, 6, 3, 8, 1, 1, 3, 'INTERNAL', 250.00, 480, 2000.00, 'PENDING', NULL, NULL, NOW() - INTERVAL '15 days'),
-    (7, 7, 3, 8, 1, 1, 3, 'INTERNAL', 250.00, 480, 2000.00, 'PENDING', NULL, NULL, NOW() - INTERVAL '12 days'),
-    (8, 8, 3, 8, 1, 1, 3, 'INTERNAL', 250.00, 480, 2000.00, 'PENDING', NULL, NULL, NOW() - INTERVAL '9 days'),
-    (9, 9, 1, 10, 1, 2, 4, 'EXTERNAL', 450.00, 480, 3600.00, 'PAID', 2, 1, NOW() - INTERVAL '5 days'),
-    (10, 10, 1, 10, 1, 2, 4, 'EXTERNAL', 450.00, 480, 3600.00, 'PAID', 2, 1, NOW() - INTERVAL '3 days');
+    (1, 1, 2, 9, 1, 1, 1, 'INTERNAL', 150.00, 180, 450.00, 'INVOICED', 1, NULL, CURRENT_TIMESTAMP - INTERVAL '10 days'),
+    (2, 2, 1, 9, 1, 1, 1, 'INTERNAL', 450.00, 360, 2700.00, 'INVOICED', 1, NULL, CURRENT_TIMESTAMP - INTERVAL '8 days'),
+    (3, 3, 2, 7, 1, 1, 2, 'INTERNAL', 150.00, 480, 1200.00, 'PENDING', NULL, NULL, CURRENT_TIMESTAMP - INTERVAL '6 days'),
+    (4, 4, 1, 7, 1, 1, 2, 'INTERNAL', 450.00, 480, 3600.00, 'PENDING', NULL, NULL, CURRENT_TIMESTAMP - INTERVAL '4 days'),
+    (5, 5, 1, 7, 1, 1, 2, 'INTERNAL', 450.00, 480, 3600.00, 'PENDING', NULL, NULL, CURRENT_TIMESTAMP - INTERVAL '2 days'),
+    (6, 6, 3, 8, 1, 1, 3, 'INTERNAL', 250.00, 480, 2000.00, 'PENDING', NULL, NULL, CURRENT_TIMESTAMP - INTERVAL '15 days'),
+    (7, 7, 3, 8, 1, 1, 3, 'INTERNAL', 250.00, 480, 2000.00, 'PENDING', NULL, NULL, CURRENT_TIMESTAMP - INTERVAL '12 days'),
+    (8, 8, 3, 8, 1, 1, 3, 'INTERNAL', 250.00, 480, 2000.00, 'PENDING', NULL, NULL, CURRENT_TIMESTAMP - INTERVAL '9 days'),
+    (9, 9, 1, 10, 1, 2, 4, 'EXTERNAL', 450.00, 480, 3600.00, 'PAID', 2, 1, CURRENT_TIMESTAMP - INTERVAL '5 days'),
+    (10, 10, 1, 10, 1, 2, 4, 'EXTERNAL', 450.00, 480, 3600.00, 'PAID', 2, 1, CURRENT_TIMESTAMP - INTERVAL '3 days');
 
 -- 25. Department Budgets for Fiscal Year 2026 (OK, WARNING, EXCEEDED statuses)
 -- Dept 1: Allocated ₹50,000 | Spent ₹3,150 -> 6.3% -> OK

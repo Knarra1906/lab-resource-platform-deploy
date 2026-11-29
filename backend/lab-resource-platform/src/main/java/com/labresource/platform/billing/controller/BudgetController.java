@@ -5,6 +5,8 @@ import com.labresource.platform.billing.model.BudgetOverviewItem;
 import com.labresource.platform.billing.model.CreateBudgetRequest;
 import com.labresource.platform.billing.service.BudgetService;
 import com.labresource.platform.common.security.ResourceAccessPolicy;
+import com.labresource.platform.institution.entity.Institution;
+import com.labresource.platform.institution.repository.InstitutionRepository;
 import com.labresource.platform.user.entity.User;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -23,25 +25,43 @@ public class BudgetController {
 
     private final BudgetService budgetService;
     private final ResourceAccessPolicy resourceAccess;
+    private final InstitutionRepository institutionRepository;
 
-    public BudgetController(BudgetService budgetService, ResourceAccessPolicy resourceAccess) {
+    public BudgetController(
+            BudgetService budgetService,
+            ResourceAccessPolicy resourceAccess,
+            InstitutionRepository institutionRepository) {
         this.budgetService = budgetService;
         this.resourceAccess = resourceAccess;
+        this.institutionRepository = institutionRepository;
+    }
+
+    private Long resolveInstitutionId(Long requestedInstitutionId, Authentication authentication) {
+        if (resourceAccess.isSystemAdmin(authentication)) {
+            if (requestedInstitutionId != null) {
+                return requestedInstitutionId;
+            }
+            return institutionRepository.findByStatus("APPROVED").stream()
+                    .findFirst()
+                    .map(Institution::getId)
+                    .orElseGet(() -> institutionRepository.findAll().stream().findFirst().map(Institution::getId).orElse(null));
+        }
+        return resourceAccess.scopedInstitutionId(requestedInstitutionId, authentication);
     }
 
     @GetMapping
-    @PreAuthorize("@resourceAccess.hasAnyRole(authentication, 'INSTITUTION_ADMIN', 'LAB_MANAGER', 'DEPARTMENT_HEAD')")
+    @PreAuthorize("@resourceAccess.hasAnyRole(authentication, 'INSTITUTION_ADMIN', 'LAB_MANAGER', 'DEPARTMENT_HEAD', 'SYSTEM_ADMIN')")
     public ResponseEntity<List<BudgetOverviewItem>> getBudgets(
             @RequestParam(required = false) Long institutionId,
             @RequestParam(required = false) Integer fiscalYear,
             Authentication authentication) {
 
-        Long scopedInstId = resourceAccess.scopedInstitutionId(institutionId, authentication);
+        Long scopedInstId = resolveInstitutionId(institutionId, authentication);
         return ResponseEntity.ok(budgetService.getBudgetsOverview(scopedInstId, fiscalYear));
     }
 
     @GetMapping("/department/{departmentId}")
-    @PreAuthorize("@resourceAccess.hasAnyRole(authentication, 'INSTITUTION_ADMIN', 'LAB_MANAGER', 'DEPARTMENT_HEAD')")
+    @PreAuthorize("@resourceAccess.hasAnyRole(authentication, 'INSTITUTION_ADMIN', 'LAB_MANAGER', 'DEPARTMENT_HEAD', 'SYSTEM_ADMIN')")
     public ResponseEntity<BudgetOverviewItem> getDepartmentBudget(
             @PathVariable Long departmentId,
             @RequestParam(required = false) Integer fiscalYear,
@@ -57,26 +77,26 @@ public class BudgetController {
     }
 
     @PostMapping
-    @PreAuthorize("@resourceAccess.hasAnyRole(authentication, 'INSTITUTION_ADMIN')")
+    @PreAuthorize("@resourceAccess.hasAnyRole(authentication, 'INSTITUTION_ADMIN', 'SYSTEM_ADMIN')")
     public ResponseEntity<DepartmentBudget> createBudget(
             @RequestParam(required = false) Long institutionId,
             @RequestBody CreateBudgetRequest request,
             Authentication authentication) {
 
-        Long scopedInstId = resourceAccess.scopedInstitutionId(institutionId, authentication);
+        Long scopedInstId = resolveInstitutionId(institutionId, authentication);
         DepartmentBudget created = budgetService.createBudget(scopedInstId, request);
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("@resourceAccess.hasAnyRole(authentication, 'INSTITUTION_ADMIN')")
+    @PreAuthorize("@resourceAccess.hasAnyRole(authentication, 'INSTITUTION_ADMIN', 'SYSTEM_ADMIN')")
     public ResponseEntity<DepartmentBudget> updateBudget(
             @PathVariable Long id,
             @RequestParam(required = false) Long institutionId,
             @RequestBody Map<String, BigDecimal> body,
             Authentication authentication) {
 
-        Long scopedInstId = resourceAccess.scopedInstitutionId(institutionId, authentication);
+        Long scopedInstId = resolveInstitutionId(institutionId, authentication);
         BigDecimal amount = body.get("allocatedAmount");
         if (amount == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "allocatedAmount is required in body.");
