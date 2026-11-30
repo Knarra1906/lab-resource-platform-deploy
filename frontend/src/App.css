@@ -4541,71 +4541,16 @@
   }
 }
 
-/* ===== Calendar Status Guide Bar ===== */
-.calendar-status-legend {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 16px;
-  padding: 10px 16px;
-  margin-bottom: 16px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
-}
-
-.calendar-status-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--text);
-}
-
-.status-indicator-dot {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  flex-shrink: 0;
-  display: inline-block;
-}
-
-.dot-confirmed {
-  background-color: #0d9488;
-  box-shadow: 0 0 0 2px rgba(13, 148, 136, 0.2);
-}
-
-.dot-pending {
-  background-color: #d97706;
-  box-shadow: 0 0 0 2px rgba(217, 119, 6, 0.2);
-}
-
-.dot-cancelled {
-  background-color: #64748b;
-  box-shadow: 0 0 0 2px rgba(100, 116, 139, 0.2);
-}
-
-:root[data-theme="dark"] .dot-confirmed {
-  background-color: #14b8a6;
-  box-shadow: 0 0 0 2px rgba(20, 184, 166, 0.3);
-}
-
-:root[data-theme="dark"] .dot-pending {
-  background-color: #f59e0b;
-  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.3);
-}
-
-:root[data-theme="dark"] .dot-cancelled {
-  background-color: #94a3b8;
-  box-shadow: 0 0 0 2px rgba(148, 163, 184, 0.3);
-}
-
-/* ===== FullCalendar Event Distinct Booking States Styling ===== */
+/* ===== FullCalendar Event Plain Neutral Styling ===== */
 .booking-calendar .fc-event,
+.booking-calendar .fc-event-plain,
 .fc .fc-event,
-.fc-event {
+.fc .fc-event-plain,
+.fc-event,
+.fc-event-plain {
+  background-color: var(--surface) !important;
+  border-color: var(--border) !important;
+  color: var(--text) !important;
   border-radius: 6px !important;
   padding: 3px 6px !important;
   font-size: 0.8rem !important;
@@ -4616,82 +4561,30 @@
   display: block !important;
   text-decoration: none !important;
   cursor: pointer !important;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08) !important;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05) !important;
   margin: 1.5px 2px !important;
   overflow: hidden !important;
-  transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.12s ease !important;
+  transition: background-color 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease !important;
 }
 
 .booking-calendar .fc-event:hover,
+.booking-calendar .fc-event-plain:hover,
 .fc .fc-event:hover,
-.fc-event:hover {
-  transform: translateY(-1px) !important;
-  box-shadow: 0 3px 6px rgba(0, 0, 0, 0.16) !important;
-  filter: brightness(1.05) !important;
-}
-
-/* 1. Active / Confirmed / Completed (Teal Primary Accent) */
-.booking-calendar .fc-event,
-.fc .fc-event,
-.fc-event,
-.booking-calendar .fc-event-active,
-.booking-calendar .fc-event-confirmed,
-.booking-calendar [data-status-class="fc-event-active"],
-.fc .fc-event-active,
-.fc-event-active {
-  background-color: #0d9488 !important;
-  border-color: #0f766e !important;
-  color: #ffffff !important;
+.fc .fc-event-plain:hover,
+.fc-event:hover,
+.fc-event-plain:hover {
+  background-color: var(--surface-secondary) !important;
+  border-color: var(--border-hover, var(--border)) !important;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.08) !important;
 }
 
 .booking-calendar .fc-event *,
+.booking-calendar .fc-event-plain *,
 .fc .fc-event *,
+.fc .fc-event-plain *,
 .fc-event *,
-.booking-calendar .fc-event-active *,
-.booking-calendar .fc-event-confirmed *,
-.fc .fc-event-active *,
-.fc-event-active * {
-  color: #ffffff !important;
-}
-
-/* 2. Pending Approval / Waitlist (Amber / Warm Gold) */
-.booking-calendar .fc-event-pending,
-.booking-calendar [data-status-class="fc-event-pending"],
-.fc .fc-event-pending,
-.fc-event-pending {
-  background-color: #d97706 !important;
-  border-color: #b45309 !important;
-  color: #ffffff !important;
-}
-
-.booking-calendar .fc-event-pending *,
-.fc .fc-event-pending *,
-.fc-event-pending * {
-  color: #ffffff !important;
-}
-
-/* 3. Cancelled / No Show / Rejected (Muted Slate / Inactive) */
-.booking-calendar .fc-event-cancelled,
-.booking-calendar [data-status-class="fc-event-cancelled"],
-.fc .fc-event-cancelled,
-.fc-event-cancelled {
-  background-color: #64748b !important;
-  border-color: #475569 !important;
-  color: #f8fafc !important;
-  opacity: 0.9 !important;
-}
-
-.booking-calendar .fc-event-cancelled *,
-.fc .fc-event-cancelled *,
-.fc-event-cancelled * {
-  color: #f8fafc !important;
-}
-
-.booking-calendar .fc-event-cancelled .fc-event-title,
-.booking-calendar .fc-event-cancelled .fc-pill-title,
-.booking-calendar .fc-event-cancelled .fc-timegrid-pill-title {
-  text-decoration: line-through !important;
-  opacity: 0.95 !important;
+.fc-event-plain * {
+  color: var(--text) !important;
 }
 
 /* TimeGrid (Week & Day View) Event Styling */
@@ -4699,11 +4592,13 @@
 .fc .fc-timegrid-event {
   border-radius: 6px !important;
   overflow: hidden !important;
+  background-color: var(--surface) !important;
+  border: 1px solid var(--border) !important;
 }
 
 .booking-calendar .fc-timegrid-event .fc-event-main,
 .fc .fc-timegrid-event .fc-event-main {
-  color: inherit !important;
+  color: var(--text) !important;
   padding: 4px 6px !important;
   font-size: 0.8rem !important;
   font-weight: 600 !important;
@@ -4711,6 +4606,7 @@
   flex-direction: column !important;
   gap: 2px !important;
   height: 100% !important;
+  background-color: var(--surface) !important;
 }
 
 /* DayGrid (Month View) Event Styling */
@@ -4718,6 +4614,8 @@
 .fc .fc-daygrid-event {
   border-radius: 5px !important;
   padding: 2px 5px !important;
+  background-color: var(--surface) !important;
+  border: 1px solid var(--border) !important;
 }
 
 /* Hide redundant dot indicator inside pill blocks */
@@ -4742,13 +4640,14 @@
 .fc-month-pill .fc-pill-time {
   font-size: 0.75rem;
   font-weight: 700;
-  opacity: 0.95;
+  color: var(--text-muted) !important;
   flex-shrink: 0;
 }
 
 .fc-month-pill .fc-pill-title {
   font-size: 0.78rem;
   font-weight: 600;
+  color: var(--text) !important;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -4769,7 +4668,7 @@
 .fc-timegrid-pill .fc-timegrid-pill-time {
   font-size: 0.75rem;
   font-weight: 700;
-  opacity: 0.95;
+  color: var(--text-muted) !important;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -4778,13 +4677,14 @@
 .fc-timegrid-pill .fc-timegrid-pill-title {
   font-size: 0.8rem;
   font-weight: 650;
+  color: var(--text) !important;
   word-break: break-word;
 }
 
 .fc-timegrid-pill .fc-timegrid-pill-purpose {
   font-size: 0.72rem;
   font-weight: 400;
-  opacity: 0.92;
+  color: var(--text-muted) !important;
   overflow: hidden;
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -4794,7 +4694,7 @@
 .fc-timegrid-pill .fc-timegrid-pill-user {
   font-size: 0.7rem;
   font-weight: 500;
-  opacity: 0.88;
+  color: var(--text-muted) !important;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -4807,7 +4707,9 @@
   font-weight: 600;
   padding: 1px 5px;
   border-radius: 3px;
-  background-color: rgba(255, 255, 255, 0.25);
+  background-color: var(--surface-secondary);
+  border: 1px solid var(--border);
+  color: var(--text-muted) !important;
   margin-top: 2px;
 }
 
@@ -4819,64 +4721,39 @@
 .fc-event .fc-event-title,
 .fc-event .fc-event-time {
   font-weight: 650 !important;
+  color: var(--text) !important;
 }
 
-/* ===== Dark Theme Overrides for Calendar Events ===== */
-/* 1. Active / Confirmed / Completed (Teal Dark) */
-:root[data-theme="dark"] .booking-calendar .fc-event,
-:root[data-theme="dark"] .fc .fc-event,
-:root[data-theme="dark"] .fc-event,
-:root[data-theme="dark"] .booking-calendar .fc-event-active,
-:root[data-theme="dark"] .booking-calendar .fc-event-confirmed,
-:root[data-theme="dark"] .booking-calendar [data-status-class="fc-event-active"],
-:root[data-theme="dark"] .fc .fc-event-active,
-:root[data-theme="dark"] .fc-event-active {
-  background-color: #0f766e !important;
-  border-color: #2dd4bf !important;
-  color: #f0fdfa !important;
+/* Neutral Calendar Event Details Panel */
+.calendar-event-details {
+  background: var(--surface-secondary);
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 10px;
+  padding: 16px;
+  margin-top: 20px;
 }
 
-:root[data-theme="dark"] .booking-calendar .fc-event *,
-:root[data-theme="dark"] .fc .fc-event *,
-:root[data-theme="dark"] .fc-event *,
-:root[data-theme="dark"] .booking-calendar .fc-event-active *,
-:root[data-theme="dark"] .booking-calendar .fc-event-confirmed *,
-:root[data-theme="dark"] .fc .fc-event-active *,
-:root[data-theme="dark"] .fc-event-active * {
-  color: #f0fdfa !important;
+.calendar-detail-status {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text);
 }
 
-/* 2. Pending Approval / Waitlist (Amber Dark) */
-:root[data-theme="dark"] .booking-calendar .fc-event-pending,
-:root[data-theme="dark"] .booking-calendar [data-status-class="fc-event-pending"],
-:root[data-theme="dark"] .fc .fc-event-pending,
-:root[data-theme="dark"] .fc-event-pending {
-  background-color: #b45309 !important;
-  border-color: #fbbf24 !important;
-  color: #fffbeb !important;
-}
-
-:root[data-theme="dark"] .booking-calendar .fc-event-pending *,
-:root[data-theme="dark"] .fc .fc-event-pending *,
-:root[data-theme="dark"] .fc-event-pending * {
-  color: #fffbeb !important;
-}
-
-/* 3. Cancelled / No Show / Rejected (Slate Dark) */
-:root[data-theme="dark"] .booking-calendar .fc-event-cancelled,
-:root[data-theme="dark"] .booking-calendar [data-status-class="fc-event-cancelled"],
-:root[data-theme="dark"] .fc .fc-event-cancelled,
-:root[data-theme="dark"] .fc-event-cancelled {
-  background-color: #334155 !important;
-  border-color: #64748b !important;
-  color: #e2e8f0 !important;
-  opacity: 0.85 !important;
-}
-
-:root[data-theme="dark"] .booking-calendar .fc-event-cancelled *,
-:root[data-theme="dark"] .fc .fc-event-cancelled *,
-:root[data-theme="dark"] .fc-event-cancelled * {
-  color: #e2e8f0 !important;
+.calendar-detail-badge {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 500;
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
 }
 
 /* ===== Remaining Unit Capacity Badge & Selection Banner ===== */

@@ -43,27 +43,6 @@ export function toBookingCalendarEvents(bookings, equipmentMap = null) {
     })
 }
 
-export function getCalendarEventClass(event) {
-  const props = event?.extendedProps || event || {}
-  const status = String(props.status || '').toUpperCase()
-
-  if (
-    status === 'CANCELLED' ||
-    status === 'NO_SHOW' ||
-    status === 'REJECTED'
-  ) {
-    return 'fc-event-cancelled'
-  }
-
-  if (
-    status === 'PENDING' ||
-    status === 'PENDING_APPROVAL' ||
-    status === 'WAITLIST' ||
-    status === 'OFFERED'
-  ) {
-    return 'fc-event-pending'
-  }
-
-  // Active / Confirmed / Completed (APPROVED, CONFIRMED, IN_USE, COMPLETED or default)
-  return 'fc-event-active'
+export function getCalendarEventClass(_event) {
+  return 'fc-event-plain'
 }

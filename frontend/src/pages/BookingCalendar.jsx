@@ -110,21 +110,6 @@ export default function BookingCalendar() {
         This calendar displays scheduled and existing booking records. Real-time slot conflict detection, unit capacity checks, and new reservations are managed on <Link to="/bookings" style={{ fontWeight: 600, textDecoration: 'underline' }}>/bookings</Link>.
       </div>
 
-      <div className="calendar-status-legend" role="region" aria-label="Booking status guide">
-        <div className="calendar-status-item">
-          <span className="status-indicator-dot dot-confirmed" aria-hidden="true" />
-          <span>Active / Confirmed / Completed</span>
-        </div>
-        <div className="calendar-status-item">
-          <span className="status-indicator-dot dot-pending" aria-hidden="true" />
-          <span>Pending Approval / Waitlist</span>
-        </div>
-        <div className="calendar-status-item">
-          <span className="status-indicator-dot dot-cancelled" aria-hidden="true" />
-          <span>Cancelled / No Show / Rejected</span>
-        </div>
-      </div>
-
       {loading ? (
         <div className="module-state" role="status"><span className="loading-spinner" /><p>Loading booking calendar…</p></div>
       ) : error ? (
@@ -155,7 +140,6 @@ export default function BookingCalendar() {
                 info.el.classList.add('fc-event')
                 if (cls) {
                   info.el.classList.add(cls)
-                  info.el.setAttribute('data-status-class', cls)
                 }
               }
             }}
@@ -217,20 +201,11 @@ export default function BookingCalendar() {
                 <div style={{ flex: 1 }}>
                   <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginBottom: '8px' }}>
                     <strong style={{ fontSize: '1rem', color: 'var(--text)' }}>{selectedEvent.title}</strong>
-                    <span
-                      style={{
-                        fontSize: '11px',
-                        fontWeight: 650,
-                        padding: '2px 8px',
-                        borderRadius: '4px',
-                        backgroundColor: selectedEvent.statusClass === 'fc-event-pending' ? '#d97706' : selectedEvent.statusClass === 'fc-event-cancelled' ? '#64748b' : '#0d9488',
-                        color: '#ffffff',
-                      }}
-                    >
+                    <span className="calendar-detail-status">
                       {formatBookingStatus(selectedEvent.status)}
                     </span>
                     {selectedEvent.isExternal && (
-                      <span className="sharing-badge-active" style={{ fontSize: '11px', padding: '2px 6px', borderRadius: '4px' }}>
+                      <span className="calendar-detail-badge">
                         External Sharing Slot (User Masked)
                       </span>
                     )}

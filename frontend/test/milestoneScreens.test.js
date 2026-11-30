@@ -32,21 +32,16 @@ test('calendar events preserve LocalDateTime wall-clock strings and skip incompl
   assert.deepEqual(toBookingCalendarEvents(null), [])
 })
 
-test('calendar event classes map accurately across 3 honest booking states', () => {
-  // 1. Active / Confirmed / Completed
-  assert.equal(getCalendarEventClass({ extendedProps: { status: 'CONFIRMED' } }), 'fc-event-active')
-  assert.equal(getCalendarEventClass({ extendedProps: { status: 'APPROVED' } }), 'fc-event-active')
-  assert.equal(getCalendarEventClass({ extendedProps: { status: 'IN_USE' } }), 'fc-event-active')
-  assert.equal(getCalendarEventClass({ extendedProps: { status: 'COMPLETED' } }), 'fc-event-active')
-
-  // 2. Pending Approval / Waitlist
-  assert.equal(getCalendarEventClass({ extendedProps: { status: 'PENDING' } }), 'fc-event-pending')
-  assert.equal(getCalendarEventClass({ extendedProps: { status: 'PENDING_APPROVAL' } }), 'fc-event-pending')
-  assert.equal(getCalendarEventClass({ extendedProps: { status: 'WAITLIST' } }), 'fc-event-pending')
-  assert.equal(getCalendarEventClass({ extendedProps: { status: 'OFFERED' } }), 'fc-event-pending')
-
-  // 3. Cancelled / No Show / Rejected (Muted/Distinct)
-  assert.equal(getCalendarEventClass({ extendedProps: { status: 'CANCELLED' } }), 'fc-event-cancelled')
-  assert.equal(getCalendarEventClass({ extendedProps: { status: 'NO_SHOW' } }), 'fc-event-cancelled')
-  assert.equal(getCalendarEventClass({ extendedProps: { status: 'REJECTED' } }), 'fc-event-cancelled')
+test('calendar event classes map uniformly to plain neutral class', () => {
+  assert.equal(getCalendarEventClass({ extendedProps: { status: 'CONFIRMED' } }), 'fc-event-plain')
+  assert.equal(getCalendarEventClass({ extendedProps: { status: 'APPROVED' } }), 'fc-event-plain')
+  assert.equal(getCalendarEventClass({ extendedProps: { status: 'IN_USE' } }), 'fc-event-plain')
+  assert.equal(getCalendarEventClass({ extendedProps: { status: 'COMPLETED' } }), 'fc-event-plain')
+  assert.equal(getCalendarEventClass({ extendedProps: { status: 'PENDING' } }), 'fc-event-plain')
+  assert.equal(getCalendarEventClass({ extendedProps: { status: 'PENDING_APPROVAL' } }), 'fc-event-plain')
+  assert.equal(getCalendarEventClass({ extendedProps: { status: 'WAITLIST' } }), 'fc-event-plain')
+  assert.equal(getCalendarEventClass({ extendedProps: { status: 'OFFERED' } }), 'fc-event-plain')
+  assert.equal(getCalendarEventClass({ extendedProps: { status: 'CANCELLED' } }), 'fc-event-plain')
+  assert.equal(getCalendarEventClass({ extendedProps: { status: 'NO_SHOW' } }), 'fc-event-plain')
+  assert.equal(getCalendarEventClass({ extendedProps: { status: 'REJECTED' } }), 'fc-event-plain')
 })
