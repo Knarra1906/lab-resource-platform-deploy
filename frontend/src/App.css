@@ -4541,92 +4541,13 @@
   }
 }
 
-/* ===== Booking Calendar 4-Color Semantic Legend & Event Styling ===== */
-.calendar-legend-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 16px;
-  padding: 12px 18px;
-  margin-bottom: 16px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
-}
-
-.calendar-legend-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--text);
-}
-
-.calendar-legend-dot {
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  flex-shrink: 0;
-  display: inline-block;
-}
-
-.legend-dot-active {
-  background-color: #0d9488;
-  box-shadow: 0 0 0 2px rgba(13, 148, 136, 0.2);
-}
-
-.legend-dot-pending {
-  background-color: #d97706;
-  box-shadow: 0 0 0 2px rgba(217, 119, 6, 0.2);
-}
-
-.legend-dot-sharing {
-  background-color: #4f46e5;
-  box-shadow: 0 0 0 2px rgba(79, 70, 229, 0.2);
-}
-
-.legend-dot-maintenance {
-  background-color: #e11d48;
-  box-shadow: 0 0 0 2px rgba(225, 29, 72, 0.2);
-}
-
-:root[data-theme="dark"] .legend-dot-active {
-  background-color: #14b8a6;
-  box-shadow: 0 0 0 2px rgba(20, 184, 166, 0.3);
-}
-
-:root[data-theme="dark"] .legend-dot-pending {
-  background-color: #f59e0b;
-  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.3);
-}
-
-:root[data-theme="dark"] .legend-dot-sharing {
-  background-color: #6366f1;
-  box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.3);
-}
-
-:root[data-theme="dark"] .legend-dot-maintenance {
-  background-color: #f43f5e;
-  box-shadow: 0 0 0 2px rgba(244, 63, 94, 0.3);
-}
-
-/* ===== FullCalendar Event Semantic 4-Color Styling ===== */
+/* ===== FullCalendar Event Uniform Theme Accent Styling ===== */
 .booking-calendar .fc-event,
-.booking-calendar .fc-event-active,
-.booking-calendar .fc-event-pending,
-.booking-calendar .fc-event-sharing,
-.booking-calendar .fc-event-maintenance,
-.booking-calendar [data-category],
-.fc .fc-event-active,
-.fc .fc-event-pending,
-.fc .fc-event-sharing,
-.fc .fc-event-maintenance,
-.fc-event-active,
-.fc-event-pending,
-.fc-event-sharing,
-.fc-event-maintenance {
+.fc .fc-event,
+.fc-event {
+  background-color: #0d9488 !important;
+  border-color: #0f766e !important;
+  color: #ffffff !important;
   border-radius: 6px !important;
   padding: 3px 6px !important;
   font-size: 0.8rem !important;
@@ -4644,17 +4565,17 @@
 }
 
 .booking-calendar .fc-event:hover,
-.booking-calendar .fc-event-active:hover,
-.booking-calendar .fc-event-pending:hover,
-.booking-calendar .fc-event-sharing:hover,
-.booking-calendar .fc-event-maintenance:hover,
-.fc .fc-event-active:hover,
-.fc .fc-event-pending:hover,
-.fc .fc-event-sharing:hover,
-.fc .fc-event-maintenance:hover {
+.fc .fc-event:hover,
+.fc-event:hover {
   transform: translateY(-1px) !important;
   box-shadow: 0 3px 6px rgba(0, 0, 0, 0.16) !important;
   filter: brightness(1.06) !important;
+}
+
+.booking-calendar .fc-event *,
+.fc .fc-event *,
+.fc-event * {
+  color: #ffffff !important;
 }
 
 /* TimeGrid (Week & Day View) Event Styling */
@@ -4683,150 +4604,35 @@
 }
 
 /* Hide redundant dot indicator inside pill blocks */
-.fc-event-active .fc-daygrid-event-dot,
-.fc-event-pending .fc-daygrid-event-dot,
-.fc-event-sharing .fc-daygrid-event-dot,
-.fc-event-maintenance .fc-daygrid-event-dot,
-.booking-calendar [data-category] .fc-daygrid-event-dot,
-.booking-calendar .fc-event .fc-daygrid-event-dot {
+.booking-calendar .fc-daygrid-event-dot,
+.fc .fc-daygrid-event-dot,
+.fc-event .fc-daygrid-event-dot {
   display: none !important;
 }
 
 /* Ensure inner title, time, and text are always clear, bold and high-contrast */
-.fc-event-active .fc-event-title,
-.fc-event-active .fc-event-time,
-.fc-event-pending .fc-event-title,
-.fc-event-pending .fc-event-time,
-.fc-event-sharing .fc-event-title,
-.fc-event-sharing .fc-event-time,
-.fc-event-maintenance .fc-event-title,
-.fc-event-maintenance .fc-event-time {
+.booking-calendar .fc-event .fc-event-title,
+.booking-calendar .fc-event .fc-event-time,
+.fc .fc-event .fc-event-title,
+.fc .fc-event .fc-event-time,
+.fc-event .fc-event-title,
+.fc-event .fc-event-time {
   font-weight: 650 !important;
 }
 
-/* 1. Confirmed / Active Booking (Teal / Green) */
-.fc-event-active,
-.fc-event.fc-event-active,
-[data-category="fc-event-active"],
-.fc-theme-standard .fc-event.fc-event-active,
-.booking-calendar .fc-event.fc-event-active,
-.booking-calendar .fc-event-active {
-  background-color: #0d9488 !important;
-  border-color: #0f766e !important;
-  color: #ffffff !important;
-}
-.fc-event-active *,
-[data-category="fc-event-active"] *,
-.fc-event.fc-event-active * {
-  color: #ffffff !important;
-}
-
-/* 2. Pending Approval / Waitlist Offer (Amber / Yellow) */
-.fc-event-pending,
-.fc-event.fc-event-pending,
-[data-category="fc-event-pending"],
-.fc-theme-standard .fc-event.fc-event-pending,
-.booking-calendar .fc-event.fc-event-pending,
-.booking-calendar .fc-event-pending {
-  background-color: #d97706 !important;
-  border-color: #b45309 !important;
-  color: #ffffff !important;
-}
-.fc-event-pending *,
-[data-category="fc-event-pending"] *,
-.fc-event.fc-event-pending * {
-  color: #ffffff !important;
-}
-
-/* 3. External Sharing Slot (Indigo / Blue) */
-.fc-event-sharing,
-.fc-event.fc-event-sharing,
-[data-category="fc-event-sharing"],
-.fc-theme-standard .fc-event.fc-event-sharing,
-.booking-calendar .fc-event.fc-event-sharing,
-.booking-calendar .fc-event-sharing {
-  background-color: #4f46e5 !important;
-  border-color: #4338ca !important;
-  color: #ffffff !important;
-}
-.fc-event-sharing *,
-[data-category="fc-event-sharing"] *,
-.fc-event.fc-event-sharing * {
-  color: #ffffff !important;
-}
-
-/* 4. Maintenance / Calibration Window (Red / Rose) */
-.fc-event-maintenance,
-.fc-event.fc-event-maintenance,
-[data-category="fc-event-maintenance"],
-.fc-theme-standard .fc-event.fc-event-maintenance,
-.booking-calendar .fc-event.fc-event-maintenance,
-.booking-calendar .fc-event-maintenance {
-  background-color: #e11d48 !important;
-  border-color: #be123c !important;
-  color: #ffffff !important;
-}
-.fc-event-maintenance *,
-[data-category="fc-event-maintenance"] *,
-.fc-event.fc-event-maintenance * {
-  color: #ffffff !important;
-}
-
 /* ===== Dark Theme Overrides for Calendar Events ===== */
-:root[data-theme="dark"] .fc-event-active,
-:root[data-theme="dark"] .fc-event.fc-event-active,
-:root[data-theme="dark"] [data-category="fc-event-active"],
-:root[data-theme="dark"] .booking-calendar .fc-event-active {
+:root[data-theme="dark"] .booking-calendar .fc-event,
+:root[data-theme="dark"] .fc .fc-event,
+:root[data-theme="dark"] .fc-event {
   background-color: #0f766e !important;
   border-color: #2dd4bf !important;
   color: #f0fdfa !important;
 }
-:root[data-theme="dark"] .fc-event-active *,
-:root[data-theme="dark"] [data-category="fc-event-active"] *,
-:root[data-theme="dark"] .fc-event.fc-event-active * {
+
+:root[data-theme="dark"] .booking-calendar .fc-event *,
+:root[data-theme="dark"] .fc .fc-event *,
+:root[data-theme="dark"] .fc-event * {
   color: #f0fdfa !important;
-}
-
-:root[data-theme="dark"] .fc-event-pending,
-:root[data-theme="dark"] .fc-event.fc-event-pending,
-:root[data-theme="dark"] [data-category="fc-event-pending"],
-:root[data-theme="dark"] .booking-calendar .fc-event-pending {
-  background-color: #b45309 !important;
-  border-color: #fbbf24 !important;
-  color: #fffbeb !important;
-}
-:root[data-theme="dark"] .fc-event-pending *,
-:root[data-theme="dark"] [data-category="fc-event-pending"] *,
-:root[data-theme="dark"] .fc-event.fc-event-pending * {
-  color: #fffbeb !important;
-}
-
-:root[data-theme="dark"] .fc-event-sharing,
-:root[data-theme="dark"] .fc-event.fc-event-sharing,
-:root[data-theme="dark"] [data-category="fc-event-sharing"],
-:root[data-theme="dark"] .booking-calendar .fc-event-sharing {
-  background-color: #4338ca !important;
-  border-color: #818cf8 !important;
-  color: #eef2ff !important;
-}
-:root[data-theme="dark"] .fc-event-sharing *,
-:root[data-theme="dark"] [data-category="fc-event-sharing"] *,
-:root[data-theme="dark"] .fc-event.fc-event-sharing * {
-  color: #eef2ff !important;
-}
-
-:root[data-theme="dark"] .fc-event-maintenance,
-:root[data-theme="dark"] .fc-event.fc-event-maintenance,
-:root[data-theme="dark"] [data-category="fc-event-maintenance"],
-:root[data-theme="dark"] .booking-calendar .fc-event-maintenance {
-  background-color: #be123c !important;
-  border-color: #fb7185 !important;
-  color: #fff1f2 !important;
-}
-:root[data-theme="dark"] .fc-event-maintenance *,
-:root[data-theme="dark"] [data-category="fc-event-maintenance"] *,
-:root[data-theme="dark"] .fc-event.fc-event-maintenance * {
-  color: #fff1f2 !important;
 }
 
 /* ===== Remaining Unit Capacity Badge & Selection Banner ===== */

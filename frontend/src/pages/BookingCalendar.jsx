@@ -77,25 +77,6 @@ export default function BookingCalendar() {
         This calendar displays existing booking records. It does not show free slots or guarantee availability; the backend checks conflicts when a request is submitted.
       </div>
 
-      <div className="calendar-legend-bar" role="region" aria-label="Booking calendar color legend">
-        <div className="calendar-legend-item">
-          <span className="calendar-legend-dot legend-dot-active" aria-hidden="true" />
-          <span className="calendar-legend-label">Confirmed / Active Booking</span>
-        </div>
-        <div className="calendar-legend-item">
-          <span className="calendar-legend-dot legend-dot-pending" aria-hidden="true" />
-          <span className="calendar-legend-label">Pending Approval / Waitlist Offer</span>
-        </div>
-        <div className="calendar-legend-item">
-          <span className="calendar-legend-dot legend-dot-sharing" aria-hidden="true" />
-          <span className="calendar-legend-label">External Sharing Slot</span>
-        </div>
-        <div className="calendar-legend-item">
-          <span className="calendar-legend-dot legend-dot-maintenance" aria-hidden="true" />
-          <span className="calendar-legend-label">Maintenance / Calibration Window</span>
-        </div>
-      </div>
-
       {loading ? (
         <div className="module-state" role="status"><span className="loading-spinner" /><p>Loading booking calendar…</p></div>
       ) : error ? (
@@ -118,13 +99,11 @@ export default function BookingCalendar() {
             }}
             events={events}
             eventDisplay="block"
-            eventClass={(arg) => `fc-event ${getCalendarEventClass(arg.event)}`}
-            eventClassNames={(arg) => ['fc-event', getCalendarEventClass(arg.event)]}
+            eventClass={(arg) => getCalendarEventClass(arg.event)}
+            eventClassNames={(arg) => [getCalendarEventClass(arg.event)]}
             eventDidMount={(info) => {
-              const cls = getCalendarEventClass(info.event)
-              if (cls && info.el) {
-                info.el.classList.add('fc-event', cls)
-                info.el.setAttribute('data-category', cls)
+              if (info.el) {
+                info.el.classList.add('fc-event')
               }
             }}
             eventTimeFormat={{ hour: 'numeric', minute: '2-digit', hour12: true }}

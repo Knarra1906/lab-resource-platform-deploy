@@ -29,42 +29,7 @@ export function toBookingCalendarEvents(bookings) {
     })
 }
 
-export function getCalendarEventClass(event) {
-  const props = event?.extendedProps || event || {}
-  const status = String(props.status || '').toUpperCase()
-  const type = String(props.type || props.bookingType || props.workOrderType || '').toUpperCase()
-  const isExternal = Boolean(
-    props.isExternal ||
-    props.sharingAgreementId != null ||
-    status === 'EXTERNAL_SHARING' ||
-    status === 'SHARING' ||
-    type === 'EXTERNAL_SHARING' ||
-    type === 'SHARING'
-  )
-  if (isExternal) {
-    return 'fc-event-sharing'
-  }
-  if (
-    type === 'MAINTENANCE' ||
-    type === 'CALIBRATION' ||
-    status === 'MAINTENANCE' ||
-    status === 'UNDER_MAINTENANCE' ||
-    status === 'CALIBRATION' ||
-    status === 'CANCELLED' ||
-    status === 'REJECTED' ||
-    status === 'OUT_OF_SERVICE' ||
-    status === 'NO_SHOW'
-  ) {
-    return 'fc-event-maintenance'
-  }
-  if (
-    status === 'PENDING' ||
-    status === 'PENDING_APPROVAL' ||
-    status === 'WAITLIST' ||
-    status === 'OFFERED'
-  ) {
-    return 'fc-event-pending'
-  }
-  return 'fc-event-active'
+export function getCalendarEventClass(_event) {
+  return 'fc-event'
 }
 
