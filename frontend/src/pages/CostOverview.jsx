@@ -301,12 +301,12 @@ export default function CostOverview() {
       {activeTab === 'EQUIPMENT' && (
         <div>
           {equipmentError && (
-            <div className="alert alert-danger" style={{ marginBottom: 20, padding: 12, borderRadius: 6, background: '#fee2e2', color: '#991b1b', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div className="alert alert-danger" style={{ marginBottom: 20, padding: 12, borderRadius: 6, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <span>{equipmentError}</span>
               <button
                 type="button"
                 onClick={fetchEquipmentCosts}
-                style={{ cursor: 'pointer', background: 'none', border: 'none', color: '#991b1b', fontWeight: 600, textDecoration: 'underline' }}
+                style={{ cursor: 'pointer', background: 'none', border: 'none', color: 'inherit', fontWeight: 600, textDecoration: 'underline' }}
               >
                 Retry
               </button>
@@ -380,12 +380,12 @@ export default function CostOverview() {
       {activeTab === 'DEPARTMENT' && (
         <div>
           {departmentError && (
-            <div className="alert alert-danger" style={{ marginBottom: 20, padding: 12, borderRadius: 6, background: '#fee2e2', color: '#991b1b', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div className="alert alert-danger" style={{ marginBottom: 20, padding: 12, borderRadius: 6, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <span>{departmentError}</span>
               <button
                 type="button"
                 onClick={fetchDepartmentAllocations}
-                style={{ cursor: 'pointer', background: 'none', border: 'none', color: '#991b1b', fontWeight: 600, textDecoration: 'underline' }}
+                style={{ cursor: 'pointer', background: 'none', border: 'none', color: 'inherit', fontWeight: 600, textDecoration: 'underline' }}
               >
                 Retry
               </button>
@@ -395,8 +395,8 @@ export default function CostOverview() {
           {/* Unallocated charges warning if any */}
           {Number(departmentData?.unallocated?.totalCost ?? departmentData?.unallocatedCost ?? 0) > 0 && (
             <div style={{
-              background: '#fff7ed',
-              border: '1px solid #fdba74',
+              background: 'var(--status-warning-orange-bg)',
+              border: '1px solid var(--status-warning-orange-border)',
               borderRadius: 8,
               padding: '12px 16px',
               marginBottom: 16,
@@ -407,10 +407,10 @@ export default function CostOverview() {
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                 <span style={{ fontSize: '1.25rem' }}>⚠️</span>
                 <div>
-                  <div style={{ fontWeight: 600, color: '#9a3412', fontSize: '0.9rem' }}>
+                  <div style={{ fontWeight: 600, color: 'var(--status-warning-orange)', fontSize: '0.9rem' }}>
                     Unallocated Charges Detected: {formatAmount(departmentData?.unallocated?.totalCost ?? departmentData?.unallocatedCost)}
                   </div>
-                  <small style={{ color: '#c2410c' }}>
+                  <small style={{ color: 'var(--text-muted)' }}>
                     Some usage charges belong to users without an assigned department.
                   </small>
                 </div>
@@ -481,7 +481,7 @@ export default function CostOverview() {
                         </td>
                         <td style={{ padding: '12px 16px', textAlign: 'right', whiteSpace: 'nowrap' }}>
                           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 8 }}>
-                            <div style={{ width: 60, height: 6, background: '#e2e8f0', borderRadius: 3, overflow: 'hidden' }}>
+                            <div style={{ width: 60, height: 6, background: 'var(--surface-secondary)', borderRadius: 3, overflow: 'hidden' }}>
                               <div
                                 style={{
                                   width: `${Math.min(100, Number(alloc.percentageShare || 0))}%`,

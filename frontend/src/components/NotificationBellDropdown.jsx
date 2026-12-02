@@ -124,8 +124,8 @@ export default function NotificationBellDropdown({
               {badgeText && (
                 <span
                   style={{
-                    background: '#fee2e2',
-                    color: '#dc2626',
+                    background: 'var(--status-danger-bg)',
+                    color: 'var(--status-danger)',
                     fontSize: '0.7rem',
                     fontWeight: 700,
                     borderRadius: 10,

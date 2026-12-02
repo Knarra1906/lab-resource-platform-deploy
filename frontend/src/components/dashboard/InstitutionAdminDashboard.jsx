@@ -194,8 +194,8 @@ export default function InstitutionAdminDashboard() {
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 4 }}>
             <span style={{
-              background: '#ccfbf1',
-              color: '#0f766e',
+              background: 'var(--primary-light)',
+              color: 'var(--primary)',
               fontSize: '0.75rem',
               fontWeight: 700,
               padding: '2px 8px',
@@ -261,17 +261,17 @@ export default function InstitutionAdminDashboard() {
       {actionMessage && (
         <div style={{
           padding: '10px 16px',
-          background: '#dcfce7',
-          color: '#15803d',
+          background: 'var(--status-active-bg)',
+          color: 'var(--status-active)',
           borderRadius: 8,
-          border: '1px solid #86efac',
+          border: '1px solid var(--status-active-border)',
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
           fontSize: '0.9rem'
         }}>
           <span>{actionMessage}</span>
-          <button type="button" onClick={() => setActionMessage('')} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#15803d' }}>✕</button>
+          <button type="button" onClick={() => setActionMessage('')} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--status-active)' }}>✕</button>
         </div>
       )}
 
@@ -296,8 +296,8 @@ export default function InstitutionAdminDashboard() {
             style={{
               padding: '10px 18px',
               border: 'none',
-              background: activeTab === tab.key ? 'var(--primary, #0f766e)' : 'transparent',
-              color: activeTab === tab.key ? '#ffffff' : 'var(--text-muted)',
+              background: activeTab === tab.key ? 'var(--primary)' : 'transparent',
+              color: activeTab === tab.key ? 'var(--primary-text)' : 'var(--text-muted)',
               borderRadius: '8px 8px 0 0',
               fontWeight: 600,
               fontSize: '0.9rem',
@@ -320,7 +320,7 @@ export default function InstitutionAdminDashboard() {
           )}
 
           {overviewError && (
-            <div style={{ padding: 14, background: '#fee2e2', color: '#991b1b', borderRadius: 8 }}>
+            <div style={{ padding: 14, background: 'var(--status-danger-bg)', color: 'var(--status-danger)', border: '1px solid var(--status-danger-border)', borderRadius: 8 }}>
               {overviewError}
             </div>
           )}
@@ -398,18 +398,18 @@ export default function InstitutionAdminDashboard() {
                       const rate = d.utilizationPercentage || 0.0
                       const isHigh = rate >= 70.0
                       const isMid = rate >= 40.0 && rate < 70.0
-                      const barColor = isHigh ? '#16a34a' : isMid ? '#d97706' : '#dc2626'
+                      const barColor = isHigh ? 'var(--status-active)' : isMid ? 'var(--status-pending)' : 'var(--status-danger)'
                       return (
                         <div key={d.departmentId} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem' }}>
                             <strong style={{ color: 'var(--text)' }}>{d.departmentName}</strong>
-                            <span style={{ fontWeight: 700, color: barColor }}>
+                            <span style={{ fontWeight: 700, color: barColor, fontVariantNumeric: 'tabular-nums' }}>
                               {rate.toFixed(1)}% {rate >= 70.0 ? '(Target Met)' : ''}
                             </span>
                           </div>
-                          <div style={{ height: 10, background: '#e2e8f0', borderRadius: 5, overflow: 'hidden', position: 'relative' }}>
+                          <div style={{ height: 10, background: 'var(--surface-secondary)', borderRadius: 5, overflow: 'hidden', position: 'relative' }}>
                             <div style={{ width: `${Math.min(100, rate)}%`, height: '100%', background: barColor }} />
-                            <div style={{ position: 'absolute', top: 0, left: '70%', width: 2, height: '100%', background: '#0f172a' }} title="Target 70%" />
+                            <div style={{ position: 'absolute', top: 0, left: '70%', width: 2, height: '100%', background: 'var(--text)' }} title="Target 70%" />
                           </div>
                         </div>
                       )
@@ -544,12 +544,12 @@ export default function InstitutionAdminDashboard() {
                       <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>External usage</span>
                     </div>
 
-                    <div style={{ gridColumn: 'span 2', background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: 8, padding: 12 }}>
-                      <span style={{ fontSize: '0.75rem', color: '#166534', fontWeight: 600 }}>ACCRUED SHARING REVENUE</span>
-                      <div style={{ fontSize: '1.7rem', fontWeight: 800, color: '#15803d', marginTop: 2 }}>
+                    <div style={{ gridColumn: 'span 2', background: 'var(--status-active-bg)', border: '1px solid var(--status-active-border)', borderRadius: 8, padding: 12 }}>
+                      <span style={{ fontSize: '0.75rem', color: 'var(--status-active)', fontWeight: 600 }}>ACCRUED SHARING REVENUE</span>
+                      <div style={{ fontSize: '1.7rem', fontWeight: 800, color: 'var(--status-active)', marginTop: 2, fontVariantNumeric: 'tabular-nums' }}>
                         ₹{Number(overview.sharingAnalytics?.accruedSharingRevenue || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                       </div>
-                      <span style={{ fontSize: '0.75rem', color: '#166534' }}>
+                      <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
                         Partner billing receivables
                       </span>
                     </div>
@@ -628,8 +628,8 @@ export default function InstitutionAdminDashboard() {
                   padding: '6px 14px',
                   borderRadius: 6,
                   border: '1px solid var(--border)',
-                  background: procurementFilter === f ? 'var(--primary, #0f766e)' : 'var(--surface)',
-                  color: procurementFilter === f ? '#ffffff' : 'var(--text)',
+                  background: procurementFilter === f ? 'var(--primary)' : 'var(--surface)',
+                  color: procurementFilter === f ? 'var(--primary-text)' : 'var(--text)',
                   fontSize: '0.85rem',
                   fontWeight: 600,
                   cursor: 'pointer'
@@ -654,15 +654,15 @@ export default function InstitutionAdminDashboard() {
                 .filter((r) => procurementFilter === 'ALL' || r.reasonCode === procurementFilter)
                 .map((rec) => {
                   const badgeColor = rec.reasonCode === 'HIGH_DEMAND'
-                    ? '#b45309'
+                    ? 'var(--status-pending)'
                     : rec.reasonCode === 'HIGH_MAINTENANCE'
-                      ? '#dc2626'
-                      : '#0284c7'
+                      ? 'var(--status-danger)'
+                      : 'var(--accent-ocean)'
                   const badgeBg = rec.reasonCode === 'HIGH_DEMAND'
-                    ? '#fef3c7'
+                    ? 'var(--status-pending-bg)'
                     : rec.reasonCode === 'HIGH_MAINTENANCE'
-                      ? '#fee2e2'
-                      : '#e0f2fe'
+                      ? 'var(--status-danger-bg)'
+                      : 'var(--accent-ocean-light)'
                   return (
                     <div
                       key={rec.equipmentId}
@@ -771,15 +771,15 @@ export default function InstitutionAdminDashboard() {
                   <tbody>
                     {lifecycleData.content.map((item) => {
                       const roi = item.roiPercentage
-                      const roiColor = roi == null ? 'var(--text-muted)' : roi >= 0 ? '#16a34a' : '#dc2626'
-                      const roiBg = roi == null ? 'var(--surface-secondary)' : roi >= 0 ? '#dcfce7' : '#fee2e2'
+                      const roiColor = roi == null ? 'var(--text-muted)' : roi >= 0 ? 'var(--status-active)' : 'var(--status-danger)'
+                      const roiBg = roi == null ? 'var(--surface-secondary)' : roi >= 0 ? 'var(--status-active-bg)' : 'var(--status-danger-bg)'
                       return (
                         <tr key={item.equipmentId} style={{ borderBottom: '1px solid var(--border)' }}>
                           <td style={{ padding: '10px 12px' }}>
                             <div style={{ fontWeight: 600, color: 'var(--text)' }}>{item.equipmentName}</div>
                             <small style={{ color: 'var(--text-muted)' }}>{item.assetTag || 'Tag N/A'}</small>
                           </td>
-                          <td style={{ padding: '10px 12px', whiteSpace: 'nowrap' }}>
+                          <td style={{ padding: '10px 12px', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
                             {item.ageMonths != null ? `${item.ageMonths} mo` : '—'}
                           </td>
                           <td style={{ padding: '10px 12px', whiteSpace: 'nowrap' }}>
@@ -788,8 +788,8 @@ export default function InstitutionAdminDashboard() {
                               fontWeight: 700,
                               padding: '2px 6px',
                               borderRadius: 4,
-                              background: item.status === 'AVAILABLE' ? '#dcfce7' : '#fef3c7',
-                              color: item.status === 'AVAILABLE' ? '#15803d' : '#b45309'
+                              background: item.status === 'AVAILABLE' ? 'var(--status-active-bg)' : 'var(--status-pending-bg)',
+                              color: item.status === 'AVAILABLE' ? 'var(--status-active)' : 'var(--status-pending)'
                             }}>
                               {item.status}
                             </span>
@@ -800,25 +800,25 @@ export default function InstitutionAdminDashboard() {
                               fontWeight: 700,
                               padding: '2px 6px',
                               borderRadius: 4,
-                              background: item.latestCalibrationState === 'VALID' ? '#dcfce7' : item.latestCalibrationState === 'DUE_SOON' ? '#fef3c7' : '#fee2e2',
-                              color: item.latestCalibrationState === 'VALID' ? '#15803d' : item.latestCalibrationState === 'DUE_SOON' ? '#b45309' : '#dc2626'
+                              background: item.latestCalibrationState === 'VALID' ? 'var(--status-active-bg)' : item.latestCalibrationState === 'DUE_SOON' ? 'var(--status-pending-bg)' : 'var(--status-danger-bg)',
+                              color: item.latestCalibrationState === 'VALID' ? 'var(--status-active)' : item.latestCalibrationState === 'DUE_SOON' ? 'var(--status-pending)' : 'var(--status-danger)'
                             }}>
                               {item.latestCalibrationState || 'NONE'}
                             </span>
                           </td>
-                          <td style={{ padding: '10px 12px', textAlign: 'right', whiteSpace: 'nowrap' }}>
+                          <td style={{ padding: '10px 12px', textAlign: 'right', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
                             {item.workOrderCount ?? 0}
                           </td>
-                          <td style={{ padding: '10px 12px', textAlign: 'right', whiteSpace: 'nowrap' }}>
+                          <td style={{ padding: '10px 12px', textAlign: 'right', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
                             {item.downtimeHours != null ? Number(item.downtimeHours).toFixed(1) : '0.0'}
                           </td>
-                          <td style={{ padding: '10px 12px', textAlign: 'right', whiteSpace: 'nowrap' }}>
+                          <td style={{ padding: '10px 12px', textAlign: 'right', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
                             {item.purchaseCost != null ? `₹${Number(item.purchaseCost).toLocaleString('en-IN', { minimumFractionDigits: 2 })}` : '—'}
                           </td>
-                          <td style={{ padding: '10px 12px', textAlign: 'right', color: '#ea580c', whiteSpace: 'nowrap' }}>
+                          <td style={{ padding: '10px 12px', textAlign: 'right', color: 'var(--status-warning-orange)', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
                             ₹{Number(item.maintenanceCost || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                           </td>
-                          <td style={{ padding: '10px 12px', textAlign: 'right', color: '#0284c7', fontWeight: 600, whiteSpace: 'nowrap' }}>
+                          <td style={{ padding: '10px 12px', textAlign: 'right', color: 'var(--accent-ocean)', fontWeight: 600, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
                             ₹{Number(item.usageCharges || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                           </td>
                           <td style={{ padding: '10px 12px', textAlign: 'right', whiteSpace: 'nowrap' }}>
@@ -933,12 +933,12 @@ export default function InstitutionAdminDashboard() {
               {/* Pending Department Heads Approvals */}
               {systemData.pendingDepartmentHeads && systemData.pendingDepartmentHeads.length > 0 && (
                 <section style={{
-                  background: '#fffbeb',
-                  border: '1px solid #fde68a',
+                  background: 'var(--status-pending-bg)',
+                  border: '1px solid var(--status-pending-border)',
                   borderRadius: 12,
                   padding: 20
                 }}>
-                  <h3 style={{ fontSize: '1.05rem', fontWeight: 700, margin: '0 0 10px', color: '#78350f' }}>
+                  <h3 style={{ fontSize: '1.05rem', fontWeight: 700, margin: '0 0 10px', color: 'var(--status-pending)' }}>
                     ⏳ Pending Department Head Registrations
                   </h3>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -949,15 +949,18 @@ export default function InstitutionAdminDashboard() {
                           display: 'flex',
                           justifyContent: 'space-between',
                           alignItems: 'center',
-                          background: '#ffffff',
+                          flexWrap: 'wrap',
+                          gap: 10,
+                          background: 'var(--surface)',
+                          color: 'var(--text)',
                           padding: '10px 14px',
                           borderRadius: 8,
-                          border: '1px solid #fef3c7'
+                          border: '1px solid var(--border)'
                         }}
                       >
-                        <div>
+                        <div style={{ minWidth: 0 }}>
                           <strong>{u.fullName || u.email}</strong>
-                          <span style={{ color: '#78350f', marginLeft: 8, fontSize: '0.85rem' }}>
+                          <span style={{ color: 'var(--text-muted)', marginLeft: 8, fontSize: '0.85rem', overflowWrap: 'anywhere' }}>
                             ({u.email})
                           </span>
                         </div>
@@ -1110,8 +1113,8 @@ export default function InstitutionAdminDashboard() {
                                   fontWeight: 700,
                                   padding: '2px 8px',
                                   borderRadius: 6,
-                                  background: u.membershipStatus === 'APPROVED' ? '#dcfce7' : isDeactivated ? '#fee2e2' : '#fef3c7',
-                                  color: u.membershipStatus === 'APPROVED' ? '#15803d' : isDeactivated ? '#dc2626' : '#b45309'
+                                  background: u.membershipStatus === 'APPROVED' ? 'var(--status-active-bg)' : isDeactivated ? 'var(--status-danger-bg)' : 'var(--status-pending-bg)',
+                                  color: u.membershipStatus === 'APPROVED' ? 'var(--status-active)' : isDeactivated ? 'var(--status-danger)' : 'var(--status-pending)'
                                 }}>
                                   {u.membershipStatus}
                                 </span>
@@ -1123,8 +1126,8 @@ export default function InstitutionAdminDashboard() {
                                     onClick={() => handleDeactivateUser(u.id, u.email)}
                                     style={{
                                       background: 'none',
-                                      border: '1px solid #fecaca',
-                                      color: '#dc2626',
+                                      border: '1px solid var(--status-danger-border)',
+                                      color: 'var(--status-danger)',
                                       padding: '4px 8px',
                                       borderRadius: 6,
                                       fontSize: '0.75rem',

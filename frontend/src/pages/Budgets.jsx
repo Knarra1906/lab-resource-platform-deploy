@@ -138,13 +138,13 @@ export default function Budgets() {
       </header>
 
       {notice && (
-        <div className="alert alert-success" style={{ marginBottom: 20, padding: 12, borderRadius: 6, background: '#dcfce7', color: '#166534' }}>
+        <div className="alert alert-success" style={{ marginBottom: 20, padding: 12, borderRadius: 6 }}>
           {notice}
         </div>
       )}
 
       {error && (
-        <div className="alert alert-danger" style={{ marginBottom: 20, padding: 12, borderRadius: 6, background: '#fee2e2', color: '#991b1b' }}>
+        <div className="alert alert-danger" style={{ marginBottom: 20, padding: 12, borderRadius: 6 }}>
           {error}
         </div>
       )}
@@ -253,12 +253,12 @@ export default function Budgets() {
                             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', marginBottom: 4 }}>
                               <span>{usedPct.toFixed(1)}%</span>
                             </div>
-                            <div style={{ width: '100%', height: 6, background: '#e2e8f0', borderRadius: 3, overflow: 'hidden' }}>
+                            <div style={{ width: '100%', height: 6, background: 'var(--surface-secondary)', borderRadius: 3, overflow: 'hidden' }}>
                               <div
                                 style={{
                                   width: `${Math.min(100, usedPct)}%`,
                                   height: '100%',
-                                  background: usedPct > 100 ? '#dc2626' : usedPct >= 80 ? '#d97706' : '#16a34a',
+                                  background: usedPct > 100 ? 'var(--status-danger)' : usedPct >= 80 ? 'var(--status-pending)' : 'var(--status-active)',
                                 }}
                               />
                             </div>

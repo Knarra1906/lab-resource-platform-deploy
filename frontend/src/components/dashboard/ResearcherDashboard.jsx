@@ -38,7 +38,7 @@ export default function ResearcherDashboard() {
   if (error) {
     return (
       <div style={{ padding: 24 }}>
-        <div style={{ padding: 16, background: '#fee2e2', color: '#991b1b', borderRadius: 8, marginBottom: 16 }}>
+        <div style={{ padding: 16, background: 'var(--status-danger-bg)', color: 'var(--status-danger)', border: '1px solid var(--status-danger-border)', borderRadius: 8, marginBottom: 16 }}>
           {error}
         </div>
         <button type="button" onClick={loadData} className="primary-button" style={{ padding: '8px 16px', cursor: 'pointer' }}>
@@ -120,8 +120,8 @@ export default function ResearcherDashboard() {
       {/* 2. Active Waitlist Offer Banner (If any) */}
       {activeOffers.length > 0 && (
         <section style={{
-          background: 'linear-gradient(135deg, #fef3c7 0%, #fde68a 100%)',
-          border: '1px solid #f59e0b',
+          background: 'var(--status-pending-bg)',
+          border: '1px solid var(--status-pending-border)',
           borderRadius: 12,
           padding: '16px 20px',
           display: 'flex',
@@ -130,7 +130,7 @@ export default function ResearcherDashboard() {
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <span style={{ fontSize: '1.4rem' }}>🎉</span>
-            <strong style={{ color: '#92400e', fontSize: '1.05rem' }}>
+            <strong style={{ color: 'var(--status-pending)', fontSize: '1.05rem' }}>
               Equipment Reservation Offer Available!
             </strong>
           </div>
@@ -143,23 +143,23 @@ export default function ResearcherDashboard() {
                 alignItems: 'center',
                 flexWrap: 'wrap',
                 gap: 12,
-                background: 'rgba(255, 255, 255, 0.7)',
+                background: 'var(--surface)',
+                border: '1px solid var(--border)',
                 padding: '10px 14px',
                 borderRadius: 8
               }}
             >
               <div>
-                <strong style={{ color: '#78350f' }}>{offer.equipmentName}</strong>
-                <div style={{ fontSize: '0.85rem', color: '#92400e' }}>
+                <strong style={{ color: 'var(--text)' }}>{offer.equipmentName}</strong>
+                <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
                   Offered Window: {offer.requestedStartTime ? new Date(offer.requestedStartTime).toLocaleString() : 'N/A'} - {offer.requestedEndTime ? new Date(offer.requestedEndTime).toLocaleString() : 'N/A'}
                   {offer.expiresAt && ` (Offer expires: ${new Date(offer.expiresAt).toLocaleTimeString()})`}
                 </div>
               </div>
               <Link
                 to="/bookings"
+                className="primary-button"
                 style={{
-                  background: '#d97706',
-                  color: '#ffffff',
                   padding: '6px 14px',
                   borderRadius: 6,
                   fontWeight: 600,
@@ -283,8 +283,8 @@ export default function ResearcherDashboard() {
                     fontWeight: 700,
                     padding: '3px 8px',
                     borderRadius: 6,
-                    background: b.status === 'CONFIRMED' ? '#dcfce7' : b.status === 'IN_USE' ? '#e0f2fe' : '#fef3c7',
-                    color: b.status === 'CONFIRMED' ? '#15803d' : b.status === 'IN_USE' ? '#0369a1' : '#b45309'
+                    background: b.status === 'CONFIRMED' ? 'var(--status-active-bg)' : b.status === 'IN_USE' ? 'var(--accent-ocean-light)' : 'var(--status-pending-bg)',
+                    color: b.status === 'CONFIRMED' ? 'var(--status-active)' : b.status === 'IN_USE' ? 'var(--accent-ocean)' : 'var(--status-pending)'
                   }}>
                     {b.status}
                   </span>
@@ -318,8 +318,8 @@ export default function ResearcherDashboard() {
               to="/equipment?status=AVAILABLE"
               style={{
                 textDecoration: 'none',
-                background: '#f0fdf4',
-                border: '1px solid #bbf7d0',
+                background: 'var(--status-active-bg)',
+                border: '1px solid var(--status-active-border)',
                 borderRadius: 8,
                 padding: 14,
                 display: 'flex',
@@ -327,8 +327,8 @@ export default function ResearcherDashboard() {
                 gap: 4
               }}
             >
-              <span style={{ fontSize: '0.8rem', fontWeight: 600, color: '#166534' }}>AVAILABLE NOW</span>
-              <strong style={{ fontSize: '1.6rem', color: '#15803d' }}>
+              <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--status-active)' }}>AVAILABLE NOW</span>
+              <strong style={{ fontSize: '1.6rem', color: 'var(--status-active)', fontVariantNumeric: 'tabular-nums' }}>
                 {availabilityOverview['AVAILABLE'] ?? 0}
               </strong>
             </Link>
@@ -337,8 +337,8 @@ export default function ResearcherDashboard() {
               to="/equipment?status=IN_USE"
               style={{
                 textDecoration: 'none',
-                background: '#f0f9ff',
-                border: '1px solid #bae6fd',
+                background: 'var(--accent-ocean-light)',
+                border: '1px solid var(--border)',
                 borderRadius: 8,
                 padding: 14,
                 display: 'flex',
@@ -346,8 +346,8 @@ export default function ResearcherDashboard() {
                 gap: 4
               }}
             >
-              <span style={{ fontSize: '0.8rem', fontWeight: 600, color: '#075985' }}>CURRENTLY IN USE</span>
-              <strong style={{ fontSize: '1.6rem', color: '#0284c7' }}>
+              <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--accent-ocean)' }}>CURRENTLY IN USE</span>
+              <strong style={{ fontSize: '1.6rem', color: 'var(--accent-ocean)', fontVariantNumeric: 'tabular-nums' }}>
                 {availabilityOverview['IN_USE'] ?? 0}
               </strong>
             </Link>
@@ -356,8 +356,8 @@ export default function ResearcherDashboard() {
               to="/equipment?status=UNDER_MAINTENANCE"
               style={{
                 textDecoration: 'none',
-                background: '#fffbeb',
-                border: '1px solid #fde68a',
+                background: 'var(--status-pending-bg)',
+                border: '1px solid var(--status-pending-border)',
                 borderRadius: 8,
                 padding: 14,
                 display: 'flex',
@@ -365,14 +365,14 @@ export default function ResearcherDashboard() {
                 gap: 4
               }}
             >
-              <span style={{ fontSize: '0.8rem', fontWeight: 600, color: '#92400e' }}>MAINTENANCE</span>
-              <strong style={{ fontSize: '1.6rem', color: '#d97706' }}>
+              <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--status-pending)' }}>MAINTENANCE</span>
+              <strong style={{ fontSize: '1.6rem', color: 'var(--status-pending)', fontVariantNumeric: 'tabular-nums' }}>
                 {availabilityOverview['UNDER_MAINTENANCE'] ?? 0}
               </strong>
             </Link>
 
             <div style={{
-              background: 'var(--surface-secondary, #f8fafc)',
+              background: 'var(--surface-secondary)',
               border: '1px solid var(--border)',
               borderRadius: 8,
               padding: 14,
@@ -381,7 +381,7 @@ export default function ResearcherDashboard() {
               gap: 4
             }}>
               <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-muted)' }}>WAITLIST QUEUE</span>
-              <strong style={{ fontSize: '1.6rem', color: 'var(--text)' }}>
+              <strong style={{ fontSize: '1.6rem', color: 'var(--text)', fontVariantNumeric: 'tabular-nums' }}>
                 {waitlist?.waitingCount ?? 0} waiting
               </strong>
             </div>
@@ -474,8 +474,8 @@ export default function ResearcherDashboard() {
                       fontWeight: 700,
                       padding: '2px 6px',
                       borderRadius: 4,
-                      background: rec.status === 'AVAILABLE' ? '#dcfce7' : '#fef3c7',
-                      color: rec.status === 'AVAILABLE' ? '#15803d' : '#b45309'
+                      background: rec.status === 'AVAILABLE' ? 'var(--status-active-bg)' : 'var(--status-pending-bg)',
+                      color: rec.status === 'AVAILABLE' ? 'var(--status-active)' : 'var(--status-pending)'
                     }}>
                       {rec.status}
                     </span>
@@ -486,20 +486,20 @@ export default function ResearcherDashboard() {
                   <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: 2 }}>
                     {rec.category || 'General Equipment'}
                   </div>
-                  <div style={{ fontSize: '0.75rem', color: '#0284c7', marginTop: 4, fontStyle: 'italic' }}>
+                  <div style={{ fontSize: '0.75rem', color: 'var(--accent-ocean)', marginTop: 4, fontStyle: 'italic' }}>
                     {rec.reason}
                   </div>
                 </div>
 
                 <div style={{ borderTop: '1px solid var(--border)', paddingTop: 10, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span style={{ fontSize: '0.85rem', fontWeight: 700, color: '#0f766e' }}>
+                  <span style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--primary)', fontVariantNumeric: 'tabular-nums' }}>
                     ₹{rec.hourlyRate != null ? Number(rec.hourlyRate).toFixed(2) : '0.00'}/hr
                   </span>
                   <Link
                     to="/equipment"
                     style={{
-                      background: 'var(--primary, #0f766e)',
-                      color: '#ffffff',
+                      background: 'var(--primary)',
+                      color: 'var(--primary-text)',
                       padding: '4px 10px',
                       borderRadius: 6,
                       fontSize: '0.8rem',

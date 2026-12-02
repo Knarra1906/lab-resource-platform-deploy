@@ -44,62 +44,62 @@ export function isInvoiceOverdue(invoice, referenceDate = new Date()) {
 export function getBudgetStatusBadge(status) {
   switch (status) {
     case 'OK':
-      return { label: 'OK', className: 'status-badge-ok', color: '#16a34a', bg: '#dcfce7' }
+      return { label: 'OK', className: 'status-badge-ok', color: 'var(--status-active)', bg: 'var(--status-active-bg)' }
     case 'WARNING':
-      return { label: 'Warning (≥80%)', className: 'status-badge-warning', color: '#d97706', bg: '#fef3c7' }
+      return { label: 'Warning (≥80%)', className: 'status-badge-warning', color: 'var(--status-pending)', bg: 'var(--status-pending-bg)' }
     case 'EXCEEDED':
-      return { label: 'Exceeded (>100%)', className: 'status-badge-exceeded', color: '#dc2626', bg: '#fee2e2' }
+      return { label: 'Exceeded (>100%)', className: 'status-badge-exceeded', color: 'var(--status-danger)', bg: 'var(--status-danger-bg)' }
     case 'NO_BUDGET':
     default:
-      return { label: 'No Budget', className: 'status-badge-neutral', color: '#64748b', bg: '#f1f5f9' }
+      return { label: 'No Budget', className: 'status-badge-neutral', color: 'var(--text-muted)', bg: 'var(--surface-secondary)' }
   }
 }
 
 export function getInvoiceStatusBadge(invoice, referenceDate = new Date()) {
-  if (!invoice) return { label: 'Unknown', className: 'status-badge-neutral' }
+  if (!invoice) return { label: 'Unknown', className: 'status-badge-neutral', color: 'var(--text-muted)', bg: 'var(--surface-secondary)' }
   const overdue = isInvoiceOverdue(invoice, referenceDate)
   if (overdue) {
-    return { label: `${invoice.status} (OVERDUE)`, className: 'status-badge-overdue', isOverdue: true, color: '#dc2626', bg: '#fee2e2' }
+    return { label: `${invoice.status} (OVERDUE)`, className: 'status-badge-overdue', isOverdue: true, color: 'var(--status-danger)', bg: 'var(--status-danger-bg)' }
   }
   switch (invoice.status) {
     case 'DRAFT':
-      return { label: 'Draft', className: 'status-badge-draft', isOverdue: false, color: '#64748b', bg: '#f1f5f9' }
+      return { label: 'Draft', className: 'status-badge-draft', isOverdue: false, color: 'var(--text-muted)', bg: 'var(--surface-secondary)' }
     case 'ISSUED':
-      return { label: 'Issued', className: 'status-badge-issued', isOverdue: false, color: '#0284c7', bg: '#e0f2fe' }
+      return { label: 'Issued', className: 'status-badge-issued', isOverdue: false, color: 'var(--accent-ocean)', bg: 'var(--accent-ocean-light)' }
     case 'PAID':
-      return { label: 'Paid', className: 'status-badge-paid', isOverdue: false, color: '#16a34a', bg: '#dcfce7' }
+      return { label: 'Paid', className: 'status-badge-paid', isOverdue: false, color: 'var(--status-active)', bg: 'var(--status-active-bg)' }
     case 'CANCELLED':
-      return { label: 'Cancelled', className: 'status-badge-cancelled', isOverdue: false, color: '#94a3b8', bg: '#f8fafc' }
+      return { label: 'Cancelled', className: 'status-badge-cancelled', isOverdue: false, color: 'var(--text-muted)', bg: 'var(--surface-secondary)' }
     default:
-      return { label: invoice.status || 'Unknown', className: 'status-badge-neutral', isOverdue: false, color: '#64748b', bg: '#f1f5f9' }
+      return { label: invoice.status || 'Unknown', className: 'status-badge-neutral', isOverdue: false, color: 'var(--text-muted)', bg: 'var(--surface-secondary)' }
   }
 }
 
 export function getChargeStatusBadge(status) {
   switch (status) {
     case 'PENDING':
-      return { label: 'Pending', className: 'status-badge-pending', color: '#d97706', bg: '#fef3c7' }
+      return { label: 'Pending', className: 'status-badge-pending', color: 'var(--status-pending)', bg: 'var(--status-pending-bg)' }
     case 'INVOICED':
-      return { label: 'Invoiced', className: 'status-badge-invoiced', color: '#0284c7', bg: '#e0f2fe' }
+      return { label: 'Invoiced', className: 'status-badge-invoiced', color: 'var(--accent-ocean)', bg: 'var(--accent-ocean-light)' }
     case 'PAID':
-      return { label: 'Paid', className: 'status-badge-paid', color: '#16a34a', bg: '#dcfce7' }
+      return { label: 'Paid', className: 'status-badge-paid', color: 'var(--status-active)', bg: 'var(--status-active-bg)' }
     case 'WAIVED':
-      return { label: 'Waived', className: 'status-badge-waived', color: '#64748b', bg: '#f1f5f9' }
+      return { label: 'Waived', className: 'status-badge-waived', color: 'var(--text-muted)', bg: 'var(--surface-secondary)' }
     default:
-      return { label: status || 'Unknown', className: 'status-badge-neutral', color: '#64748b', bg: '#f1f5f9' }
+      return { label: status || 'Unknown', className: 'status-badge-neutral', color: 'var(--text-muted)', bg: 'var(--surface-secondary)' }
   }
 }
 
 export function getChargeTypeBadge(type) {
   switch (type) {
     case 'INTERNAL':
-      return { label: 'Internal', className: 'type-badge-internal', color: '#0d9488', bg: '#ccfbf1' }
+      return { label: 'Internal', className: 'type-badge-internal', color: 'var(--primary)', bg: 'var(--primary-light)' }
     case 'EXTERNAL':
-      return { label: 'External', className: 'type-badge-external', color: '#7c3aed', bg: '#ede9fe' }
+      return { label: 'External', className: 'type-badge-external', color: 'var(--badge-indigo-text)', bg: 'var(--badge-indigo-bg)' }
     case 'UNASSIGNED':
-      return { label: 'Unassigned', className: 'type-badge-unassigned', color: '#ea580c', bg: '#ffedd5' }
+      return { label: 'Unassigned', className: 'type-badge-unassigned', color: 'var(--status-warning-orange)', bg: 'var(--status-warning-orange-bg)' }
     default:
-      return { label: type || 'Unknown', className: 'type-badge-neutral', color: '#64748b', bg: '#f1f5f9' }
+      return { label: type || 'Unknown', className: 'type-badge-neutral', color: 'var(--text-muted)', bg: 'var(--surface-secondary)' }
   }
 }
 

@@ -2395,11 +2395,139 @@
   color: var(--primary-text, #042f2e) !important;
 }
 
+.calendar-info-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-secondary);
+  color: var(--text);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+.booking-calendar {
+  --fc-page-bg-color: var(--surface);
+  --fc-neutral-bg-color: var(--surface-secondary);
+  --fc-neutral-text-color: var(--text-muted);
+  --fc-border-color: var(--border);
+  --fc-today-bg-color: var(--surface-secondary);
+  --fc-event-bg-color: var(--surface);
+  --fc-event-border-color: var(--border);
+  --fc-event-text-color: var(--text);
+  --fc-list-event-hover-bg-color: var(--surface-secondary);
+}
+
+.shared-schedule-calendar {
+  --fc-page-bg-color: var(--surface);
+  --fc-neutral-bg-color: var(--surface-secondary);
+  --fc-neutral-text-color: var(--text-muted);
+  --fc-border-color: var(--border);
+  --fc-today-bg-color: color-mix(in srgb, var(--surface-secondary) 85%, transparent);
+}
+
+.booking-calendar .fc-scrollgrid,
+.shared-schedule-calendar .fc-scrollgrid,
+.booking-calendar .fc-theme-standard td,
+.booking-calendar .fc-theme-standard th,
+.shared-schedule-calendar .fc-theme-standard td,
+.shared-schedule-calendar .fc-theme-standard th {
+  border-color: var(--border) !important;
+  background-color: var(--surface);
+  color: var(--text);
+}
+
+.booking-calendar .fc-col-header-cell,
+.shared-schedule-calendar .fc-col-header-cell {
+  background: var(--surface-secondary) !important;
+  color: var(--text-muted) !important;
+}
+
+.booking-calendar .fc-col-header-cell-cushion,
+.shared-schedule-calendar .fc-col-header-cell-cushion,
+.booking-calendar .fc-daygrid-day-number,
+.shared-schedule-calendar .fc-daygrid-day-number,
+.booking-calendar .fc-timegrid-axis-cushion,
+.booking-calendar .fc-timegrid-slot-label-cushion,
+.shared-schedule-calendar .fc-timegrid-axis-cushion,
+.shared-schedule-calendar .fc-timegrid-slot-label-cushion {
+  color: var(--text) !important;
+}
+
+.booking-calendar .fc-day-other .fc-daygrid-day-number {
+  color: var(--text-muted) !important;
+  opacity: 0.7;
+}
+
+.booking-calendar .fc-day-today {
+  background: var(--surface-secondary) !important;
+}
+
+.booking-calendar .fc-more-link,
+.shared-schedule-calendar .fc-more-link {
+  color: var(--text-muted) !important;
+  font-weight: 600;
+}
+
+.booking-calendar .fc-popover,
+.shared-schedule-calendar .fc-popover {
+  background: var(--surface-elevated, var(--surface)) !important;
+  border: 1px solid var(--border) !important;
+  color: var(--text) !important;
+  box-shadow: var(--shadow) !important;
+}
+
+.booking-calendar .fc-popover-header,
+.shared-schedule-calendar .fc-popover-header {
+  background: var(--surface-secondary) !important;
+  color: var(--text) !important;
+  border-bottom: 1px solid var(--border) !important;
+}
+
+.booking-calendar .fc-popover-body,
+.shared-schedule-calendar .fc-popover-body {
+  background: var(--surface) !important;
+  color: var(--text) !important;
+}
+
+/* Override Booking Calendar buttons to strictly plain neutral */
+.booking-calendar .fc-prev-button:hover,
+.booking-calendar .fc-next-button:hover,
+.booking-calendar .fc-today-button,
+.booking-calendar .fc-today-button:hover:not(:disabled),
+:root[data-theme="dark"] .booking-calendar .fc-today-button:not(:disabled),
+:root[data-theme="dark"] .booking-calendar .fc-today-button:hover:not(:disabled) {
+  background: var(--surface-secondary) !important;
+  border-color: var(--border-hover, var(--border)) !important;
+  color: var(--text) !important;
+}
+
+.booking-calendar .fc-dayGridMonth-button.fc-button-active,
+.booking-calendar .fc-timeGridWeek-button.fc-button-active,
+.booking-calendar .fc-timeGridDay-button.fc-button-active,
+.booking-calendar .fc-button-primary:not(:disabled).fc-button-active,
+.booking-calendar [class*="fc-wY"] [role="tablist"] button[role="tab"][aria-selected="true"],
+:root[data-theme="dark"] .booking-calendar .fc-button-primary:not(:disabled).fc-button-active,
+:root[data-theme="dark"] .booking-calendar [class*="fc-wY"] [role="tablist"] button[role="tab"][aria-selected="true"] {
+  background: var(--surface-secondary) !important;
+  border-color: var(--text-muted) !important;
+  color: var(--text) !important;
+  box-shadow: none !important;
+}
+
+.booking-calendar .fc-button:focus-visible {
+  outline: 2px solid var(--text-muted) !important;
+  outline-offset: 2px !important;
+}
+
 .calendar-event-details {
   margin-top: 20px;
   padding: 14px 16px;
   border-radius: 10px;
   background: var(--surface-secondary);
+  border: 1px solid var(--border);
   color: var(--text);
 }
 
@@ -3683,10 +3811,10 @@
 .monitoring-card-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .monitoring-card-heading h2 { margin: 0; font-size: 1.05rem; }
 .equipment-status-badge { flex: 0 0 auto; border-radius: 999px; padding: 6px 10px; font-size: 0.72rem; font-weight: 750; letter-spacing: 0.02em; }
-.equipment-status-available { background: #dcfce7; color: #166534; }
-.equipment-status-booked { background: #dbeafe; color: #1e40af; }
-.equipment-status-under_maintenance { background: #fef3c7; color: #92400e; }
-.equipment-status-out_of_service { background: #fee2e2; color: #991b1b; }
+.equipment-status-available { background: var(--status-active-bg); color: var(--status-active); border: 1px solid var(--status-active-border); }
+.equipment-status-booked { background: var(--accent-ocean-light); color: var(--accent-ocean); border: 1px solid color-mix(in srgb, var(--accent-ocean) 40%, transparent); }
+.equipment-status-under_maintenance { background: var(--status-pending-bg); color: var(--status-pending); border: 1px solid var(--status-pending-border); }
+.equipment-status-out_of_service { background: var(--status-danger-bg); color: var(--status-danger); border: 1px solid var(--status-danger-border); }
 .equipment-status-retired, .equipment-status-unknown { background: var(--surface-secondary); color: var(--text-muted); }
 .monitoring-details { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 18px; margin: 20px 0 0; }
 .monitoring-details div { min-width: 0; }
@@ -4815,3 +4943,157 @@
   border-radius: 8px;
 }
 
+
+/* ===== Global Dark-Mode Safe Cards, Tables, Buttons & Alerts ===== */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  color: var(--text);
+  box-shadow: var(--shadow);
+  min-width: 0;
+}
+
+.table-responsive {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.data-table,
+.module-table {
+  width: 100%;
+  border-collapse: collapse;
+  color: var(--text);
+}
+
+.data-table thead tr,
+.module-table thead tr {
+  background: var(--surface-secondary);
+  border-bottom: 1px solid var(--border);
+}
+
+.data-table th,
+.module-table th {
+  color: var(--text-muted);
+  background: var(--surface-secondary);
+}
+
+.data-table td,
+.module-table td {
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.data-table tbody tr:hover,
+.module-table tbody tr:hover {
+  background: color-mix(in srgb, var(--surface-secondary) 60%, transparent);
+}
+
+.empty-state {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+}
+
+.alert {
+  border-radius: 8px;
+  padding: 12px 14px;
+  font-size: 0.9rem;
+  border: 1px solid var(--border);
+  background: var(--surface-secondary);
+  color: var(--text);
+}
+
+.alert-danger,
+.alert-error {
+  background: var(--status-danger-bg) !important;
+  color: var(--status-danger) !important;
+  border: 1px solid var(--status-danger-border) !important;
+}
+
+.alert-success {
+  background: var(--status-active-bg) !important;
+  color: var(--status-active) !important;
+  border: 1px solid var(--status-active-border) !important;
+}
+
+.alert-warning {
+  background: var(--status-pending-bg) !important;
+  color: var(--status-pending) !important;
+  border: 1px solid var(--status-pending-border) !important;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: 8px;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid var(--border);
+  background: var(--surface-secondary);
+  color: var(--text);
+  transition: background-color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+}
+
+.btn:hover:not(:disabled) {
+  border-color: var(--border-hover, var(--border));
+  background: var(--surface);
+}
+
+.btn-primary {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--primary-text);
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: var(--primary-hover);
+  border-color: var(--primary-hover);
+}
+
+.btn-secondary {
+  background: var(--surface-secondary);
+  border-color: var(--border);
+  color: var(--text);
+}
+
+.btn-danger {
+  background: var(--status-danger-bg);
+  border-color: var(--status-danger-border);
+  color: var(--status-danger);
+}
+
+.ghost-button {
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text);
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.ghost-button:hover:not(:disabled) {
+  background: var(--surface-secondary);
+  border-color: var(--border-hover, var(--border));
+}
+
+/* Tabular numbers for financial & numeric metrics */
+.data-table td,
+.module-table td,
+.booking-table td,
+.utilization-table td,
+.dashboard-live-stat > strong,
+.analytics-metric-card {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Ensure wrapping inside flex & grid children for long emails/IDs */
+.booking-form-card,
+.dashboard-live-stat,
+.profile-details > div,
+.equipment-card {
+  min-width: 0;
+}

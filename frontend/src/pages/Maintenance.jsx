@@ -1,12 +1,14 @@
-import { useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import api from '../api/axiosInstance'
+import { formatApiErrorMessage } from '../api/responseError.js'
 import { useAuth } from '../context/AuthContext'
 import DocumentUploadModal from '../components/DocumentUploadModal'
 import {
   WORK_ORDER_STATUSES,
   WORK_ORDER_TYPES,
   MAINTENANCE_PRIORITIES,
+  canViewWorkOrders,
   getWorkOrderStatusBadge,
   getScheduleStatusBadge,
   validateMaintenanceRequest,
@@ -18,9 +20,7 @@ import {
 } from '../access/maintenanceWorkflow.js'
 
 function errorMessage(error, fallback = 'Operation failed.') {
-  if (error?.response?.status === 401) return 'Your session has expired. Sign in again to continue.'
-  if (error?.response?.status === 403) return 'Access denied. Your role does not allow this maintenance operation.'
-  return error?.response?.data?.message || error?.response?.data?.error || error?.message || fallback
+  return formatApiErrorMessage(error, fallback, 'Access denied. Your role does not allow this maintenance operation.')
 }
 
 function formatDate(val) {
@@ -37,16 +37,37 @@ function formatDateOnly(val) {
 
 export default function Maintenance() {
   const { user } = useAuth()
+  const [searchParams] = useSearchParams()
   const roles = Array.isArray(user?.roles) ? user.roles : []
   const isSystemAdmin = roles.includes('SYSTEM_ADMIN')
   const isLabManager = roles.includes('LAB_MANAGER')
   const isInstitutionAdmin = roles.includes('INSTITUTION_ADMIN')
   const isTechnician = roles.includes('LAB_TECHNICIAN')
   const isStaff = isLabManager || isInstitutionAdmin
+  const canViewWo = canViewWorkOrders(roles)
 
-  // Initial active tab
+  // Initial active tab (respect ?tab= only when permitted for the signed-in role)
+  const requestedTab = searchParams.get('tab')
   const defaultTab = isStaff ? 'overview' : (isTechnician ? 'work-orders' : 'requests')
-  const [activeTab, setActiveTab] = useState(defaultTab)
+  const initialTab =
+    requestedTab === 'overview' && isStaff
+      ? 'overview'
+      : requestedTab === 'schedules' && isStaff
+        ? 'schedules'
+        : requestedTab === 'work-orders' && canViewWo
+          ? 'work-orders'
+          : requestedTab === 'requests'
+            ? 'requests'
+            : defaultTab
+  const [activeTab, setActiveTab] = useState(initialTab)
+  const effectiveTab =
+    activeTab === 'overview' && !isStaff
+      ? (canViewWo ? 'work-orders' : 'requests')
+      : activeTab === 'schedules' && !isStaff
+        ? 'requests'
+        : activeTab === 'work-orders' && !canViewWo
+          ? 'requests'
+          : activeTab
 
   // Shared Data
   const [equipmentList, setEquipmentList] = useState([])
@@ -157,17 +178,17 @@ export default function Maintenance() {
 
   useEffect(() => {
     if (isSystemAdmin) return
-    if (activeTab === 'overview' && isStaff) {
+    if (effectiveTab === 'overview' && isStaff) {
       loadDowntimeSummary()
-    } else if (activeTab === 'work-orders') {
+    } else if (effectiveTab === 'work-orders' && canViewWo) {
       loadWorkOrders()
-    } else if (activeTab === 'requests') {
+    } else if (effectiveTab === 'requests') {
       if (requestSubTab === 'mine') loadMyRequests()
       else if (isStaff) loadQueueRequests()
-    } else if (activeTab === 'schedules' && isStaff) {
+    } else if (effectiveTab === 'schedules' && isStaff) {
       loadSchedules()
     }
-  }, [activeTab, requestSubTab, isSystemAdmin, isStaff, assignedToMe, woStatusFilter, woTypeFilter, woPriorityFilter, woEquipmentFilter])
+  }, [effectiveTab, requestSubTab, isSystemAdmin, isStaff, canViewWo, assignedToMe, woStatusFilter, woTypeFilter, woPriorityFilter, woEquipmentFilter])
 
   async function loadEquipment() {
     try {
@@ -215,6 +236,11 @@ export default function Maintenance() {
   }
 
   async function loadWorkOrders() {
+    if (!canViewWo) {
+      setWorkOrders([])
+      setLoading(false)
+      return
+    }
     setLoading(true)
     setError('')
     try {
@@ -636,46 +662,50 @@ export default function Maintenance() {
         {isStaff && (
           <button
             type="button"
-            className={`analytics-tab ${activeTab === 'overview' ? 'active' : ''}`}
+            className={`analytics-tab ${effectiveTab === 'overview' ? 'active' : ''}`}
             onClick={() => setActiveTab('overview')}
-            style={{ padding: '8px 16px', fontWeight: 600, background: 'none', border: 'none', borderBottom: activeTab === 'overview' ? '3px solid var(--primary)' : '3px solid transparent', cursor: 'pointer', color: activeTab === 'overview' ? 'var(--primary)' : 'var(--text-muted)' }}
+            style={{ padding: '8px 16px', fontWeight: 600, background: 'none', border: 'none', borderBottom: effectiveTab === 'overview' ? '3px solid var(--primary)' : '3px solid transparent', cursor: 'pointer', color: effectiveTab === 'overview' ? 'var(--primary)' : 'var(--text-muted)' }}
           >
             📊 Downtime Overview
           </button>
         )}
+        {canViewWo && (
+          <button
+            type="button"
+            className={`analytics-tab ${effectiveTab === 'work-orders' ? 'active' : ''}`}
+            onClick={() => setActiveTab('work-orders')}
+            style={{ padding: '8px 16px', fontWeight: 600, background: 'none', border: 'none', borderBottom: effectiveTab === 'work-orders' ? '3px solid var(--primary)' : '3px solid transparent', cursor: 'pointer', color: effectiveTab === 'work-orders' ? 'var(--primary)' : 'var(--text-muted)' }}
+          >
+            🔧 Work Orders
+          </button>
+        )}
         <button
           type="button"
-          className={`analytics-tab ${activeTab === 'work-orders' ? 'active' : ''}`}
-          onClick={() => setActiveTab('work-orders')}
-          style={{ padding: '8px 16px', fontWeight: 600, background: 'none', border: 'none', borderBottom: activeTab === 'work-orders' ? '3px solid var(--primary)' : '3px solid transparent', cursor: 'pointer', color: activeTab === 'work-orders' ? 'var(--primary)' : 'var(--text-muted)' }}
-        >
-          🔧 Work Orders
-        </button>
-        <button
-          type="button"
-          className={`analytics-tab ${activeTab === 'requests' ? 'active' : ''}`}
+          className={`analytics-tab ${effectiveTab === 'requests' ? 'active' : ''}`}
           onClick={() => setActiveTab('requests')}
-          style={{ padding: '8px 16px', fontWeight: 600, background: 'none', border: 'none', borderBottom: activeTab === 'requests' ? '3px solid var(--primary)' : '3px solid transparent', cursor: 'pointer', color: activeTab === 'requests' ? 'var(--primary)' : 'var(--text-muted)' }}
+          style={{ padding: '8px 16px', fontWeight: 600, background: 'none', border: 'none', borderBottom: effectiveTab === 'requests' ? '3px solid var(--primary)' : '3px solid transparent', cursor: 'pointer', color: effectiveTab === 'requests' ? 'var(--primary)' : 'var(--text-muted)' }}
         >
           📝 Maintenance Requests
         </button>
         {isStaff && (
           <button
             type="button"
-            className={`analytics-tab ${activeTab === 'schedules' ? 'active' : ''}`}
+            className={`analytics-tab ${effectiveTab === 'schedules' ? 'active' : ''}`}
             onClick={() => setActiveTab('schedules')}
-            style={{ padding: '8px 16px', fontWeight: 600, background: 'none', border: 'none', borderBottom: activeTab === 'schedules' ? '3px solid var(--primary)' : '3px solid transparent', cursor: 'pointer', color: activeTab === 'schedules' ? 'var(--primary)' : 'var(--text-muted)' }}
+            style={{ padding: '8px 16px', fontWeight: 600, background: 'none', border: 'none', borderBottom: effectiveTab === 'schedules' ? '3px solid var(--primary)' : '3px solid transparent', cursor: 'pointer', color: effectiveTab === 'schedules' ? 'var(--primary)' : 'var(--text-muted)' }}
           >
             ⏱️ Preventive Schedules
           </button>
         )}
         <div style={{ marginLeft: 'auto', display: 'flex', gap: '8px', paddingBottom: '4px', flexWrap: 'wrap' }}>
-          <Link
-            to="/calibration"
-            className="secondary-nav-pill"
-          >
-            🎯 Calibration Tracking
-          </Link>
+          {canViewWo && (
+            <Link
+              to="/calibration"
+              className="secondary-nav-pill"
+            >
+              🎯 Calibration Tracking
+            </Link>
+          )}
           {(isTechnician || isStaff) && (
             <Link
               to="/my-tasks"
@@ -698,7 +728,7 @@ export default function Maintenance() {
       {/* ============================================================= */}
       {/* 1. OVERVIEW TAB */}
       {/* ============================================================= */}
-      {activeTab === 'overview' && isStaff && (
+      {effectiveTab === 'overview' && isStaff && (
         <div>
           {/* Date range filter card */}
           <div className="booking-form-card" style={{ marginBottom: '20px' }}>
@@ -827,7 +857,7 @@ export default function Maintenance() {
       {/* ============================================================= */}
       {/* 2. WORK ORDERS TAB */}
       {/* ============================================================= */}
-      {activeTab === 'work-orders' && (
+      {effectiveTab === 'work-orders' && canViewWo && (
         <div>
           {/* Filters card */}
           <div className="booking-form-card" style={{ marginBottom: '20px' }}>
@@ -935,12 +965,26 @@ export default function Maintenance() {
                           <td style={{ padding: '10px', fontWeight: 600 }}>{wo.title}</td>
                           <td style={{ padding: '10px' }}>{wo.equipmentName || `#${wo.equipmentId}`}</td>
                           <td style={{ padding: '10px', whiteSpace: 'nowrap' }}>
-                            <span style={{ fontSize: '11.5px', padding: '2px 6px', borderRadius: '4px', background: wo.workOrderType === 'PREVENTIVE' ? '#dbeafe' : '#fef3c7', color: wo.workOrderType === 'PREVENTIVE' ? '#1e40af' : '#92400e', fontWeight: 600 }}>
+                            <span style={{
+                              fontSize: '11.5px',
+                              padding: '2px 6px',
+                              borderRadius: '4px',
+                              background: wo.workOrderType === 'PREVENTIVE' ? 'var(--accent-ocean-light)' : 'var(--status-pending-bg)',
+                              color: wo.workOrderType === 'PREVENTIVE' ? 'var(--accent-ocean)' : 'var(--status-pending)',
+                              fontWeight: 600,
+                            }}>
                               {wo.workOrderType}
                             </span>
                           </td>
                           <td style={{ padding: '10px', whiteSpace: 'nowrap' }}>
-                            <span style={{ fontSize: '11.5px', padding: '2px 6px', borderRadius: '4px', background: wo.priority === 'CRITICAL' || wo.priority === 'HIGH' ? '#fee2e2' : '#f3f4f6', color: wo.priority === 'CRITICAL' || wo.priority === 'HIGH' ? '#b91c1c' : '#374151', fontWeight: 600 }}>
+                            <span style={{
+                              fontSize: '11.5px',
+                              padding: '2px 6px',
+                              borderRadius: '4px',
+                              background: wo.priority === 'CRITICAL' || wo.priority === 'HIGH' ? 'var(--status-danger-bg)' : 'var(--surface-secondary)',
+                              color: wo.priority === 'CRITICAL' || wo.priority === 'HIGH' ? 'var(--status-danger)' : 'var(--text-muted)',
+                              fontWeight: 600,
+                            }}>
                               {wo.priority}
                             </span>
                           </td>
@@ -950,8 +994,8 @@ export default function Maintenance() {
                               padding: '2px 6px',
                               borderRadius: '4px',
                               fontWeight: 700,
-                              background: wo.status === 'COMPLETED' ? '#d1fae5' : (wo.status === 'IN_PROGRESS' ? '#fed7aa' : (wo.status === 'CANCELLED' ? '#fee2e2' : '#f1f5f9')),
-                              color: wo.status === 'COMPLETED' ? '#065f46' : (wo.status === 'IN_PROGRESS' ? '#9a3412' : (wo.status === 'CANCELLED' ? '#991b1b' : '#334155')),
+                              background: wo.status === 'COMPLETED' ? 'var(--status-active-bg)' : (wo.status === 'IN_PROGRESS' ? 'var(--status-warning-orange-bg)' : (wo.status === 'CANCELLED' ? 'var(--status-danger-bg)' : 'var(--surface-secondary)')),
+                              color: wo.status === 'COMPLETED' ? 'var(--status-active)' : (wo.status === 'IN_PROGRESS' ? 'var(--status-warning-orange)' : (wo.status === 'CANCELLED' ? 'var(--status-danger)' : 'var(--text)')),
                             }}>
                               {statusBadge.label}
                             </span>
@@ -996,19 +1040,19 @@ export default function Maintenance() {
                 </div>
 
                 <div style={{ display: 'flex', gap: '8px', marginBottom: '16px', flexWrap: 'wrap' }}>
-                  <span style={{ fontSize: '12px', padding: '2px 8px', borderRadius: '4px', fontWeight: 700, background: '#f1f5f9', color: '#1e293b' }}>
+                  <span style={{ fontSize: '12px', padding: '2px 8px', borderRadius: '4px', fontWeight: 700, background: 'var(--surface-secondary)', border: '1px solid var(--border)', color: 'var(--text)' }}>
                     Status: {selectedWorkOrder.status}
                   </span>
-                  <span style={{ fontSize: '12px', padding: '2px 8px', borderRadius: '4px', fontWeight: 700, background: '#f1f5f9', color: '#1e293b' }}>
+                  <span style={{ fontSize: '12px', padding: '2px 8px', borderRadius: '4px', fontWeight: 700, background: 'var(--surface-secondary)', border: '1px solid var(--border)', color: 'var(--text)' }}>
                     Type: {selectedWorkOrder.workOrderType}
                   </span>
-                  <span style={{ fontSize: '12px', padding: '2px 8px', borderRadius: '4px', fontWeight: 700, background: '#f1f5f9', color: '#1e293b' }}>
+                  <span style={{ fontSize: '12px', padding: '2px 8px', borderRadius: '4px', fontWeight: 700, background: 'var(--surface-secondary)', border: '1px solid var(--border)', color: 'var(--text)' }}>
                     Priority: {selectedWorkOrder.priority}
                   </span>
                 </div>
 
                 {/* Metadata grid */}
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', background: 'var(--surface-muted, #f8fafc)', padding: '14px', borderRadius: '8px', fontSize: '13px', marginBottom: '16px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', background: 'var(--surface-secondary)', border: '1px solid var(--border)', padding: '14px', borderRadius: '8px', fontSize: '13px', marginBottom: '16px' }}>
                   <div><span>Equipment:</span> <strong>{selectedWorkOrder.equipmentName}</strong></div>
                   <div><span>Asset Tag:</span> <strong>{selectedWorkOrder.assetTag || '—'}</strong></div>
                   <div><span>Assigned Tech:</span> <strong>{selectedWorkOrder.assignedTechnicianName || 'Unassigned'}</strong></div>
@@ -1027,16 +1071,16 @@ export default function Maintenance() {
                 )}
 
                 {selectedWorkOrder.resolutionNotes && (
-                  <div style={{ marginBottom: '16px', background: '#ecfdf5', padding: '12px', borderRadius: '6px', border: '1px solid #a7f3d0' }}>
-                    <h4 style={{ margin: '0 0 4px', fontSize: '13px', color: '#065f46' }}>Resolution Notes</h4>
-                    <p style={{ margin: 0, fontSize: '13.5px', color: '#064e3b' }}>{selectedWorkOrder.resolutionNotes}</p>
+                  <div style={{ marginBottom: '16px', background: 'var(--status-active-bg)', padding: '12px', borderRadius: '6px', border: '1px solid var(--status-active-border)' }}>
+                    <h4 style={{ margin: '0 0 4px', fontSize: '13px', color: 'var(--status-active)' }}>Resolution Notes</h4>
+                    <p style={{ margin: 0, fontSize: '13.5px', color: 'var(--text)' }}>{selectedWorkOrder.resolutionNotes}</p>
                   </div>
                 )}
 
                 {selectedWorkOrder.cancellationReason && (
-                  <div style={{ marginBottom: '16px', background: '#fef2f2', padding: '12px', borderRadius: '6px', border: '1px solid #fecaca' }}>
-                    <h4 style={{ margin: '0 0 4px', fontSize: '13px', color: '#991b1b' }}>Cancellation Reason</h4>
-                    <p style={{ margin: 0, fontSize: '13.5px', color: '#7f1d1d' }}>{selectedWorkOrder.cancellationReason}</p>
+                  <div style={{ marginBottom: '16px', background: 'var(--status-danger-bg)', padding: '12px', borderRadius: '6px', border: '1px solid var(--status-danger-border)' }}>
+                    <h4 style={{ margin: '0 0 4px', fontSize: '13px', color: 'var(--status-danger)' }}>Cancellation Reason</h4>
+                    <p style={{ margin: 0, fontSize: '13.5px', color: 'var(--text)' }}>{selectedWorkOrder.cancellationReason}</p>
                   </div>
                 )}
 
@@ -1178,7 +1222,7 @@ export default function Maintenance() {
                             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                               <strong>{log.authorName || 'Staff Member'}</strong>
                               <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{formatDate(log.createdAt)}</span>
-                              <span style={{ fontSize: '10.5px', padding: '1px 5px', borderRadius: '3px', background: '#e2e8f0', color: '#475569', fontWeight: 600 }}>{log.logType}</span>
+                              <span style={{ fontSize: '10.5px', padding: '1px 5px', borderRadius: '3px', background: 'var(--surface-secondary)', border: '1px solid var(--border)', color: 'var(--text-muted)', fontWeight: 600 }}>{log.logType}</span>
                             </div>
                             <p style={{ margin: '3px 0 0', fontSize: '13px' }}>{log.notes}</p>
                           </div>
@@ -1196,7 +1240,7 @@ export default function Maintenance() {
       {/* ============================================================= */}
       {/* 3. MAINTENANCE REQUESTS TAB */}
       {/* ============================================================= */}
-      {activeTab === 'requests' && (
+      {effectiveTab === 'requests' && (
         <div>
           {isStaff && (
             <div style={{ display: 'flex', gap: '10px', marginBottom: '16px' }}>
@@ -1253,7 +1297,7 @@ export default function Maintenance() {
                         <td style={{ padding: '10px' }}>{req.equipmentName || `#${req.equipmentId}`}</td>
                         <td style={{ padding: '10px', whiteSpace: 'nowrap' }}>{req.requesterName || 'User'}</td>
                         <td style={{ padding: '10px', whiteSpace: 'nowrap' }}>
-                          <span style={{ fontSize: '11.5px', padding: '2px 6px', borderRadius: '4px', background: req.priority === 'HIGH' || req.priority === 'CRITICAL' ? '#fee2e2' : '#f3f4f6', color: req.priority === 'HIGH' || req.priority === 'CRITICAL' ? '#b91c1c' : '#374151', fontWeight: 600 }}>
+                          <span style={{ fontSize: '11.5px', padding: '2px 6px', borderRadius: '4px', background: req.priority === 'HIGH' || req.priority === 'CRITICAL' ? 'var(--status-danger-bg)' : 'var(--surface-secondary)', color: req.priority === 'HIGH' || req.priority === 'CRITICAL' ? 'var(--status-danger)' : 'var(--text-muted)', fontWeight: 600 }}>
                             {req.priority}
                           </span>
                         </td>
@@ -1263,8 +1307,8 @@ export default function Maintenance() {
                             padding: '2px 6px',
                             borderRadius: '4px',
                             fontWeight: 700,
-                            background: req.status === 'APPROVED' ? '#d1fae5' : (req.status === 'REJECTED' ? '#fee2e2' : '#fef3c7'),
-                            color: req.status === 'APPROVED' ? '#065f46' : (req.status === 'REJECTED' ? '#991b1b' : '#92400e'),
+                            background: req.status === 'APPROVED' ? 'var(--status-active-bg)' : (req.status === 'REJECTED' ? 'var(--status-danger-bg)' : 'var(--status-pending-bg)'),
+                            color: req.status === 'APPROVED' ? 'var(--status-active)' : (req.status === 'REJECTED' ? 'var(--status-danger)' : 'var(--status-pending)'),
                           }}>
                             {req.status}
                           </span>
@@ -1322,7 +1366,7 @@ export default function Maintenance() {
       {/* ============================================================= */}
       {/* 4. PREVENTIVE SCHEDULES TAB */}
       {/* ============================================================= */}
-      {activeTab === 'schedules' && isStaff && (
+      {effectiveTab === 'schedules' && isStaff && (
         <div>
           <div className="booking-form-card">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
@@ -1391,8 +1435,8 @@ export default function Maintenance() {
                               padding: '2px 8px',
                               borderRadius: '4px',
                               fontWeight: 700,
-                              background: badge.tone === 'success' ? '#d1fae5' : (badge.tone === 'warning' ? '#fef3c7' : (badge.tone === 'danger' ? '#fee2e2' : '#f1f5f9')),
-                              color: badge.tone === 'success' ? '#065f46' : (badge.tone === 'warning' ? '#92400e' : (badge.tone === 'danger' ? '#991b1b' : '#475569')),
+                              background: badge.tone === 'success' ? 'var(--status-active-bg)' : (badge.tone === 'warning' ? 'var(--status-pending-bg)' : (badge.tone === 'danger' ? 'var(--status-danger-bg)' : 'var(--surface-secondary)')),
+                              color: badge.tone === 'success' ? 'var(--status-active)' : (badge.tone === 'warning' ? 'var(--status-pending)' : (badge.tone === 'danger' ? 'var(--status-danger)' : 'var(--text-muted)')),
                             }}>
                               {badge.label}
                             </span>
@@ -1693,15 +1737,15 @@ export default function Maintenance() {
                       padding: '2px 8px',
                       borderRadius: '4px',
                       fontWeight: 700,
-                      background: (startPreview?.affectedCount || 0) > 0 ? '#fee2e2' : '#d1fae5',
-                      color: (startPreview?.affectedCount || 0) > 0 ? '#b91c1c' : '#065f46',
+                      background: (startPreview?.affectedCount || 0) > 0 ? 'var(--status-danger-bg)' : 'var(--status-active-bg)',
+                      color: (startPreview?.affectedCount || 0) > 0 ? 'var(--status-danger)' : 'var(--status-active)',
                     }}>
                       {startPreview?.affectedCount || 0} booking(s) affected
                     </span>
                   )}
                 </div>
                 {startPreview?.overlappingBookings && startPreview.overlappingBookings.length > 0 ? (
-                  <ul style={{ margin: '6px 0 0', paddingLeft: '20px', fontSize: '12.5px', color: '#b91c1c' }}>
+                  <ul style={{ margin: '6px 0 0', paddingLeft: '20px', fontSize: '12.5px', color: 'var(--status-danger)' }}>
                     {startPreview.overlappingBookings.map((b) => (
                       <li key={b.bookingId}>
                         Booking #{b.bookingId}: {formatDate(b.startTime)} to {formatDate(b.endTime)} ({b.userName || 'User'})

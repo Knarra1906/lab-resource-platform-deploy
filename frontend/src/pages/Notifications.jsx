@@ -157,7 +157,7 @@ export default function Notifications() {
       </header>
 
       {error && (
-        <div className="alert alert-danger" style={{ marginBottom: 20, padding: 12, borderRadius: 6, background: '#fee2e2', color: '#991b1b' }}>
+        <div className="alert alert-danger" style={{ marginBottom: 20, padding: 12, borderRadius: 6 }}>
           {error}
         </div>
       )}
@@ -326,9 +326,9 @@ export default function Notifications() {
                           textTransform: 'uppercase',
                           padding: '2px 6px',
                           borderRadius: 4,
-                          background: '#fee2e2',
-                          color: '#dc2626',
-                          border: '1px solid #fca5a5',
+                          background: 'var(--status-danger-bg)',
+                          color: 'var(--status-danger)',
+                          border: '1px solid var(--status-danger-border)',
                         }}
                       >
                         Urgent Alert

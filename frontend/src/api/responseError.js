@@ -20,6 +20,21 @@ export function isTokenExpired(token) {
   }
 }
 
+export function formatApiErrorMessage(error, fallback = 'Operation failed.', forbiddenMessage = 'Access denied. Your account role does not permit this action.') {
+  const status = error?.response?.status
+  const backendMsg = error?.response?.data?.message || error?.response?.data?.detail || error?.response?.data?.error
+  if (status === 403) {
+    return backendMsg && backendMsg !== 'Forbidden' ? backendMsg : forbiddenMessage
+  }
+  if (status === 401) {
+    if (error?.isRoleRestricted401) {
+      return backendMsg || forbiddenMessage
+    }
+    return backendMsg || 'Your session has expired. Sign in again to continue.'
+  }
+  return backendMsg || error?.message || fallback
+}
+
 export function handleApiError(error, {
   storage = globalThis.localStorage,
   windowObject = globalThis.window,
@@ -36,12 +51,19 @@ export function handleApiError(error, {
     // 4. The backend explicitly indicated an expired/invalid token error
     const isCoreAuthUrl = !url || url.includes('/api/auth/me') || url.includes('/api/auth/user')
     const tokenExpired = !currentToken || isTokenExpired(currentToken)
-    const explicitTokenError = error.response?.data?.message?.toLowerCase().includes('token')
-      || error.response?.data?.error?.toLowerCase().includes('token')
+    const msgLower = String(error.response?.data?.message || error.response?.data?.error || '').toLowerCase()
+    const explicitTokenError = msgLower.includes('token')
+      || msgLower.includes('expired')
       || error.response?.data?.code === 'TOKEN_EXPIRED'
 
     if (isCoreAuthUrl || tokenExpired || explicitTokenError) {
       clearSession(storage)
+      error.response.data = {
+        ...(error.response.data && typeof error.response.data === 'object'
+          ? error.response.data
+          : {}),
+        message: 'Your session has expired. Sign in again to continue.',
+      }
       if (windowObject) {
         windowObject.dispatchEvent(new Event('lab-auth-unauthorized'))
         if (windowObject.location?.pathname !== '/login') {
@@ -50,11 +72,12 @@ export function handleApiError(error, {
       }
     } else {
       // Do not wipe valid tokens on role-specific sub-requests
+      error.isRoleRestricted401 = true
       error.response.data = {
         ...(error.response.data && typeof error.response.data === 'object'
           ? error.response.data
           : {}),
-        message: error.response.data?.message || 'Access unauthorized for this specific resource.',
+        message: error.response.data?.message || 'Access denied. Your current role does not permit this resource.',
       }
     }
   } else if (status === 403) {
@@ -64,12 +87,15 @@ export function handleApiError(error, {
     ) {
       return error
     }
-    // Page-level error handlers display this single access-denied message.
+    const rawMsg = error.response?.data?.message
+    const safeMsg = rawMsg && rawMsg !== 'Forbidden'
+      ? rawMsg
+      : 'Access denied. Your account is not permitted to perform this action.'
     error.response.data = {
       ...(error.response.data && typeof error.response.data === 'object'
         ? error.response.data
         : {}),
-      message: 'Access denied. Your account is not permitted to perform this action.',
+      message: safeMsg,
     }
   }
 

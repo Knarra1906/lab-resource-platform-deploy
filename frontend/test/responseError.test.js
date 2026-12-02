@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { handleApiError } from '../src/api/responseError.js'
+import { formatApiErrorMessage, handleApiError } from '../src/api/responseError.js'
 
 function memoryStorage() {
   const values = new Map([['token', 'opaque-test-token'], ['user', '{"id":42}']])
@@ -80,5 +80,41 @@ test('rejected membership 403 keeps its specific login message without clearing 
 
   assert.equal(error.response.data.message, 'Your institution membership request was rejected by the administrator.')
   assert.equal(storage.getItem('token'), 'opaque-test-token')
+  assert.deepEqual(windowObject.redirects, [])
+})
+
+test('403 on role-restricted work-orders endpoint never shows session expired', () => {
+  const storage = memoryStorage()
+  const windowObject = mockWindow('/maintenance')
+  const error = {
+    config: { url: '/api/maintenance/work-orders' },
+    response: { status: 403, data: { message: 'You do not have permission to view work orders.' } },
+  }
+
+  handleApiError(error, { storage, windowObject })
+  const msg = formatApiErrorMessage(error, 'Unable to load work orders.', 'Access denied. Your role does not allow this maintenance operation.')
+  assert.equal(msg, 'You do not have permission to view work orders.')
+  assert.equal(/session has expired/i.test(msg), false)
+  assert.equal(storage.getItem('token'), 'opaque-test-token')
+  assert.deepEqual(windowObject.redirects, [])
+})
+
+test('401 on non-auth sub-request with valid non-expired token preserves session and avoids session-expired banner', () => {
+  const futureExp = Math.floor(Date.now() / 1000) + 3600
+  const payload = Buffer.from(JSON.stringify({ exp: futureExp })).toString('base64url')
+  const validJwt = `header.${payload}.sig`
+  const storage = memoryStorage()
+  storage.setItem('token', validJwt)
+  const windowObject = mockWindow('/maintenance')
+  const error = {
+    config: { url: '/api/maintenance/work-orders' },
+    response: { status: 401, data: {} },
+  }
+
+  handleApiError(error, { storage, windowObject })
+  const msg = formatApiErrorMessage(error, 'Unable to load work orders.')
+  assert.equal(error.isRoleRestricted401, true)
+  assert.equal(/session has expired/i.test(msg), false)
+  assert.equal(storage.getItem('token'), validJwt)
   assert.deepEqual(windowObject.redirects, [])
 })

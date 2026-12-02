@@ -67,7 +67,7 @@ export default function MyUsageCost() {
       </header>
 
       {error && (
-        <div className="alert alert-danger" style={{ marginBottom: 20, padding: 12, borderRadius: 6, background: '#fee2e2', color: '#991b1b' }}>
+        <div className="alert alert-danger" style={{ marginBottom: 20, padding: 12, borderRadius: 6 }}>
           {error}
         </div>
       )}

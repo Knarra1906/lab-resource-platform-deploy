@@ -104,13 +104,13 @@ export default function PendingApprovalsQueue({ onBookingProcessed, equipmentLis
       </div>
 
       {error && (
-        <div className="alert alert-error" style={{ marginBottom: '16px', padding: '10px 14px', borderRadius: '6px', background: '#fee2e2', color: '#991b1b' }}>
+        <div className="alert alert-error" style={{ marginBottom: '16px', padding: '10px 14px', borderRadius: '6px' }}>
           {error}
         </div>
       )}
 
       {success && (
-        <div className="alert alert-success" style={{ marginBottom: '16px', padding: '10px 14px', borderRadius: '6px', background: '#d1fae5', color: '#065f46' }}>
+        <div className="alert alert-success" style={{ marginBottom: '16px', padding: '10px 14px', borderRadius: '6px' }}>
           {success}
         </div>
       )}
@@ -122,11 +122,11 @@ export default function PendingApprovalsQueue({ onBookingProcessed, equipmentLis
             marginBottom: '20px',
             padding: '16px',
             borderRadius: '8px',
-            border: '1px solid #ef4444',
-            background: '#fff1f2',
+            border: '1px solid var(--status-danger-border)',
+            background: 'var(--status-danger-bg)',
           }}
         >
-          <h4 style={{ margin: '0 0 8px 0', color: '#b91c1c' }}>
+          <h4 style={{ margin: '0 0 8px 0', color: 'var(--status-danger)' }}>
             Reject Booking #{rejectingBooking.id}
           </h4>
           <p style={{ margin: '0 0 10px 0', fontSize: '13px' }}>

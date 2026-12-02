@@ -249,13 +249,13 @@ export default function WaitlistPanel({ equipmentList = [], onWaitlistConverted 
       </div>
 
       {error && (
-        <div className="alert alert-error" style={{ marginBottom: '16px', padding: '10px 14px', borderRadius: '6px', background: '#fee2e2', color: '#991b1b' }}>
+        <div className="alert alert-error" style={{ marginBottom: '16px', padding: '10px 14px', borderRadius: '6px' }}>
           {error}
         </div>
       )}
 
       {success && (
-        <div className="alert alert-success" style={{ marginBottom: '16px', padding: '10px 14px', borderRadius: '6px', background: '#d1fae5', color: '#065f46' }}>
+        <div className="alert alert-success" style={{ marginBottom: '16px', padding: '10px 14px', borderRadius: '6px' }}>
           {success}
         </div>
       )}
@@ -267,11 +267,11 @@ export default function WaitlistPanel({ equipmentList = [], onWaitlistConverted 
             marginBottom: '20px',
             padding: '16px',
             borderRadius: '8px',
-            border: '2px solid #10b981',
-            background: 'var(--surface, #f0fdf4)',
+            border: '2px solid var(--status-active-border)',
+            background: 'var(--status-active-bg)',
           }}
         >
-          <h4 style={{ margin: '0 0 8px 0', color: '#065f46', fontSize: '16px' }}>
+          <h4 style={{ margin: '0 0 8px 0', color: 'var(--status-active)', fontSize: '16px' }}>
             🎉 Claim Offered Reservation: {getEquipmentName(claimingEntry.equipmentId)}
           </h4>
           <p style={{ margin: '0 0 10px 0', fontSize: '13px', color: 'var(--text)' }}>

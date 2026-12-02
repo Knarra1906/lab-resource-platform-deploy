@@ -258,13 +258,13 @@ export default function Invoices() {
       </header>
 
       {notice && (
-        <div className="alert alert-success" style={{ marginBottom: 20, padding: 12, borderRadius: 6, background: '#dcfce7', color: '#166534' }}>
+        <div className="alert alert-success" style={{ marginBottom: 20, padding: 12, borderRadius: 6 }}>
           {notice}
         </div>
       )}
 
       {error && (
-        <div className="alert alert-danger" style={{ marginBottom: 20, padding: 12, borderRadius: 6, background: '#fee2e2', color: '#991b1b' }}>
+        <div className="alert alert-danger" style={{ marginBottom: 20, padding: 12, borderRadius: 6 }}>
           {error}
         </div>
       )}
@@ -764,8 +764,8 @@ export default function Invoices() {
                   <h3 style={{ fontSize: '1rem', fontWeight: 600, marginBottom: 8 }}>
                     Itemized Booking Charges ({invoiceDetail.items?.length || 0})
                   </h3>
-                  <div style={{ border: '1px solid var(--border-color, #e2e8f0)', borderRadius: 6, overflow: 'hidden' }}>
-                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.85rem' }}>
+                  <div style={{ border: '1px solid var(--border)', borderRadius: 6, overflowX: 'auto' }}>
+                    <table className="data-table" style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.85rem' }}>
                       <thead>
                         <tr style={{ background: 'var(--table-header-bg, #f8fafc)', borderBottom: '1px solid var(--border-color, #e2e8f0)' }}>
                           <th style={{ padding: '8px 12px', textAlign: 'left' }}>Equipment</th>
@@ -988,17 +988,17 @@ export default function Invoices() {
 
               {/* Preview Box */}
               <div style={{
-                background: '#f8fafc',
-                border: '1px solid #e2e8f0',
+                background: 'var(--surface-secondary)',
+                border: '1px solid var(--border)',
                 borderRadius: 6,
                 padding: 12,
                 marginBottom: 20
               }}>
-                <div style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-muted, #64748b)', marginBottom: 6 }}>
+                <div style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-muted)', marginBottom: 6 }}>
                   Invoice Generation Preview
                 </div>
                 {loadingPreview ? (
-                  <div style={{ fontSize: '0.85rem', color: '#64748b' }}>Calculating pending charges…</div>
+                  <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>Calculating pending charges…</div>
                 ) : genPreview ? (
                   <div style={{ fontSize: '0.85rem', display: 'flex', flexDirection: 'column', gap: 4 }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between' }}>
@@ -1013,13 +1013,13 @@ export default function Invoices() {
                       <span>Tax ({genPreview.taxRate || 0}%):</span>
                       <span>{formatAmount(genPreview.taxAmount || 0)}</span>
                     </div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid #e2e8f0', paddingTop: 4, fontWeight: 700 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid var(--border)', paddingTop: 4, fontWeight: 700 }}>
                       <span>Estimated Total:</span>
-                      <span style={{ color: '#0284c7' }}>{formatAmount(genPreview.totalAmount || 0)}</span>
+                      <span style={{ color: 'var(--accent-ocean)' }}>{formatAmount(genPreview.totalAmount || 0)}</span>
                     </div>
                   </div>
                 ) : (
-                  <div style={{ fontSize: '0.85rem', color: '#64748b' }}>Select target to calculate preview.</div>
+                  <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>Select target to calculate preview.</div>
                 )}
               </div>
 

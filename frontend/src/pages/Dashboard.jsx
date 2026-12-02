@@ -46,8 +46,8 @@ export default function Dashboard() {
                   fontSize: '0.8rem',
                   fontWeight: 600,
                   cursor: 'pointer',
-                  background: activeView === 'ADMIN' ? 'var(--primary, #0f766e)' : 'transparent',
-                  color: activeView === 'ADMIN' ? '#ffffff' : 'var(--text-muted)',
+                  background: activeView === 'ADMIN' ? 'var(--primary)' : 'transparent',
+                  color: activeView === 'ADMIN' ? 'var(--primary-text)' : 'var(--text-muted)',
                 }}
               >
                 Executive
@@ -64,8 +64,8 @@ export default function Dashboard() {
                 fontSize: '0.8rem',
                 fontWeight: 600,
                 cursor: 'pointer',
-                background: activeView === 'MANAGER' ? 'var(--primary, #0f766e)' : 'transparent',
-                color: activeView === 'MANAGER' ? '#ffffff' : 'var(--text-muted)',
+                background: activeView === 'MANAGER' ? 'var(--primary)' : 'transparent',
+                color: activeView === 'MANAGER' ? 'var(--primary-text)' : 'var(--text-muted)',
               }}
             >
               Manager
@@ -81,8 +81,8 @@ export default function Dashboard() {
                 fontSize: '0.8rem',
                 fontWeight: 600,
                 cursor: 'pointer',
-                background: activeView === 'RESEARCHER' ? 'var(--primary, #0f766e)' : 'transparent',
-                color: activeView === 'RESEARCHER' ? '#ffffff' : 'var(--text-muted)',
+                background: activeView === 'RESEARCHER' ? 'var(--primary)' : 'transparent',
+                color: activeView === 'RESEARCHER' ? 'var(--primary-text)' : 'var(--text-muted)',
               }}
             >
               Researcher

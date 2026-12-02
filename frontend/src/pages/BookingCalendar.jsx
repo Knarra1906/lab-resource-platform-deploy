@@ -106,8 +106,11 @@ export default function BookingCalendar() {
         </div>
       </section>
 
-      <div className="auth-success" role="note">
-        This calendar displays scheduled and existing booking records. Real-time slot conflict detection, unit capacity checks, and new reservations are managed on <Link to="/bookings" style={{ fontWeight: 600, textDecoration: 'underline' }}>/bookings</Link>.
+      <div className="calendar-info-note" role="note">
+        <span>
+          This calendar displays scheduled and existing booking records. Real-time slot conflict detection, unit capacity checks, and new reservations are managed on{' '}
+          <Link to="/bookings" style={{ fontWeight: 600, textDecoration: 'underline', color: 'var(--text)' }}>/bookings</Link>.
+        </span>
       </div>
 
       {loading ? (
@@ -231,7 +234,7 @@ export default function BookingCalendar() {
                   )}
 
                   <p style={{ margin: '10px 0 0', fontSize: '0.813rem' }}>
-                    <Link to="/bookings" style={{ color: 'var(--primary)', fontWeight: 600, textDecoration: 'underline' }}>
+                    <Link to="/bookings" style={{ color: 'var(--text)', fontWeight: 600, textDecoration: 'underline' }}>
                       Manage reservations on Bookings page →
                     </Link>
                   </p>

@@ -597,7 +597,7 @@ function PendingMemberships() {
                 border: '1px solid var(--border-color, #e2e8f0)',
                 borderRadius: '8px',
                 padding: '1rem',
-                backgroundColor: 'var(--surface-color, #ffffff)',
+                backgroundColor: 'var(--surface)',
                 display: 'flex',
                 flexDirection: 'column',
                 gap: '0.75rem',
@@ -614,8 +614,9 @@ function PendingMemberships() {
                 </div>
                 <span
                   style={{
-                    backgroundColor: '#fef3c7',
-                    color: '#92400e',
+                    backgroundColor: 'var(--status-pending-bg)',
+                    color: 'var(--status-pending)',
+                    border: '1px solid var(--status-pending-border)',
                     padding: '0.2rem 0.6rem',
                     borderRadius: '9999px',
                     fontSize: '0.8rem',
@@ -781,7 +782,7 @@ function PendingInstitutionRegistrations() {
                 border: '1px solid var(--border-color, #e2e8f0)',
                 borderRadius: '8px',
                 padding: '1rem',
-                backgroundColor: 'var(--surface-color, #ffffff)',
+                backgroundColor: 'var(--surface)',
                 display: 'flex',
                 flexDirection: 'column',
                 gap: '0.75rem',
@@ -798,8 +799,9 @@ function PendingInstitutionRegistrations() {
                 </div>
                 <span
                   style={{
-                    backgroundColor: '#fef3c7',
-                    color: '#92400e',
+                    backgroundColor: 'var(--status-pending-bg)',
+                    color: 'var(--status-pending)',
+                    border: '1px solid var(--status-pending-border)',
                     padding: '0.2rem 0.6rem',
                     borderRadius: '9999px',
                     fontSize: '0.8rem',
@@ -961,7 +963,7 @@ function PendingSystemAdminApplications() {
                 border: '1px solid var(--border-color, #e2e8f0)',
                 borderRadius: '8px',
                 padding: '1rem',
-                backgroundColor: 'var(--surface-color, #ffffff)',
+                backgroundColor: 'var(--surface)',
                 display: 'flex',
                 flexDirection: 'column',
                 gap: '0.75rem',
@@ -978,8 +980,9 @@ function PendingSystemAdminApplications() {
                 </div>
                 <span
                   style={{
-                    backgroundColor: '#fef3c7',
-                    color: '#92400e',
+                    backgroundColor: 'var(--status-pending-bg)',
+                    color: 'var(--status-pending)',
+                    border: '1px solid var(--status-pending-border)',
                     padding: '0.2rem 0.6rem',
                     borderRadius: '9999px',
                     fontSize: '0.8rem',
@@ -1138,8 +1141,8 @@ function SystemAdminInstitutions() {
                         borderRadius: '4px',
                         fontSize: '0.8rem',
                         fontWeight: 600,
-                        backgroundColor: inst.status === 'APPROVED' ? '#dcfce7' : '#fee2e2',
-                        color: inst.status === 'APPROVED' ? '#15803d' : '#b91c1c',
+                        backgroundColor: inst.status === 'APPROVED' ? 'var(--status-active-bg)' : 'var(--status-danger-bg)',
+                        color: inst.status === 'APPROVED' ? 'var(--status-active)' : 'var(--status-danger)',
                       }}
                     >
                       {inst.status || 'APPROVED'}

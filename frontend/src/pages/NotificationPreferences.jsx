@@ -160,13 +160,13 @@ export default function NotificationPreferences() {
       </header>
 
       {successMessage && (
-        <div className="alert alert-success" style={{ marginBottom: 20, padding: 12, borderRadius: 6, background: '#dcfce7', color: '#166534', border: '1px solid #86efac' }}>
+        <div className="alert alert-success" style={{ marginBottom: 20, padding: 12, borderRadius: 6 }}>
           ✓ {successMessage}
         </div>
       )}
 
       {errorMessage && (
-        <div className="alert alert-danger" style={{ marginBottom: 20, padding: 12, borderRadius: 6, background: '#fee2e2', color: '#991b1b', border: '1px solid #fca5a5' }}>
+        <div className="alert alert-danger" style={{ marginBottom: 20, padding: 12, borderRadius: 6 }}>
           {errorMessage}
         </div>
       )}
@@ -210,8 +210,8 @@ export default function NotificationPreferences() {
                     style={{
                       fontSize: '0.7rem',
                       fontWeight: 700,
-                      background: '#e0f2fe',
-                      color: '#0369a1',
+                      background: 'var(--accent-ocean-light)',
+                      color: 'var(--accent-ocean)',
                       padding: '2px 8px',
                       borderRadius: 12,
                       textTransform: 'uppercase',
@@ -312,9 +312,9 @@ export default function NotificationPreferences() {
                     marginLeft: 32,
                     padding: '10px 14px',
                     borderRadius: 6,
-                    background: '#fef3c7',
-                    border: '1px solid #fde68a',
-                    color: '#92400e',
+                    background: 'var(--status-pending-bg)',
+                    border: '1px solid var(--status-pending-border)',
+                    color: 'var(--status-pending)',
                     fontSize: '0.85rem',
                     display: 'flex',
                     alignItems: 'center',
@@ -327,7 +327,7 @@ export default function NotificationPreferences() {
                     <Link
                       to="/profile"
                       style={{
-                        color: '#b45309',
+                        color: 'var(--status-pending)',
                         fontWeight: 600,
                         textDecoration: 'underline',
                       }}

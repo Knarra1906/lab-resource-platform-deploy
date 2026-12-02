@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 /* ===== Theme variables ===== */
 :root {
@@ -16,9 +17,12 @@
   --surface: #ffffff;
   --surface-secondary: #f1f5f9;
   --surface-muted: #f1f5f9;
+  --surface-elevated: #ffffff;
+  --surface-color: var(--surface);
   --text: #0f172a;
   --text-muted: #64748b;
   --border: #e2e8f0;
+  --border-hover: #cbd5e1;
 
   /* 1. Primary brand & active navigation accent: Deep Teal / Ocean Blue */
   --primary: #0f766e;
@@ -49,9 +53,14 @@
   --status-danger-bg: #ffe4e6;
   --status-danger-border: #fecdd3;
 
+  --status-warning-orange: #c2410c;
+  --status-warning-orange-bg: #ffedd5;
+  --status-warning-orange-border: #fdba74;
+
   --success: #15803d;
   --warning: #b45309;
   --danger: #be123c;
+  --color-danger: var(--danger);
 
   --nav-bg: #042f2e;
   --nav-text: #e6fffa;
@@ -84,9 +93,12 @@
   --surface: #111827;
   --surface-secondary: #1e293b;
   --surface-muted: #1e293b;
+  --surface-elevated: #1e293b;
+  --surface-color: var(--surface);
   --text: #f8fafc;
   --text-muted: #94a3b8;
   --border: #334155;
+  --border-hover: #475569;
 
   /* Card and table aliases */
   --bg-card: var(--surface);
@@ -111,21 +123,26 @@
   --badge-indigo-text: #c7d2fe;
 
   /* 3. Semantic status accents: Emerald, Warm Amber, Rose/Crimson */
-  --status-active: #22c55e;
+  --status-active: #4ade80;
   --status-active-bg: #052e16;
   --status-active-border: #166534;
 
-  --status-pending: #f59e0b;
+  --status-pending: #fbbf24;
   --status-pending-bg: #451a03;
-  --status-pending-border: #78350f;
+  --status-pending-border: #92400e;
 
-  --status-danger: #f43f5e;
+  --status-danger: #fda4af;
   --status-danger-bg: #4c0519;
-  --status-danger-border: #881337;
+  --status-danger-border: #9f1239;
 
-  --success: #22c55e;
-  --warning: #f59e0b;
-  --danger: #f43f5e;
+  --status-warning-orange: #fdba74;
+  --status-warning-orange-bg: #431407;
+  --status-warning-orange-border: #9a3412;
+
+  --success: #4ade80;
+  --warning: #fbbf24;
+  --danger: #fb7185;
+  --color-danger: var(--danger);
 
   --nav-bg: #041d1a;
   --nav-text: #e0f2fe;
@@ -187,6 +204,17 @@ select,
 textarea {
   background-color: var(--surface);
   border-color: var(--border);
+  color: var(--text);
+}
+
+select option,
+select optgroup {
+  background-color: var(--surface);
+  color: var(--text);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
 }
 
 input::placeholder,

@@ -328,11 +328,8 @@ export default function Reports() {
 
       {/* Error / 10,000 Row Guard alert */}
       {error && (
-        <div style={{
+        <div className="alert alert-danger" style={{
           padding: '14px 18px',
-          background: '#fee2e2',
-          border: '1px solid #fecaca',
-          color: '#991b1b',
           borderRadius: 8,
           fontSize: '0.9rem'
         }}>
@@ -387,7 +384,7 @@ export default function Reports() {
                       <span style={{ width: 140, fontWeight: 600, color: 'var(--text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                         {pt.label}
                       </span>
-                      <div style={{ flex: 1, height: 18, background: '#e2e8f0', borderRadius: 4, overflow: 'hidden' }}>
+                      <div style={{ flex: 1, height: 18, background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 4, overflow: 'hidden' }}>
                         <div style={{ width: `${pct}%`, height: '100%', background: 'var(--primary, #0f766e)', borderRadius: 4 }} />
                       </div>
                       <span style={{ width: 70, textAlign: 'right', fontWeight: 700, color: 'var(--text)' }}>

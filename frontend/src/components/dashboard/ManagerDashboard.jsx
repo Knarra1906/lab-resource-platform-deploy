@@ -84,7 +84,7 @@ export default function ManagerDashboard() {
   if (error && !data) {
     return (
       <div style={{ padding: 24 }}>
-        <div style={{ padding: 16, background: '#fee2e2', color: '#991b1b', borderRadius: 8, marginBottom: 16 }}>
+        <div style={{ padding: 16, background: 'var(--status-danger-bg)', color: 'var(--status-danger)', border: '1px solid var(--status-danger-border)', borderRadius: 8, marginBottom: 16 }}>
           {error}
         </div>
         <button type="button" onClick={loadData} className="primary-button" style={{ padding: '8px 16px', cursor: 'pointer' }}>
@@ -112,8 +112,8 @@ export default function ManagerDashboard() {
   const currentUtil = utilizationAgainstTarget.currentUtilizationPercentage || 0.0
   const targetUtil = utilizationAgainstTarget.targetUtilizationPercentage || 70.0
   const utilStatus = currentUtil >= targetUtil ? 'GREEN' : currentUtil >= 40.0 ? 'AMBER' : 'RED'
-  const utilColor = utilStatus === 'GREEN' ? '#16a34a' : utilStatus === 'AMBER' ? '#d97706' : '#dc2626'
-  const utilBg = utilStatus === 'GREEN' ? '#dcfce7' : utilStatus === 'AMBER' ? '#fef3c7' : '#fee2e2'
+  const utilColor = utilStatus === 'GREEN' ? 'var(--status-active)' : utilStatus === 'AMBER' ? 'var(--status-pending)' : 'var(--status-danger)'
+  const utilBg = utilStatus === 'GREEN' ? 'var(--status-active-bg)' : utilStatus === 'AMBER' ? 'var(--status-pending-bg)' : 'var(--status-danger-bg)'
 
   return (
     <div style={{ maxWidth: 1250, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 24 }}>
@@ -132,8 +132,8 @@ export default function ManagerDashboard() {
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6 }}>
             <span style={{
-              background: '#e0e7ff',
-              color: '#4338ca',
+              background: 'var(--badge-indigo-bg)',
+              color: 'var(--badge-indigo-text)',
               fontSize: '0.75rem',
               fontWeight: 700,
               padding: '2px 8px',
@@ -188,8 +188,8 @@ export default function ManagerDashboard() {
                   fontSize: '0.8rem',
                   fontWeight: 600,
                   cursor: 'pointer',
-                  background: periodDays === days ? 'var(--primary, #0f766e)' : 'transparent',
-                  color: periodDays === days ? '#ffffff' : 'var(--text-muted)',
+                  background: periodDays === days ? 'var(--primary)' : 'transparent',
+                  color: periodDays === days ? 'var(--primary-text)' : 'var(--text-muted)',
                 }}
               >
                 {days} Days
@@ -238,9 +238,9 @@ export default function ManagerDashboard() {
               {currentUtil.toFixed(1)}%
             </div>
             {/* Visual progress bar */}
-            <div style={{ height: 8, background: '#e2e8f0', borderRadius: 4, overflow: 'hidden', position: 'relative', marginTop: 8 }}>
+            <div style={{ height: 8, background: 'var(--surface-secondary)', borderRadius: 4, overflow: 'hidden', position: 'relative', marginTop: 8 }}>
               <div style={{ width: `${Math.min(100, currentUtil)}%`, height: '100%', background: utilColor, transition: 'width 0.4s ease' }} />
-              <div style={{ position: 'absolute', top: 0, left: `${targetUtil}%`, width: 2, height: '100%', background: '#0f172a' }} title="Target line" />
+              <div style={{ position: 'absolute', top: 0, left: `${targetUtil}%`, width: 2, height: '100%', background: 'var(--text)' }} title="Target line" />
             </div>
           </div>
           <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
@@ -251,7 +251,7 @@ export default function ManagerDashboard() {
         {/* Booking Adoption % */}
         <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 10, padding: 18 }}>
           <div style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-muted)' }}>BOOKING ADOPTION</div>
-          <div style={{ fontSize: '2.1rem', fontWeight: 800, color: '#0284c7', marginTop: 8 }}>
+          <div style={{ fontSize: '2.1rem', fontWeight: 800, color: 'var(--accent-ocean)', marginTop: 8, fontVariantNumeric: 'tabular-nums' }}>
             {Number(bookingAdoptionPercentage).toFixed(1)}%
           </div>
           <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: 8 }}>
@@ -264,7 +264,7 @@ export default function ManagerDashboard() {
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-muted)' }}>NO-SHOW RATE</span>
             {noShowRatePercentage > 5 && (
-              <span style={{ fontSize: '0.7rem', fontWeight: 700, padding: '2px 6px', borderRadius: 4, background: '#fee2e2', color: '#991b1b' }}>
+              <span style={{ fontSize: '0.7rem', fontWeight: 700, padding: '2px 6px', borderRadius: 4, background: 'var(--status-danger-bg)', color: 'var(--status-danger)' }}>
                 High Miss Rate
               </span>
             )}
@@ -272,8 +272,9 @@ export default function ManagerDashboard() {
           <div style={{
             fontSize: '2.1rem',
             fontWeight: 800,
-            color: noShowRatePercentage > 5 ? '#dc2626' : '#16a34a',
-            marginTop: 8
+            color: noShowRatePercentage > 5 ? 'var(--status-danger)' : 'var(--status-active)',
+            marginTop: 8,
+            fontVariantNumeric: 'tabular-nums',
           }}>
             {Number(noShowRatePercentage).toFixed(1)}%
           </div>
@@ -373,7 +374,7 @@ export default function ManagerDashboard() {
                           justifyContent: 'center',
                           fontSize: '0.7rem',
                           fontWeight: 700,
-                          color: count > 2 ? '#ffffff' : count > 0 ? '#0f766e' : 'transparent',
+                          color: count > 2 ? '#ffffff' : count > 0 ? 'var(--text)' : 'transparent',
                           cursor: 'default',
                           transition: 'transform 0.1s'
                         }}
@@ -471,30 +472,30 @@ export default function ManagerDashboard() {
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 10 }}>
-            <div style={{ background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: 8, padding: 12 }}>
-              <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#166534' }}>VALID</span>
-              <div style={{ fontSize: '1.6rem', fontWeight: 800, color: '#15803d', marginTop: 2 }}>
+            <div style={{ background: 'var(--status-active-bg)', border: '1px solid var(--status-active-border)', borderRadius: 8, padding: 12 }}>
+              <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--status-active)' }}>VALID</span>
+              <div style={{ fontSize: '1.6rem', fontWeight: 800, color: 'var(--status-active)', marginTop: 2, fontVariantNumeric: 'tabular-nums' }}>
                 {calibrationOverview.VALID ?? 0}
               </div>
             </div>
 
-            <div style={{ background: '#fffbeb', border: '1px solid #fde68a', borderRadius: 8, padding: 12 }}>
-              <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#92400e' }}>DUE SOON (&lt;30d)</span>
-              <div style={{ fontSize: '1.6rem', fontWeight: 800, color: '#d97706', marginTop: 2 }}>
+            <div style={{ background: 'var(--status-pending-bg)', border: '1px solid var(--status-pending-border)', borderRadius: 8, padding: 12 }}>
+              <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--status-pending)' }}>DUE SOON (&lt;30d)</span>
+              <div style={{ fontSize: '1.6rem', fontWeight: 800, color: 'var(--status-pending)', marginTop: 2, fontVariantNumeric: 'tabular-nums' }}>
                 {calibrationOverview.DUE_SOON ?? 0}
               </div>
             </div>
 
-            <div style={{ background: '#fef2f2', border: '1px solid #fecaca', borderRadius: 8, padding: 12 }}>
-              <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#991b1b' }}>EXPIRED</span>
-              <div style={{ fontSize: '1.6rem', fontWeight: 800, color: '#dc2626', marginTop: 2 }}>
+            <div style={{ background: 'var(--status-danger-bg)', border: '1px solid var(--status-danger-border)', borderRadius: 8, padding: 12 }}>
+              <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--status-danger)' }}>EXPIRED</span>
+              <div style={{ fontSize: '1.6rem', fontWeight: 800, color: 'var(--status-danger)', marginTop: 2, fontVariantNumeric: 'tabular-nums' }}>
                 {calibrationOverview.EXPIRED ?? 0}
               </div>
             </div>
 
             <div style={{ background: 'var(--surface-secondary)', border: '1px solid var(--border)', borderRadius: 8, padding: 12 }}>
               <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)' }}>NONE RECORDED</span>
-              <div style={{ fontSize: '1.6rem', fontWeight: 800, color: 'var(--text)', marginTop: 2 }}>
+              <div style={{ fontSize: '1.6rem', fontWeight: 800, color: 'var(--text)', marginTop: 2, fontVariantNumeric: 'tabular-nums' }}>
                 {calibrationOverview.NONE ?? 0}
               </div>
             </div>
@@ -518,14 +519,15 @@ export default function ManagerDashboard() {
                       display: 'flex',
                       justifyContent: 'space-between',
                       alignItems: 'center',
-                      background: alert.overdue ? '#fee2e2' : 'var(--surface-secondary)',
+                      background: alert.overdue ? 'var(--status-danger-bg)' : 'var(--surface-secondary)',
+                      border: alert.overdue ? '1px solid var(--status-danger-border)' : '1px solid var(--border)',
                       padding: '6px 10px',
                       borderRadius: 6,
                       fontSize: '0.8rem'
                     }}
                   >
                     <div>
-                      <strong style={{ color: alert.overdue ? '#991b1b' : 'var(--text)' }}>
+                      <strong style={{ color: alert.overdue ? 'var(--status-danger)' : 'var(--text)' }}>
                         {alert.equipmentName}
                       </strong>
                       <span style={{ color: 'var(--text-muted)', marginLeft: 6 }}>
@@ -534,7 +536,7 @@ export default function ManagerDashboard() {
                     </div>
                     <span style={{
                       fontWeight: 700,
-                      color: alert.overdue ? '#dc2626' : '#d97706'
+                      color: alert.overdue ? 'var(--status-danger)' : 'var(--status-pending)'
                     }}>
                       {alert.overdue ? 'OVERDUE' : `Due in ${alert.daysUntilDue}d`}
                     </span>
@@ -570,11 +572,11 @@ export default function ManagerDashboard() {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12, marginBottom: 16 }}>
           {['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'].map((sev) => {
             const count = openWorkOrdersBySeverity[sev] ?? 0
-            const sevColor = sev === 'CRITICAL' ? '#dc2626' : sev === 'HIGH' ? '#ea580c' : sev === 'MEDIUM' ? '#d97706' : '#64748b'
+            const sevColor = sev === 'CRITICAL' ? 'var(--status-danger)' : sev === 'HIGH' ? 'var(--status-warning-orange)' : sev === 'MEDIUM' ? 'var(--status-pending)' : 'var(--text-muted)'
             return (
               <div key={sev} style={{ border: '1px solid var(--border)', borderRadius: 8, padding: 12, background: 'var(--surface-secondary)' }}>
                 <span style={{ fontSize: '0.75rem', fontWeight: 700, color: sevColor }}>{sev} SEVERITY</span>
-                <div style={{ fontSize: '1.5rem', fontWeight: 800, color: sevColor, marginTop: 4 }}>
+                <div style={{ fontSize: '1.5rem', fontWeight: 800, color: sevColor, marginTop: 4, fontVariantNumeric: 'tabular-nums' }}>
                   {count}
                 </div>
               </div>
@@ -592,9 +594,9 @@ export default function ManagerDashboard() {
                 <span
                   key={item.equipmentId}
                   style={{
-                    background: '#fff7ed',
-                    border: '1px solid #ffedd5',
-                    color: '#c2410c',
+                    background: 'var(--status-warning-orange-bg)',
+                    border: '1px solid var(--status-warning-orange-border)',
+                    color: 'var(--status-warning-orange)',
                     fontSize: '0.8rem',
                     fontWeight: 600,
                     padding: '4px 10px',

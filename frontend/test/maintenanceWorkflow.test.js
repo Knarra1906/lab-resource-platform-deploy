@@ -11,6 +11,7 @@ import {
   canCompleteCalibration,
   canCreateMaintenance,
   canScheduleCalibration,
+  canViewWorkOrders,
   getCalibrationStatusBadge,
   getMaintenanceActionPlan,
   validateCalibrationComplete,
@@ -134,4 +135,13 @@ test('calibration status badge maps states accurately', () => {
   assert.deepEqual(getCalibrationStatusBadge({ status: 'COMPLETED', result: 'PASS', nextDueDate: '2099-01-01' }), { label: 'Valid / Passed', tone: 'success' })
   assert.deepEqual(getCalibrationStatusBadge({ status: 'COMPLETED', result: 'FAIL', nextDueDate: '2099-01-01' }), { label: 'Failed', tone: 'danger' })
   assert.deepEqual(getCalibrationStatusBadge({ status: 'COMPLETED', result: 'PASS', nextDueDate: '2020-01-01' }), { label: 'Overdue', tone: 'danger' })
+})
+
+test('canViewWorkOrders restricts work-orders tab access to technicians, managers, and institution admins', () => {
+  assert.equal(canViewWorkOrders(roles.researcher), false)
+  assert.equal(canViewWorkOrders(roles.head), false)
+  assert.equal(canViewWorkOrders(roles.system), false)
+  assert.equal(canViewWorkOrders(roles.technician), true)
+  assert.equal(canViewWorkOrders(roles.manager), true)
+  assert.equal(canViewWorkOrders(roles.institution), true)
 })
