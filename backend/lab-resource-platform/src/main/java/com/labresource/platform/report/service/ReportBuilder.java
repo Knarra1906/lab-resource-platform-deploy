@@ -1,6 +1,7 @@
 package com.labresource.platform.report.service;
 
 import com.labresource.platform.billing.entity.DepartmentBudget;
+import com.labresource.platform.billing.model.ChargeType;
 import com.labresource.platform.billing.repository.DepartmentBudgetRepository;
 import com.labresource.platform.billing.repository.UsageChargeRepository;
 import com.labresource.platform.booking.entity.Booking;
@@ -10,7 +11,9 @@ import com.labresource.platform.calibration.repository.CalibrationRecordReposito
 import com.labresource.platform.equipment.entity.Equipment;
 import com.labresource.platform.equipment.repository.EquipmentRepository;
 import com.labresource.platform.institution.entity.Department;
+import com.labresource.platform.institution.entity.Institution;
 import com.labresource.platform.institution.repository.DepartmentRepository;
+import com.labresource.platform.institution.repository.InstitutionRepository;
 import com.labresource.platform.maintenance.entity.EquipmentDowntimeLog;
 import com.labresource.platform.maintenance.entity.WorkOrder;
 import com.labresource.platform.maintenance.repository.EquipmentDowntimeLogRepository;
@@ -22,6 +25,7 @@ import com.labresource.platform.sharing.entity.SharingAgreement;
 import com.labresource.platform.sharing.repository.SharingAgreementRepository;
 import com.labresource.platform.user.entity.User;
 import com.labresource.platform.user.repository.UserRepository;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ResponseStatusException;
@@ -51,6 +55,10 @@ public class ReportBuilder {
     private final UsageChargeRepository usageChargeRepository;
     private final DepartmentBudgetRepository departmentBudgetRepository;
 
+    @Autowired(required = false)
+    private InstitutionRepository institutionRepository;
+
+    @Autowired
     public ReportBuilder(
             EquipmentRepository equipmentRepository,
             BookingRepository bookingRepository,
@@ -135,7 +143,9 @@ public class ReportBuilder {
         );
 
         List<Equipment> equipmentList = departmentId != null
-                ? equipmentRepository.findByDepartmentId(departmentId)
+                ? equipmentRepository.findByDepartmentId(departmentId).stream()
+                        .filter(e -> institutionId == null || Objects.equals(institutionId, e.getInstitutionId()))
+                        .toList()
                 : equipmentRepository.findByInstitutionId(institutionId);
 
         if (category != null && !category.isBlank()) {
@@ -167,6 +177,7 @@ public class ReportBuilder {
             List<Booking> eqBookings = bookingsByEq.getOrDefault(eq.getId(), Collections.emptyList());
             double usedHrs = eqBookings.stream()
                     .filter(b -> "COMPLETED".equalsIgnoreCase(b.getStatus()) || "IN_USE".equalsIgnoreCase(b.getStatus()))
+                    .filter(b -> b.getStartTime() != null && b.getEndTime() != null)
                     .mapToDouble(b -> Math.max(0, Duration.between(b.getStartTime(), b.getEndTime()).toMinutes()) / 60.0)
                     .sum();
             usedHrs = Math.round(usedHrs * 10.0) / 10.0;
@@ -204,8 +215,8 @@ public class ReportBuilder {
         List<Map<String, Object>> chartData = rows.stream()
                 .sorted(Comparator.comparingDouble((Map<String, Object> m) -> (Double) m.get("utilizationRate")).reversed())
                 .limit(10)
-                .map(m -> Map.<String, Object>of(
-                        "name", m.get("equipmentName"),
+                .map(m -> chartPoint(
+                        m.get("equipmentName"),
                         "utilization", m.get("utilizationRate"),
                         "usedHours", m.get("usedHours")
                 ))
@@ -269,12 +280,23 @@ public class ReportBuilder {
 
             double hoursUsed = deptBookings.stream()
                     .filter(b -> "COMPLETED".equalsIgnoreCase(b.getStatus()))
+                    .filter(b -> b.getStartTime() != null && b.getEndTime() != null)
                     .mapToDouble(b -> Math.max(0, Duration.between(b.getStartTime(), b.getEndTime()).toMinutes()) / 60.0)
                     .sum();
             hoursUsed = Math.round(hoursUsed * 10.0) / 10.0;
 
             BigDecimal deptSpend = usageChargeRepository.sumDepartmentSpend(d.getId(), pStart, pEnd);
             if (deptSpend == null) deptSpend = BigDecimal.ZERO;
+            BigDecimal rawInternalSpend = usageChargeRepository.sumDepartmentSpendByType(d.getId(), ChargeType.INTERNAL, pStart, pEnd);
+            BigDecimal rawExternalSpend = usageChargeRepository.sumDepartmentSpendByType(d.getId(), ChargeType.EXTERNAL, pStart, pEnd);
+            BigDecimal externalSpend = rawExternalSpend != null ? rawExternalSpend : BigDecimal.ZERO;
+            BigDecimal internalSpend = rawInternalSpend != null
+                    ? rawInternalSpend
+                    : deptSpend.subtract(externalSpend).max(BigDecimal.ZERO);
+            if (deptSpend.compareTo(BigDecimal.ZERO) == 0
+                    && internalSpend.add(externalSpend).compareTo(BigDecimal.ZERO) > 0) {
+                deptSpend = internalSpend.add(externalSpend);
+            }
 
             Optional<DepartmentBudget> budgetOpt = departmentBudgetRepository.findByDepartmentIdAndFiscalYear(d.getId(), startDate.getYear());
             BigDecimal budget = budgetOpt.map(DepartmentBudget::getAllocatedAmount).orElse(BigDecimal.ZERO);
@@ -288,8 +310,8 @@ public class ReportBuilder {
             row.put("activeUsers", deptUsers.size());
             row.put("totalBookings", deptBookings.size());
             row.put("hoursUsed", hoursUsed);
-            row.put("internalSpend", deptSpend);
-            row.put("externalSpend", BigDecimal.ZERO);
+            row.put("internalSpend", internalSpend);
+            row.put("externalSpend", externalSpend);
             row.put("totalSpend", deptSpend);
             row.put("allocatedBudget", budget);
             row.put("budgetUtilization", Math.round(budgetUtil * 10.0) / 10.0);
@@ -308,8 +330,8 @@ public class ReportBuilder {
         totals.put("totalSpend", totalInstSpend);
         totals.put("totalBudget", totalInstBudget);
 
-        List<Map<String, Object>> chartData = rows.stream().map(m -> Map.<String, Object>of(
-                "name", m.get("departmentName"),
+        List<Map<String, Object>> chartData = rows.stream().map(m -> chartPoint(
+                m.get("departmentName"),
                 "spend", m.get("totalSpend"),
                 "hours", m.get("hoursUsed")
         )).toList();
@@ -347,7 +369,9 @@ public class ReportBuilder {
         );
 
         List<Equipment> equipmentList = departmentId != null
-                ? equipmentRepository.findByDepartmentId(departmentId)
+                ? equipmentRepository.findByDepartmentId(departmentId).stream()
+                        .filter(e -> institutionId == null || Objects.equals(institutionId, e.getInstitutionId()))
+                        .toList()
                 : equipmentRepository.findByInstitutionId(institutionId);
 
         List<Long> eqIds = equipmentList.stream().map(Equipment::getId).toList();
@@ -377,10 +401,12 @@ public class ReportBuilder {
                     .reduce(BigDecimal.ZERO, BigDecimal::add);
 
             List<EquipmentDowntimeLog> logs = downtimeLogRepository.findByEquipmentIdOrderByStartTimeDesc(eq.getId());
-            double downtimeHrs = logs.stream().mapToDouble(d -> {
-                LocalDateTime end = d.getEndTime() != null ? d.getEndTime() : LocalDateTime.now();
-                return Math.max(0, Duration.between(d.getStartTime(), end).toMinutes()) / 60.0;
-            }).sum();
+            double downtimeHrs = logs.stream()
+                    .filter(d -> d.getStartTime() != null)
+                    .mapToDouble(d -> {
+                        LocalDateTime end = d.getEndTime() != null ? d.getEndTime() : LocalDateTime.now();
+                        return Math.max(0, Duration.between(d.getStartTime(), end).toMinutes()) / 60.0;
+                    }).sum();
             downtimeHrs = Math.round(downtimeHrs * 10.0) / 10.0;
 
             Optional<CalibrationRecord> calOpt = calibrationRecordRepository.findFirstByEquipment_IdOrderByCalibrationDateDesc(eq.getId());
@@ -420,8 +446,8 @@ public class ReportBuilder {
         List<Map<String, Object>> chartData = rows.stream()
                 .sorted(Comparator.comparingDouble((Map<String, Object> m) -> (Double) m.get("totalDowntimeHours")).reversed())
                 .limit(10)
-                .map(m -> Map.<String, Object>of(
-                        "name", m.get("equipmentName"),
+                .map(m -> chartPoint(
+                        m.get("equipmentName"),
                         "downtime", m.get("totalDowntimeHours"),
                         "cost", m.get("maintenanceCost")
                 ))
@@ -460,6 +486,15 @@ public class ReportBuilder {
         );
 
         List<SharingAgreement> agreements = sharingAgreementRepository.findByOwnerInstitutionId(institutionId);
+        Map<Long, String> institutionNames = new HashMap<>();
+        if (institutionRepository != null) {
+            for (Institution inst : institutionRepository.findAll()) {
+                institutionNames.put(inst.getId(), inst.getName());
+            }
+        }
+        LocalDateTime periodStartDt = startDate != null ? startDate.atStartOfDay() : null;
+        LocalDateTime periodEndDt = endDate != null ? endDate.atTime(23, 59, 59) : null;
+
         List<Map<String, Object>> rows = new ArrayList<>();
         double totalSharedHours = 0.0;
         BigDecimal totalRevenue = BigDecimal.ZERO;
@@ -467,10 +502,22 @@ public class ReportBuilder {
 
         for (SharingAgreement a : agreements) {
             Equipment eq = equipmentRepository.findById(a.getEquipmentId()).orElse(null);
-            List<Booking> bookings = bookingRepository.findBySharingAgreementId(a.getId());
+            List<Booking> allAgreementBookings = bookingRepository.findBySharingAgreementId(a.getId());
+            List<Booking> bookings = allAgreementBookings.stream()
+                    .filter(b -> {
+                        if (periodStartDt == null && periodEndDt == null) return true;
+                        LocalDateTime bStart = b.getStartTime();
+                        LocalDateTime bEnd = b.getEndTime() != null ? b.getEndTime() : bStart;
+                        if (bStart == null) return false;
+                        if (periodStartDt != null && bEnd != null && bEnd.isBefore(periodStartDt)) return false;
+                        if (periodEndDt != null && bStart.isAfter(periodEndDt)) return false;
+                        return true;
+                    })
+                    .toList();
 
             double hrs = bookings.stream()
                     .filter(b -> "COMPLETED".equalsIgnoreCase(b.getStatus()))
+                    .filter(b -> b.getStartTime() != null && b.getEndTime() != null)
                     .mapToDouble(b -> Math.max(0, Duration.between(b.getStartTime(), b.getEndTime()).toMinutes()) / 60.0)
                     .sum();
             hrs = Math.round(hrs * 10.0) / 10.0;
@@ -482,7 +529,8 @@ public class ReportBuilder {
             Map<String, Object> row = new LinkedHashMap<>();
             row.put("agreementId", a.getId());
             row.put("equipmentName", eq != null ? eq.getName() : "Equipment #" + a.getEquipmentId());
-            row.put("partnerInstitution", "Partner Inst #" + a.getPartnerInstitutionId());
+            row.put("partnerInstitution", institutionNames.getOrDefault(
+                    a.getPartnerInstitutionId(), "Partner Inst #" + a.getPartnerInstitutionId()));
             row.put("startDate", a.getStartDate());
             row.put("endDate", a.getEndDate());
             row.put("hourlyRate", a.getFeePerHour() != null ? a.getFeePerHour() : BigDecimal.ZERO);
@@ -504,8 +552,8 @@ public class ReportBuilder {
         totals.put("totalSharedHours", Math.round(totalSharedHours * 10.0) / 10.0);
         totals.put("totalAccruedRevenue", totalRevenue);
 
-        List<Map<String, Object>> chartData = rows.stream().map(m -> Map.<String, Object>of(
-                "name", m.get("equipmentName"),
+        List<Map<String, Object>> chartData = rows.stream().map(m -> chartPoint(
+                m.get("equipmentName"),
                 "revenue", m.get("accruedRevenue"),
                 "hours", m.get("sharedHours")
         )).toList();
@@ -551,8 +599,8 @@ public class ReportBuilder {
         if (!eqIds.isEmpty()) {
             List<Object[]> rows = workOrderRepository.sumCompletedCostByEquipmentIdsAndPeriod(eqIds, null, null);
             for (Object[] r : rows) {
-                if (r.length > 1 && r[0] != null && r[1] != null) {
-                    maintCosts.put((Long) r[0], (BigDecimal) r[1]);
+                if (r.length > 1 && r[0] instanceof Number idNum && r[1] != null) {
+                    maintCosts.put(idNum.longValue(), toBigDecimal(r[1]));
                 }
             }
         }
@@ -561,8 +609,8 @@ public class ReportBuilder {
         if (!eqIds.isEmpty()) {
             List<Object[]> rows = usageChargeRepository.sumChargesByEquipmentIds(eqIds);
             for (Object[] r : rows) {
-                if (r.length > 1 && r[0] != null && r[1] != null) {
-                    usageCharges.put((Long) r[0], (BigDecimal) r[1]);
+                if (r.length > 1 && r[0] instanceof Number idNum && r[1] != null) {
+                    usageCharges.put(idNum.longValue(), toBigDecimal(r[1]));
                 }
             }
         }
@@ -593,7 +641,9 @@ public class ReportBuilder {
             Map<String, Object> row = new LinkedHashMap<>();
             row.put("equipmentName", eq.getName());
             row.put("category", eq.getCategory() != null ? eq.getCategory() : "General");
-            row.put("purchaseDate", eq.getPurchaseDate() != null ? eq.getPurchaseDate() : eq.getCreatedAt().toLocalDate());
+            row.put("purchaseDate", eq.getPurchaseDate() != null
+                    ? eq.getPurchaseDate()
+                    : (eq.getCreatedAt() != null ? eq.getCreatedAt().toLocalDate() : LocalDate.now()));
             row.put("purchaseCost", pCost);
             row.put("maintenanceCost", mCost);
             row.put("usageRevenue", uRev);
@@ -616,8 +666,8 @@ public class ReportBuilder {
                 : 0.0;
         totals.put("averageRoi", Math.round(overallRoi * 100.0) / 100.0);
 
-        List<Map<String, Object>> chartData = rows.stream().map(m -> Map.<String, Object>of(
-                "name", m.get("equipmentName"),
+        List<Map<String, Object>> chartData = rows.stream().map(m -> chartPoint(
+                m.get("equipmentName"),
                 "roi", m.get("roiPercentage"),
                 "cost", m.get("purchaseCost")
         )).toList();
@@ -632,5 +682,20 @@ public class ReportBuilder {
                 totals,
                 chartData
         );
+    }
+
+    private Map<String, Object> chartPoint(Object name, String key2, Object val2, String key3, Object val3) {
+        Map<String, Object> point = new LinkedHashMap<>();
+        point.put("name", name != null ? name : "-");
+        point.put(key2, val2 != null ? val2 : 0);
+        point.put(key3, val3 != null ? val3 : 0);
+        return point;
+    }
+
+    private BigDecimal toBigDecimal(Object value) {
+        if (value == null) return BigDecimal.ZERO;
+        if (value instanceof BigDecimal bd) return bd;
+        if (value instanceof Number n) return BigDecimal.valueOf(n.doubleValue());
+        return BigDecimal.ZERO;
     }
 }

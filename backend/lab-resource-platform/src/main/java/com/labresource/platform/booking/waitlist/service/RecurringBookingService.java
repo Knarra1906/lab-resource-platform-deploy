@@ -57,10 +57,14 @@ public class RecurringBookingService {
         if (!request.getEndTime().isAfter(request.getStartTime())) {
             throw new IllegalArgumentException("End time must be after start time.");
         }
+        if (request.getStartTime().isBefore(LocalDateTime.now())) {
+            throw new IllegalArgumentException("Recurring booking start time cannot be in the past.");
+        }
 
-        int occurrences = request.getOccurrences() != null && request.getOccurrences() >= 2
-                ? Math.min(request.getOccurrences(), 24)
-                : 4;
+        int occurrences = request.getOccurrences() == null ? 4 : request.getOccurrences();
+        if (occurrences < 2 || occurrences > 24) {
+            throw new IllegalArgumentException("Occurrences must be between 2 and 24.");
+        }
 
         String pattern = request.getRecurrencePattern() != null
                 ? request.getRecurrencePattern().toUpperCase()
@@ -131,10 +135,14 @@ public class RecurringBookingService {
         if (!request.getEndTime().isAfter(request.getStartTime())) {
             throw new IllegalArgumentException("End time must be after start time.");
         }
+        if (request.getStartTime().isBefore(LocalDateTime.now())) {
+            throw new IllegalArgumentException("Recurring booking start time cannot be in the past.");
+        }
 
-        int occurrences = request.getOccurrences() != null && request.getOccurrences() >= 2
-                ? Math.min(request.getOccurrences(), 24)
-                : 4;
+        int occurrences = request.getOccurrences() == null ? 4 : request.getOccurrences();
+        if (occurrences < 2 || occurrences > 24) {
+            throw new IllegalArgumentException("Occurrences must be between 2 and 24.");
+        }
 
         String pattern = request.getRecurrencePattern() != null
                 ? request.getRecurrencePattern().toUpperCase()

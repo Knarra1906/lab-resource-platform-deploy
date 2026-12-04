@@ -1,14 +1,14 @@
 import { useMemo, useState } from 'react'
 
 const INTENSITY_COLORS = [
-  'var(--surface, #1e293b)',       // 0: open unused (0%)
+  'var(--surface-secondary)',      // 0: open unused (0%)
   'rgba(16, 185, 129, 0.35)',      // 1: 1-25%
   'rgba(16, 185, 129, 0.65)',      // 2: 26-50%
   'rgba(245, 158, 11, 0.80)',      // 3: 51-75%
   'rgba(239, 68, 68, 0.85)',       // 4: >75%
 ]
 
-const CLOSED_COLOR = 'rgba(71, 85, 105, 0.25)'
+const CLOSED_COLOR = 'var(--surface-muted, rgba(100, 116, 139, 0.18))'
 
 const INTENSITY_LABELS = ['0% (Unused)', '1–25%', '26–50%', '51–75%', '>75%']
 
@@ -103,10 +103,10 @@ export default function UtilizationHeatmap({ heatmapData, loading }) {
                       borderRadius: '4px',
                       backgroundColor: cellBg,
                       border: isHovered
-                        ? '2px solid var(--primary, #38bdf8)'
+                        ? '2px solid var(--primary)'
                         : isClosed
-                        ? '1px dashed rgba(255,255,255,0.08)'
-                        : '1px solid rgba(255,255,255,0.06)',
+                        ? '1px dashed var(--border)'
+                        : '1px solid var(--border)',
                       cursor: 'pointer',
                       transition: 'transform 0.1s, border-color 0.1s',
                       transform: isHovered ? 'scale(1.15)' : 'none',
@@ -145,12 +145,12 @@ export default function UtilizationHeatmap({ heatmapData, loading }) {
         {/* Legend */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.75rem', color: 'var(--text-muted)' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
-            <span style={{ display: 'inline-block', width: '12px', height: '12px', borderRadius: '2px', backgroundColor: CLOSED_COLOR, border: '1px dashed rgba(255,255,255,0.2)' }} />
+            <span style={{ display: 'inline-block', width: '12px', height: '12px', borderRadius: '2px', backgroundColor: CLOSED_COLOR, border: '1px dashed var(--border)' }} />
             <span>Closed</span>
           </div>
           {INTENSITY_COLORS.map((color, idx) => (
             <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
-              <span style={{ display: 'inline-block', width: '12px', height: '12px', borderRadius: '2px', backgroundColor: color, border: '1px solid rgba(255,255,255,0.1)' }} />
+              <span style={{ display: 'inline-block', width: '12px', height: '12px', borderRadius: '2px', backgroundColor: color, border: '1px solid var(--border)' }} />
               <span>{INTENSITY_LABELS[idx]}</span>
             </div>
           ))}

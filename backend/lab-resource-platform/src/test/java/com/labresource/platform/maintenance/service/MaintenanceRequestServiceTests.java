@@ -227,4 +227,27 @@ class MaintenanceRequestServiceTests {
         assertEquals("Not a hardware issue", rejected.getReviewRemarks());
         assertEquals(10L, rejected.getReviewedBy());
     }
+
+    @Test
+    void submitRequest_forbidden_forDepartmentHeadOnOtherDepartmentEquipment() {
+        User deptHead = new User();
+        deptHead.setId(30L);
+        deptHead.setEmail("hod@test.com");
+        deptHead.setInstitutionId(1L);
+        deptHead.setDepartmentId(2L);
+
+        Role deptHeadRole = new Role();
+        deptHeadRole.setId((short) 4);
+        deptHeadRole.setName("DEPARTMENT_HEAD");
+
+        testEquipment.setDepartmentId(9L);
+        mockUserRoles(deptHead, deptHeadRole);
+        when(equipmentRepository.findById(100L)).thenReturn(Optional.of(testEquipment));
+
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class, () ->
+                service.submitRequest(100L, "Laser drift", "Calibration needed", "MEDIUM", "hod@test.com"));
+
+        assertEquals(HttpStatus.FORBIDDEN, ex.getStatusCode());
+        verify(requestRepository, never()).save(any());
+    }
 }

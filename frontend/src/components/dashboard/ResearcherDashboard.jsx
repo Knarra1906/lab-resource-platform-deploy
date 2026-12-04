@@ -153,7 +153,7 @@ export default function ResearcherDashboard() {
                 <strong style={{ color: 'var(--text)' }}>{offer.equipmentName}</strong>
                 <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
                   Offered Window: {offer.requestedStartTime ? new Date(offer.requestedStartTime).toLocaleString() : 'N/A'} - {offer.requestedEndTime ? new Date(offer.requestedEndTime).toLocaleString() : 'N/A'}
-                  {offer.expiresAt && ` (Offer expires: ${new Date(offer.expiresAt).toLocaleTimeString()})`}
+                  {(offer.offerExpiresAt || offer.expiresAt) && ` (Offer expires: ${new Date(offer.offerExpiresAt || offer.expiresAt).toLocaleTimeString()})`}
                 </div>
               </div>
               <Link
@@ -179,7 +179,7 @@ export default function ResearcherDashboard() {
         <h2 style={{ fontSize: '1.15rem', fontWeight: 700, margin: '0 0 12px', color: 'var(--text)' }}>
           Your 90-Day Usage Summary
         </h2>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 14 }}>
+        <div className="dashboard-kpi-4col">
           <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 10, padding: 16 }}>
             <div style={{ color: 'var(--text-muted)', fontSize: '0.8rem', fontWeight: 600 }}>COMPLETED SESSIONS</div>
             <div style={{ fontSize: '1.8rem', fontWeight: 800, color: 'var(--text)', marginTop: 4 }}>
@@ -192,7 +192,7 @@ export default function ResearcherDashboard() {
 
           <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 10, padding: 16 }}>
             <div style={{ color: 'var(--text-muted)', fontSize: '0.8rem', fontWeight: 600 }}>HOURS USED</div>
-            <div style={{ fontSize: '1.8rem', fontWeight: 800, color: '#0284c7', marginTop: 4 }}>
+            <div style={{ fontSize: '1.8rem', fontWeight: 800, color: 'var(--accent-ocean)', marginTop: 4 }}>
               {usageSummary.hoursUsed != null ? Number(usageSummary.hoursUsed).toFixed(1) : '0.0'} hrs
             </div>
             <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: 2 }}>
@@ -205,7 +205,7 @@ export default function ResearcherDashboard() {
             <div style={{
               fontSize: '1.8rem',
               fontWeight: 800,
-              color: ((usageSummary.noShows ?? usageSummary.noShowCount ?? usageSummary.bookingsByStatus?.NO_SHOW ?? 0) > 0) ? '#dc2626' : '#16a34a',
+              color: ((usageSummary.noShows ?? usageSummary.noShowCount ?? usageSummary.bookingsByStatus?.NO_SHOW ?? 0) > 0) ? 'var(--status-danger)' : 'var(--status-active)',
               marginTop: 4
             }}>
               {usageSummary.noShows ?? usageSummary.noShowCount ?? usageSummary.bookingsByStatus?.NO_SHOW ?? 0}
@@ -217,7 +217,7 @@ export default function ResearcherDashboard() {
 
           <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 10, padding: 16 }}>
             <div style={{ color: 'var(--text-muted)', fontSize: '0.8rem', fontWeight: 600 }}>ESTIMATED USAGE COST</div>
-            <div style={{ fontSize: '1.8rem', fontWeight: 800, color: '#0f766e', marginTop: 4 }}>
+            <div style={{ fontSize: '1.8rem', fontWeight: 800, color: 'var(--primary)', marginTop: 4 }}>
               ₹{Number(usageSummary.usageCost || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </div>
             <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: 2 }}>
@@ -228,7 +228,7 @@ export default function ResearcherDashboard() {
       </section>
 
       {/* 4. Next 5 Bookings & Availability Overview Grid */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: 20 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 360px), 1fr))', gap: 20 }}>
         {/* Next 5 Bookings */}
         <section style={{
           background: 'var(--surface)',
@@ -259,9 +259,12 @@ export default function ResearcherDashboard() {
             </div>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              {nextBookings.map((b) => (
+              {nextBookings.map((b) => {
+                const isActiveStatus = b.status === 'CONFIRMED' || b.status === 'APPROVED'
+                const isInUseStatus = b.status === 'IN_USE'
+                return (
                 <div
-                  key={b.bookingId}
+                  key={b.id || b.bookingId}
                   style={{
                     border: '1px solid var(--border)',
                     borderRadius: 8,
@@ -283,13 +286,14 @@ export default function ResearcherDashboard() {
                     fontWeight: 700,
                     padding: '3px 8px',
                     borderRadius: 6,
-                    background: b.status === 'CONFIRMED' ? 'var(--status-active-bg)' : b.status === 'IN_USE' ? 'var(--accent-ocean-light)' : 'var(--status-pending-bg)',
-                    color: b.status === 'CONFIRMED' ? 'var(--status-active)' : b.status === 'IN_USE' ? 'var(--accent-ocean)' : 'var(--status-pending)'
+                    background: isActiveStatus ? 'var(--status-active-bg)' : isInUseStatus ? 'var(--accent-ocean-light)' : 'var(--status-pending-bg)',
+                    color: isActiveStatus ? 'var(--status-active)' : isInUseStatus ? 'var(--accent-ocean)' : 'var(--status-pending)'
                   }}>
                     {b.status}
                   </span>
                 </div>
-              ))}
+                )
+              })}
             </div>
           )}
         </section>

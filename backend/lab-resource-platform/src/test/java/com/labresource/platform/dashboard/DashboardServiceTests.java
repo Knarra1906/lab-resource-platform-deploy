@@ -202,6 +202,12 @@ class DashboardServiceTests {
         assertEquals(5L, response.departmentId());
         assertTrue(response.bookingAdoptionPercentage() > 0);
         assertNotNull(response.utilizationAgainstTarget());
+        assertEquals(3.0, response.utilizationAgainstTarget().bookedHours());
+        assertTrue(response.utilizationAgainstTarget().totalAvailableHours() > 0);
+        assertEquals(84, response.utilizationHeatmap().size());
+        assertTrue(response.utilizationHeatmap().stream().anyMatch(c -> ((Number) c.get("bookingCount")).longValue() > 0));
+        assertFalse(response.highDemandEquipment().isEmpty());
+        assertEquals(3.0, response.highDemandEquipment().get(0).hoursUsed());
     }
 
     @Test
@@ -233,8 +239,15 @@ class DashboardServiceTests {
 
         User userPhysics = new User();
         userPhysics.setId(50L);
+        userPhysics.setInstitutionId(1L);
         userPhysics.setDepartmentId(20L);
-        when(userRepository.findAllById(anyList())).thenReturn(List.of(userPhysics));
+
+        User externalUser = new User();
+        externalUser.setId(60L);
+        externalUser.setInstitutionId(2L);
+        externalUser.setDepartmentId(4L);
+
+        when(userRepository.findAllById(anyList())).thenReturn(List.of(userPhysics, externalUser));
 
         Booking crossBooking = new Booking();
         crossBooking.setId(701L);
@@ -244,7 +257,15 @@ class DashboardServiceTests {
         crossBooking.setStartTime(LocalDateTime.now().minusDays(3));
         crossBooking.setEndTime(LocalDateTime.now().minusDays(3).plusHours(4));
 
-        when(bookingRepository.findByEquipmentIdInAndPeriod(anyList(), any(), any())).thenReturn(List.of(crossBooking));
+        Booking externalBooking = new Booking();
+        externalBooking.setId(702L);
+        externalBooking.setEquipmentId(201L);
+        externalBooking.setUserId(60L);
+        externalBooking.setStatus("COMPLETED");
+        externalBooking.setStartTime(LocalDateTime.now().minusDays(2));
+        externalBooking.setEndTime(LocalDateTime.now().minusDays(2).plusHours(8));
+
+        when(bookingRepository.findByEquipmentIdInAndPeriod(anyList(), any(), any())).thenReturn(List.of(crossBooking, externalBooking));
 
         DepartmentBudget budget = new DepartmentBudget();
         budget.setDepartmentId(10L);
@@ -260,6 +281,7 @@ class DashboardServiceTests {
         assertEquals(2, response.departmentUtilization().size());
         assertEquals(4.0, response.crossDepartmentSharing().totalCrossDepartmentHours());
         assertFalse(response.crossDepartmentSharing().topDepartmentPairs().isEmpty());
+        assertEquals(1, response.crossDepartmentSharing().topDepartmentPairs().size());
         assertEquals("Biology", response.crossDepartmentSharing().topDepartmentPairs().get(0).equipmentDepartmentName());
         assertEquals("Physics", response.crossDepartmentSharing().topDepartmentPairs().get(0).userDepartmentName());
         assertEquals(BigDecimal.valueOf(50000.0), response.costAndBudgetSummary().totalBudgetAllocated());
@@ -331,7 +353,7 @@ class DashboardServiceTests {
 
         when(userRepository.countByInstitutionId(1L)).thenReturn(45L);
         when(equipmentRepository.findByInstitutionId(1L)).thenReturn(List.of(new Equipment()));
-        when(notificationDeliveryRepository.countByStatusAndCreatedAtAfter(eq(DeliveryStatus.FAILED), any(Instant.class)))
+        when(notificationDeliveryRepository.countInstitutionDeliveriesByStatusAfter(eq(1L), eq(DeliveryStatus.FAILED), any(Instant.class)))
                 .thenReturn(3L);
 
         DailyUtilizationSnapshot snapshot = new DailyUtilizationSnapshot();

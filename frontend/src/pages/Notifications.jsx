@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import api from '../api/axiosInstance'
+import { formatApiErrorMessage } from '../api/responseError.js'
 import {
   NOTIFICATION_TYPES,
   getNotificationIcon,
@@ -19,6 +20,7 @@ export default function Notifications() {
   const [page, setPage] = useState(0)
   const [totalPages, setTotalPages] = useState(1)
   const [totalElements, setTotalElements] = useState(0)
+  const [globalUnreadCount, setGlobalUnreadCount] = useState(0)
   const [markingAll, setMarkingAll] = useState(false)
   const pageSize = 15
 
@@ -37,14 +39,18 @@ export default function Notifications() {
         params.type = typeFilter
       }
 
-      const res = await api.get('/api/notifications', { params })
+      const [res, countRes] = await Promise.all([
+        api.get('/api/notifications', { params }),
+        api.get('/api/notifications/unread-count').catch(() => ({ data: { unreadCount: 0 } })),
+      ])
       const data = res.data
       setNotifications(Array.isArray(data?.content) ? data.content : [])
       setTotalPages(data?.totalPages || 1)
       setTotalElements(data?.totalElements || 0)
+      setGlobalUnreadCount(Number(countRes?.data?.unreadCount ?? countRes?.data?.count ?? 0))
     } catch (err) {
       console.error('Failed to load notifications', err)
-      setError('Unable to load notifications. Please try again.')
+      setError(formatApiErrorMessage(err, 'Unable to load notifications. Please try again.'))
     } finally {
       setLoading(false)
     }
@@ -52,6 +58,12 @@ export default function Notifications() {
 
   useEffect(() => {
     fetchNotifications()
+  }, [fetchNotifications])
+
+  useEffect(() => {
+    const onUpdated = () => fetchNotifications()
+    window.addEventListener('lab-notifications-updated', onUpdated)
+    return () => window.removeEventListener('lab-notifications-updated', onUpdated)
   }, [fetchNotifications])
 
   const notifyChange = () => {
@@ -63,11 +75,15 @@ export default function Notifications() {
     try {
       await api.patch(`/api/notifications/${id}/read`)
       setNotifications((prev) =>
-        prev.map((n) => (n.id === id ? { ...n, isRead: true, read: true } : n))
+        unreadOnly
+          ? prev.filter((n) => n.id !== id)
+          : prev.map((n) => (n.id === id ? { ...n, isRead: true, read: true } : n))
       )
+      setGlobalUnreadCount((c) => Math.max(0, c - 1))
       notifyChange()
     } catch (err) {
       console.error('Failed to mark notification as read', err)
+      setError('Failed to mark notification as read.')
     }
   }
 
@@ -76,9 +92,16 @@ export default function Notifications() {
     setMarkingAll(true)
     try {
       await api.patch('/api/notifications/read-all')
-      setNotifications((prev) =>
-        prev.map((n) => ({ ...n, isRead: true, read: true }))
-      )
+      setGlobalUnreadCount(0)
+      if (unreadOnly) {
+        setNotifications([])
+        setTotalElements(0)
+        setTotalPages(1)
+      } else {
+        setNotifications((prev) =>
+          prev.map((n) => ({ ...n, isRead: true, read: true }))
+        )
+      }
       notifyChange()
     } catch (err) {
       console.error('Failed to mark all as read', err)
@@ -93,6 +116,12 @@ export default function Notifications() {
     if (isUnread) {
       try {
         await api.patch(`/api/notifications/${item.id}/read`)
+        setNotifications((prev) =>
+          unreadOnly
+            ? prev.filter((n) => n.id !== item.id)
+            : prev.map((n) => (n.id === item.id ? { ...n, isRead: true, read: true } : n))
+        )
+        setGlobalUnreadCount((c) => Math.max(0, c - 1))
         notifyChange()
       } catch (err) {
         console.error('Failed to mark as read on click', err)
@@ -102,7 +131,7 @@ export default function Notifications() {
     navigate(targetRoute)
   }
 
-  const hasUnread = notifications.some((n) => !(n.isRead ?? n.read))
+  const hasUnread = globalUnreadCount > 0 || notifications.some((n) => !(n.isRead ?? n.read))
 
   return (
     <div className="page-container" style={{ maxWidth: 1000, margin: '0 auto', padding: '24px 16px' }}>

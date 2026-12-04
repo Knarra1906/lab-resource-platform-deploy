@@ -118,3 +118,37 @@ test('401 on non-auth sub-request with valid non-expired token preserves session
   assert.equal(storage.getItem('token'), validJwt)
   assert.deepEqual(windowObject.redirects, [])
 })
+
+test('401 with generic sign-in prompt on invoice endpoint with valid JWT does not ask authenticated user to sign in', () => {
+  const futureExp = Math.floor(Date.now() / 1000) + 3600
+  const payload = Buffer.from(JSON.stringify({ exp: futureExp })).toString('base64url')
+  const validJwt = `header.${payload}.sig`
+  const storage = memoryStorage()
+  storage.setItem('token', validJwt)
+  const windowObject = mockWindow('/invoices')
+  const error = {
+    config: { url: '/api/billing/invoices/issued' },
+    response: { status: 401, data: { code: 'UNAUTHORIZED', message: 'Authentication required. Please sign in.' } },
+  }
+
+  handleApiError(error, { storage, windowObject })
+  const msg = formatApiErrorMessage(error, 'Unable to load invoices.')
+  assert.equal(error.isRoleRestricted401, true)
+  assert.equal(/authentication required|please sign in|session has expired/i.test(msg), false)
+  assert.equal(storage.getItem('token'), validJwt)
+  assert.deepEqual(windowObject.redirects, [])
+})
+
+test('401 on /api/users/me core profile endpoint clears session and redirects to login', () => {
+  const storage = memoryStorage()
+  const windowObject = mockWindow('/profile')
+  const error = {
+    config: { url: '/api/users/me' },
+    response: { status: 401, data: {} },
+  }
+
+  handleApiError(error, { storage, windowObject })
+  assert.equal(storage.getItem('token'), null)
+  assert.deepEqual(windowObject.redirects, ['/login'])
+  assert.deepEqual(windowObject.events, ['lab-auth-unauthorized'])
+})

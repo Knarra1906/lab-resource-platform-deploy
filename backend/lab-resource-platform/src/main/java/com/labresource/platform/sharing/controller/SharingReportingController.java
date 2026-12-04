@@ -2,6 +2,7 @@ package com.labresource.platform.sharing.controller;
 
 import com.labresource.platform.booking.repository.BookingRepository;
 import com.labresource.platform.booking.waitlist.repository.WaitlistRepository;
+import com.labresource.platform.common.security.ResourceAccessPolicy;
 import com.labresource.platform.equipment.entity.Equipment;
 import com.labresource.platform.equipment.repository.EquipmentOperatingHoursRepository;
 import com.labresource.platform.equipment.repository.EquipmentRepository;
@@ -10,10 +11,13 @@ import com.labresource.platform.sharing.entity.SharingAgreement;
 import com.labresource.platform.sharing.repository.*;
 import com.labresource.platform.user.repository.UserRepository;
 import com.labresource.platform.utilization.repository.UtilizationRepository;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.math.*;
 import java.time.*;
@@ -32,6 +36,9 @@ public class SharingReportingController {
     private final EquipmentOperatingHoursRepository hours;
     private final InstitutionRepository institutions;
     private final UserRepository users;
+
+    @Autowired(required = false)
+    private ResourceAccessPolicy resourceAccess;
 
     public SharingReportingController(SharingAgreementRepository agreements, SharingAccessGrantRepository grants,
             SharingListingRepository listings, BookingRepository bookings, WaitlistRepository waitlist,
@@ -85,7 +92,11 @@ public class SharingReportingController {
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<?> schedule(@PathVariable Long id,@RequestParam LocalDate from,@RequestParam LocalDate to,
                                       Authentication auth) {
-        Equipment item=equipment.findById(id).orElseThrow();
+        Equipment item=equipment.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Equipment not found"));
+        boolean listedShareable = Boolean.TRUE.equals(item.getShareable()) && listings.findByEquipmentId(id).isPresent();
+        if (resourceAccess != null && !resourceAccess.canAccessEquipment(id, auth) && !listedShareable) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Access denied to private equipment schedule.");
+        }
         var viewer=users.findByEmail(auth.getName().trim().toLowerCase()).orElseThrow();
         boolean manager=Objects.equals(viewer.getInstitutionId(),item.getInstitutionId())
                 && (hasRole(auth,"LAB_MANAGER")||hasRole(auth,"INSTITUTION_ADMIN")||hasRole(auth,"SYSTEM_ADMIN"));
@@ -142,7 +153,12 @@ public class SharingReportingController {
 
     @GetMapping("/equipment/{id}/holds")
     @PreAuthorize("isAuthenticated()")
-    public ResponseEntity<?> activeHolds(@PathVariable Long id,@RequestParam LocalDate from,@RequestParam LocalDate to) {
+    public ResponseEntity<?> activeHolds(@PathVariable Long id,@RequestParam LocalDate from,@RequestParam LocalDate to, Authentication auth) {
+        Equipment item = equipment.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Equipment not found"));
+        boolean listedShareable = Boolean.TRUE.equals(item.getShareable()) && listings.findByEquipmentId(id).isPresent();
+        if (resourceAccess != null && !resourceAccess.canAccessEquipment(id, auth) && !listedShareable) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Access denied to private equipment holds.");
+        }
         LocalDateTime start=from.atStartOfDay(),end=to.plusDays(1).atStartOfDay();
         return ResponseEntity.ok(waitlist.findActiveOffersOverlapping(id,start,end,LocalDateTime.now()).stream()
                 .map(h->Map.of("start",h.getRequestedStartTime(),"end",h.getRequestedEndTime(),"type","INTERNAL","hold",true)).toList());

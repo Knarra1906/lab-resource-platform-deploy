@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react'
 import api from '../api/axiosInstance'
 import { useAuth } from '../context/AuthContext'
 import { formatAmount } from '../access/sharedFormatting.js'
+import { formatApiErrorMessage } from '../api/responseError.js'
 
 function CostBarChart({ items }) {
   if (!items || items.length === 0) {
@@ -83,8 +84,11 @@ function CostBarChart({ items }) {
 export default function CostOverview() {
   const { user } = useAuth()
   const isSysAdmin = user?.roles?.includes('SYSTEM_ADMIN')
+  const isDeptHead =
+    user?.roles?.includes('DEPARTMENT_HEAD') &&
+    !user?.roles?.some((r) => ['INSTITUTION_ADMIN', 'LAB_MANAGER', 'SYSTEM_ADMIN'].includes(r))
 
-  const [activeTab, setActiveTab] = useState('EQUIPMENT') // 'EQUIPMENT' or 'DEPARTMENT'
+  const [activeTab, setActiveTab] = useState(isDeptHead ? 'DEPARTMENT' : 'EQUIPMENT') // 'EQUIPMENT' or 'DEPARTMENT'
   const [fromDate, setFromDate] = useState('')
   const [toDate, setToDate] = useState('')
   const [institutionId, setInstitutionId] = useState('')
@@ -92,7 +96,7 @@ export default function CostOverview() {
 
   // Equipment Cost data
   const [equipmentCosts, setEquipmentCosts] = useState([])
-  const [loadingEquipment, setLoadingEquipment] = useState(true)
+  const [loadingEquipment, setLoadingEquipment] = useState(!isDeptHead)
   const [equipmentError, setEquipmentError] = useState('')
 
   // Department Allocation data
@@ -102,64 +106,70 @@ export default function CostOverview() {
 
   // Load institutions if SYSTEM_ADMIN
   useEffect(() => {
-    if (isSysAdmin) {
-      api.get('/api/institutions')
-        .then((res) => {
-          const list = Array.isArray(res.data) ? res.data : []
-          setInstitutions(list)
-          if (list.length > 0 && !institutionId) {
-            setInstitutionId(String(list[0].id))
-          }
-        })
-        .catch(() => setInstitutions([]))
-    }
-  }, [isSysAdmin, institutionId])
+    if (!isSysAdmin) return
+    let active = true
+    api.get('/api/institutions')
+      .then((res) => {
+        if (!active) return
+        const list = Array.isArray(res.data) ? res.data : []
+        setInstitutions(list)
+        if (list.length > 0) {
+          setInstitutionId((prev) => prev || String(list[0].id))
+        } else {
+          setLoadingEquipment(false)
+          setLoadingDepartment(false)
+        }
+      })
+      .catch((err) => {
+        if (!active) return
+        setInstitutions([])
+        const msg = formatApiErrorMessage(err, 'Unable to load institutions.')
+        setEquipmentError(msg)
+        setDepartmentError(msg)
+        setLoadingEquipment(false)
+        setLoadingDepartment(false)
+      })
+    return () => { active = false }
+  }, [isSysAdmin])
 
   const fetchEquipmentCosts = useCallback(async () => {
+    if (isDeptHead) {
+      setEquipmentCosts([])
+      setLoadingEquipment(false)
+      return
+    }
     setLoadingEquipment(true)
     setEquipmentError('')
     try {
       const params = {}
-      if (fromDate) {
-        params.from = fromDate
-        params.startDate = fromDate
-      }
-      if (toDate) {
-        params.to = toDate
-        params.endDate = toDate
-      }
+      if (fromDate) params.startDate = fromDate
+      if (toDate) params.endDate = toDate
       if (institutionId) params.institutionId = institutionId
 
       const res = await api.get('/api/billing/costs/equipment', { params })
       setEquipmentCosts(Array.isArray(res.data) ? res.data : [])
     } catch (err) {
       console.error('Failed to load equipment costs', err)
-      setEquipmentError('Unable to load equipment costs.')
+      setEquipmentError(formatApiErrorMessage(err, 'Unable to load equipment costs.'))
     } finally {
       setLoadingEquipment(false)
     }
-  }, [fromDate, toDate, institutionId])
+  }, [fromDate, toDate, institutionId, isDeptHead])
 
   const fetchDepartmentAllocations = useCallback(async () => {
     setLoadingDepartment(true)
     setDepartmentError('')
     try {
       const params = {}
-      if (fromDate) {
-        params.from = fromDate
-        params.startDate = fromDate
-      }
-      if (toDate) {
-        params.to = toDate
-        params.endDate = toDate
-      }
+      if (fromDate) params.startDate = fromDate
+      if (toDate) params.endDate = toDate
       if (institutionId) params.institutionId = institutionId
 
       const res = await api.get('/api/billing/allocations/department', { params })
       setDepartmentData(res.data || { allocations: [], totalInstitutionalCost: 0, unallocatedCost: 0, grandTotalCost: 0 })
     } catch (err) {
       console.error('Failed to load department allocations', err)
-      setDepartmentError('Unable to load department allocations.')
+      setDepartmentError(formatApiErrorMessage(err, 'Unable to load department allocations.'))
     } finally {
       setLoadingDepartment(false)
     }
@@ -169,9 +179,11 @@ export default function CostOverview() {
     if (isSysAdmin && !institutionId) {
       return
     }
-    fetchEquipmentCosts()
+    if (!isDeptHead) {
+      fetchEquipmentCosts()
+    }
     fetchDepartmentAllocations()
-  }, [isSysAdmin, institutionId, fetchEquipmentCosts, fetchDepartmentAllocations])
+  }, [isSysAdmin, isDeptHead, institutionId, fetchEquipmentCosts, fetchDepartmentAllocations])
 
   return (
     <div className="page-container" style={{ maxWidth: 1250, margin: '0 auto', padding: '24px 16px' }}>
@@ -263,22 +275,24 @@ export default function CostOverview() {
 
       {/* Tabs */}
       <div style={{ display: 'flex', gap: 8, borderBottom: '1px solid var(--border-color, #e2e8f0)', marginBottom: 20 }}>
-        <button
-          type="button"
-          onClick={() => setActiveTab('EQUIPMENT')}
-          style={{
-            padding: '10px 18px',
-            border: 'none',
-            background: 'none',
-            cursor: 'pointer',
-            fontWeight: 600,
-            fontSize: '0.95rem',
-            borderBottom: activeTab === 'EQUIPMENT' ? '2px solid var(--primary, #0284c7)' : '2px solid transparent',
-            color: activeTab === 'EQUIPMENT' ? 'var(--primary, #0284c7)' : 'var(--text-muted, #64748b)',
-          }}
-        >
-          🔬 Equipment Costs & Maintenance
-        </button>
+        {!isDeptHead && (
+          <button
+            type="button"
+            onClick={() => setActiveTab('EQUIPMENT')}
+            style={{
+              padding: '10px 18px',
+              border: 'none',
+              background: 'none',
+              cursor: 'pointer',
+              fontWeight: 600,
+              fontSize: '0.95rem',
+              borderBottom: activeTab === 'EQUIPMENT' ? '2px solid var(--primary, #0284c7)' : '2px solid transparent',
+              color: activeTab === 'EQUIPMENT' ? 'var(--primary, #0284c7)' : 'var(--text-muted, #64748b)',
+            }}
+          >
+            🔬 Equipment Costs & Maintenance
+          </button>
+        )}
         <button
           type="button"
           onClick={() => setActiveTab('DEPARTMENT')}
@@ -298,7 +312,7 @@ export default function CostOverview() {
       </div>
 
       {/* TAB 1: Equipment Costs */}
-      {activeTab === 'EQUIPMENT' && (
+      {!isDeptHead && activeTab === 'EQUIPMENT' && (
         <div>
           {equipmentError && (
             <div className="alert alert-danger" style={{ marginBottom: 20, padding: 12, borderRadius: 6, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -335,8 +349,9 @@ export default function CostOverview() {
                       <th style={{ padding: '12px 16px', fontWeight: 600, fontSize: '0.85rem', whiteSpace: 'nowrap' }}>Usage Duration</th>
                       <th style={{ padding: '12px 16px', fontWeight: 600, fontSize: '0.85rem', textAlign: 'right', whiteSpace: 'nowrap' }}>Internal Usage</th>
                       <th style={{ padding: '12px 16px', fontWeight: 600, fontSize: '0.85rem', textAlign: 'right', whiteSpace: 'nowrap' }}>External Usage</th>
+                      <th style={{ padding: '12px 16px', fontWeight: 600, fontSize: '0.85rem', textAlign: 'right', whiteSpace: 'nowrap' }}>Unassigned Usage</th>
                       <th style={{ padding: '12px 16px', fontWeight: 600, fontSize: '0.85rem', textAlign: 'right', whiteSpace: 'nowrap' }}>Total Usage Cost</th>
-                      <th style={{ padding: '12px 16px', fontWeight: 600, fontSize: '0.85rem', textAlign: 'right', color: '#ea580c', whiteSpace: 'nowrap' }}>
+                      <th style={{ padding: '12px 16px', fontWeight: 600, fontSize: '0.85rem', textAlign: 'right', color: 'var(--status-pending)', whiteSpace: 'nowrap' }}>
                         Maintenance Cost
                       </th>
                     </tr>
@@ -360,10 +375,13 @@ export default function CostOverview() {
                         <td style={{ padding: '12px 16px', textAlign: 'right', fontSize: '0.9rem', whiteSpace: 'nowrap' }}>
                           {formatAmount(item.externalCost ?? item.externalUsageCost)}
                         </td>
-                        <td style={{ padding: '12px 16px', textAlign: 'right', fontWeight: 700, color: '#0284c7', whiteSpace: 'nowrap' }}>
+                        <td style={{ padding: '12px 16px', textAlign: 'right', fontSize: '0.9rem', whiteSpace: 'nowrap' }}>
+                          {formatAmount(item.unassignedCost ?? 0)}
+                        </td>
+                        <td style={{ padding: '12px 16px', textAlign: 'right', fontWeight: 700, color: 'var(--accent-ocean)', whiteSpace: 'nowrap' }}>
                           {formatAmount(item.totalUsageCost)}
                         </td>
-                        <td style={{ padding: '12px 16px', textAlign: 'right', fontWeight: 600, color: '#ea580c', whiteSpace: 'nowrap' }}>
+                        <td style={{ padding: '12px 16px', textAlign: 'right', fontWeight: 600, color: 'var(--status-pending)', whiteSpace: 'nowrap' }}>
                           {formatAmount(item.maintenanceCost)}
                         </td>
                       </tr>
@@ -431,14 +449,14 @@ export default function CostOverview() {
           }}>
             <div>
               <div style={{ fontSize: '0.85rem', color: 'var(--text-muted, #64748b)', fontWeight: 600, textTransform: 'uppercase' }}>
-                Total Institutional Spend
+                {isDeptHead ? 'Department Spend' : 'Total Institutional Spend'}
               </div>
               <div style={{ fontSize: '1.5rem', fontWeight: 700, color: 'var(--text, #0f172a)', marginTop: 4 }}>
                 {formatAmount(departmentData?.grandTotalCost ?? departmentData?.totalInstitutionalCost ?? 0)}
               </div>
             </div>
             <div style={{ textAlign: 'right' }}>
-              <div style={{ fontSize: '0.85rem', color: 'var(--text-muted, #64748b)' }}>Active Departments</div>
+              <div style={{ fontSize: '0.85rem', color: 'var(--text-muted, #64748b)' }}>{isDeptHead ? 'Scoped Departments' : 'Active Departments'}</div>
               <div style={{ fontSize: '1.25rem', fontWeight: 600 }}>{departmentData.allocations?.length || 0}</div>
             </div>
           </div>
@@ -447,61 +465,109 @@ export default function CostOverview() {
             <div className="module-state" role="status" style={{ padding: 40, textAlign: 'center' }}>
               Loading department allocations…
             </div>
-          ) : departmentData.allocations?.length === 0 ? (
-            <div className="empty-state" style={{ padding: 40, textAlign: 'center', background: 'var(--bg-card, #ffffff)', borderRadius: 8, border: '1px solid var(--border-color, #e2e8f0)' }}>
-              <p className="muted-text">No department allocations recorded for this period.</p>
-            </div>
-          ) : (
-            <div style={{ background: 'var(--bg-card, #ffffff)', borderRadius: 8, border: '1px solid var(--border-color, #e2e8f0)', overflow: 'hidden' }}>
-              <div style={{ overflowX: 'auto' }}>
-                <table className="data-table" style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
-                  <thead>
-                    <tr style={{ borderBottom: '1px solid var(--border-color, #e2e8f0)', background: 'var(--table-header-bg, #f8fafc)' }}>
-                      <th style={{ padding: '12px 16px', fontWeight: 600, fontSize: '0.85rem', whiteSpace: 'nowrap' }}>Department</th>
-                      <th style={{ padding: '12px 16px', fontWeight: 600, fontSize: '0.85rem', textAlign: 'right', whiteSpace: 'nowrap' }}>Internal Usage</th>
-                      <th style={{ padding: '12px 16px', fontWeight: 600, fontSize: '0.85rem', textAlign: 'right', whiteSpace: 'nowrap' }}>External Sharing</th>
-                      <th style={{ padding: '12px 16px', fontWeight: 600, fontSize: '0.85rem', textAlign: 'right', whiteSpace: 'nowrap' }}>Total Spend</th>
-                      <th style={{ padding: '12px 16px', fontWeight: 600, fontSize: '0.85rem', textAlign: 'right', whiteSpace: 'nowrap' }}>Share of Total</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {departmentData.allocations.map((alloc) => (
-                      <tr key={alloc.departmentId} style={{ borderBottom: '1px solid var(--border-color, #e2e8f0)' }}>
-                        <td style={{ padding: '12px 16px', fontWeight: 600, whiteSpace: 'nowrap' }}>
-                          {alloc.departmentName}
-                        </td>
+          ) : (() => {
+            const grandTotal = Number(departmentData?.grandTotalCost ?? departmentData?.totalInstitutionalCost ?? 0)
+            const unalloc = departmentData?.unallocated
+            const unallocTotal = Number(unalloc?.totalCost ?? departmentData?.unallocatedCost ?? 0)
+            const hasUnallocatedRow = Boolean(unalloc && (unallocTotal > 0 || Number(unalloc.chargeCount || 0) > 0)) || Number(departmentData?.unallocatedCost || 0) > 0
+            const rowsToRender = [
+              ...(departmentData?.allocations || []),
+              ...(hasUnallocatedRow
+                ? [{
+                    departmentId: 'unallocated',
+                    departmentName: 'Unassigned / General Institution',
+                    internalCost: Number(unalloc?.internalCost ?? 0),
+                    externalCost: Number(unalloc?.externalCost ?? 0),
+                    totalCost: unallocTotal,
+                    percentageShare: Number(unalloc?.percentageShare ?? (grandTotal > 0 ? (unallocTotal * 100) / grandTotal : 0)),
+                    isUnallocated: true,
+                  }]
+                : []),
+            ]
+
+            if (rowsToRender.length === 0) {
+              return (
+                <div className="empty-state" style={{ padding: 40, textAlign: 'center', background: 'var(--bg-card, #ffffff)', borderRadius: 8, border: '1px solid var(--border-color, #e2e8f0)' }}>
+                  <p className="muted-text">No department allocations recorded for this period.</p>
+                </div>
+              )
+            }
+
+            const totalInternal = rowsToRender.reduce((sum, r) => sum + Number(r.internalCost || 0), 0)
+            const totalExternal = rowsToRender.reduce((sum, r) => sum + Number(r.externalCost || 0), 0)
+            const sumRowTotals = rowsToRender.reduce((sum, r) => sum + Number(r.totalCost || 0), 0)
+
+            return (
+              <div style={{ background: 'var(--bg-card, #ffffff)', borderRadius: 8, border: '1px solid var(--border-color, #e2e8f0)', overflow: 'hidden' }}>
+                <div style={{ overflowX: 'auto' }}>
+                  <table className="data-table" style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
+                    <thead>
+                      <tr style={{ borderBottom: '1px solid var(--border-color, #e2e8f0)', background: 'var(--table-header-bg, #f8fafc)' }}>
+                        <th style={{ padding: '12px 16px', fontWeight: 600, fontSize: '0.85rem', whiteSpace: 'nowrap' }}>Department</th>
+                        <th style={{ padding: '12px 16px', fontWeight: 600, fontSize: '0.85rem', textAlign: 'right', whiteSpace: 'nowrap' }}>Internal Usage</th>
+                        <th style={{ padding: '12px 16px', fontWeight: 600, fontSize: '0.85rem', textAlign: 'right', whiteSpace: 'nowrap' }}>External Sharing</th>
+                        <th style={{ padding: '12px 16px', fontWeight: 600, fontSize: '0.85rem', textAlign: 'right', whiteSpace: 'nowrap' }}>Total Spend</th>
+                        <th style={{ padding: '12px 16px', fontWeight: 600, fontSize: '0.85rem', textAlign: 'right', whiteSpace: 'nowrap' }}>Share of Total</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {rowsToRender.map((alloc) => {
+                        const rowPct = grandTotal > 0 ? (Number(alloc.totalCost || 0) * 100) / grandTotal : Number(alloc.percentageShare || 0)
+                        return (
+                          <tr key={alloc.departmentId ?? alloc.departmentName} style={{ borderBottom: '1px solid var(--border-color, #e2e8f0)' }}>
+                            <td style={{ padding: '12px 16px', fontWeight: 600, whiteSpace: 'nowrap' }}>
+                              {alloc.departmentName}
+                              {alloc.isUnallocated && (
+                                <div style={{ fontSize: '0.75rem', fontWeight: 400, color: 'var(--text-muted, #64748b)' }}>
+                                  External guests &amp; unaffiliated users
+                                </div>
+                              )}
+                            </td>
+                            <td style={{ padding: '12px 16px', textAlign: 'right', fontSize: '0.9rem', whiteSpace: 'nowrap' }}>
+                              {formatAmount(alloc.internalCost)}
+                            </td>
+                            <td style={{ padding: '12px 16px', textAlign: 'right', fontSize: '0.9rem', whiteSpace: 'nowrap' }}>
+                              {formatAmount(alloc.externalCost)}
+                            </td>
+                            <td style={{ padding: '12px 16px', textAlign: 'right', fontWeight: 700, color: 'var(--primary, #0284c7)', whiteSpace: 'nowrap' }}>
+                              {formatAmount(alloc.totalCost)}
+                            </td>
+                            <td style={{ padding: '12px 16px', textAlign: 'right', whiteSpace: 'nowrap' }}>
+                              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 8 }}>
+                                <div style={{ width: 60, height: 6, background: 'var(--surface-secondary)', borderRadius: 3, overflow: 'hidden' }}>
+                                  <div
+                                    style={{
+                                      width: `${Math.min(100, rowPct)}%`,
+                                      height: '100%',
+                                      background: alloc.isUnallocated ? 'var(--status-pending, #d97706)' : 'var(--primary, #0284c7)',
+                                    }}
+                                  />
+                                </div>
+                                <span style={{ fontSize: '0.85rem', fontWeight: 600, minWidth: 45 }}>
+                                  {rowPct.toFixed(1)}%
+                                </span>
+                              </div>
+                            </td>
+                          </tr>
+                        )
+                      })}
+                    </tbody>
+                    <tfoot>
+                      <tr style={{ borderTop: '2px solid var(--border-color, #e2e8f0)', background: 'var(--table-header-bg, #f8fafc)', fontWeight: 700 }}>
+                        <td style={{ padding: '12px 16px', fontSize: '0.9rem' }}>Total Institutional Spend</td>
+                        <td style={{ padding: '12px 16px', textAlign: 'right', fontSize: '0.9rem', whiteSpace: 'nowrap' }}>{formatAmount(totalInternal)}</td>
+                        <td style={{ padding: '12px 16px', textAlign: 'right', fontSize: '0.9rem', whiteSpace: 'nowrap' }}>{formatAmount(totalExternal)}</td>
+                        <td style={{ padding: '12px 16px', textAlign: 'right', fontSize: '0.95rem', color: 'var(--primary, #0284c7)', whiteSpace: 'nowrap' }}>{formatAmount(grandTotal > 0 ? grandTotal : sumRowTotals)}</td>
                         <td style={{ padding: '12px 16px', textAlign: 'right', fontSize: '0.9rem', whiteSpace: 'nowrap' }}>
-                          {formatAmount(alloc.internalCost)}
-                        </td>
-                        <td style={{ padding: '12px 16px', textAlign: 'right', fontSize: '0.9rem', whiteSpace: 'nowrap' }}>
-                          {formatAmount(alloc.externalCost)}
-                        </td>
-                        <td style={{ padding: '12px 16px', textAlign: 'right', fontWeight: 700, color: 'var(--primary, #0284c7)', whiteSpace: 'nowrap' }}>
-                          {formatAmount(alloc.totalCost)}
-                        </td>
-                        <td style={{ padding: '12px 16px', textAlign: 'right', whiteSpace: 'nowrap' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 8 }}>
-                            <div style={{ width: 60, height: 6, background: 'var(--surface-secondary)', borderRadius: 3, overflow: 'hidden' }}>
-                              <div
-                                style={{
-                                  width: `${Math.min(100, Number(alloc.percentageShare || 0))}%`,
-                                  height: '100%',
-                                  background: '#0284c7',
-                                }}
-                              />
-                            </div>
-                            <span style={{ fontSize: '0.85rem', fontWeight: 600, minWidth: 45 }}>
-                              {Number(alloc.percentageShare || 0).toFixed(1)}%
-                            </span>
-                          </div>
+                          {grandTotal > 0 || sumRowTotals > 0 ? '100.0%' : '0.0%'}
                         </td>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </tfoot>
+                  </table>
+                </div>
               </div>
-            </div>
-          )}
+            )
+          })()}
         </div>
       )}
     </div>

@@ -65,11 +65,11 @@ public class BudgetService {
 
     @Transactional(readOnly = true)
     public List<BudgetOverviewItem> getBudgetsOverview(Long institutionId, Integer fiscalYear) {
-        int year = (fiscalYear != null && fiscalYear > 1900) ? fiscalYear : getCurrentFiscalYear();
+        int year = (fiscalYear != null && fiscalYear >= 1900 && fiscalYear <= 2100) ? fiscalYear : getCurrentFiscalYear();
         List<Department> departments = departmentRepository.findByInstitutionId(institutionId);
         List<DepartmentBudget> budgets = budgetRepository.findByInstitutionIdAndFiscalYear(institutionId, year);
         Map<Long, DepartmentBudget> budgetMap = budgets.stream()
-                .collect(Collectors.toMap(DepartmentBudget::getDepartmentId, b -> b));
+                .collect(Collectors.toMap(DepartmentBudget::getDepartmentId, b -> b, (a, b) -> a));
 
         LocalDateTime start = getFiscalYearStartDate(year).atStartOfDay();
         LocalDateTime end = getFiscalYearEndDate(year).atTime(LocalTime.MAX);
@@ -136,7 +136,7 @@ public class BudgetService {
         Department dept = departmentRepository.findById(departmentId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Department not found."));
 
-        int year = (fiscalYear != null && fiscalYear > 1900) ? fiscalYear : getCurrentFiscalYear();
+        int year = (fiscalYear != null && fiscalYear >= 1900 && fiscalYear <= 2100) ? fiscalYear : getCurrentFiscalYear();
         Optional<DepartmentBudget> budgetOpt = budgetRepository.findByDepartmentIdAndFiscalYear(departmentId, year);
 
         LocalDateTime start = getFiscalYearStartDate(year).atStartOfDay();

@@ -6,6 +6,9 @@ import com.labresource.platform.booking.dto.BookingCreateRequest;
 import com.labresource.platform.booking.service.BookingService;
 import com.labresource.platform.booking.service.BookingActionException;
 import com.labresource.platform.common.security.ResourceAccessPolicy;
+import com.labresource.platform.equipment.repository.EquipmentRepository;
+import com.labresource.platform.user.entity.User;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -25,6 +28,9 @@ public class BookingController {
     private final BookingService bookingService;
     private final ResourceAccessPolicy resourceAccess;
 
+    @Autowired(required = false)
+    private EquipmentRepository equipmentRepository;
+
     public BookingController(BookingService bookingService,
                              ResourceAccessPolicy resourceAccess) {
         this.bookingService = bookingService;
@@ -34,12 +40,36 @@ public class BookingController {
     @GetMapping
     @PreAuthorize("hasAnyRole('LAB_TECHNICIAN', 'LAB_MANAGER', 'DEPARTMENT_HEAD', 'INSTITUTION_ADMIN', 'SYSTEM_ADMIN')")
     public ResponseEntity<List<Booking>> getAllBookings() {
+        Authentication auth = org.springframework.security.core.context.SecurityContextHolder
+                .getContext().getAuthentication();
         return ResponseEntity.ok(bookingService.getAllBookings().stream()
-                .filter(booking -> resourceAccess.canAccessEquipment(
-                        booking.getEquipmentId(),
-                        org.springframework.security.core.context.SecurityContextHolder
-                                .getContext().getAuthentication()))
+                .filter(booking -> resourceAccess.canAccessEquipment(booking.getEquipmentId(), auth))
+                .filter(booking -> matchesDeptIfPureDeptHead(booking.getEquipmentId(), auth))
                 .collect(Collectors.toList()));
+    }
+
+    private boolean matchesDeptIfPureDeptHead(Long equipmentId, Authentication auth) {
+        if (auth == null || equipmentRepository == null) return true;
+        boolean isPureDeptHead = resourceAccess.hasAnyRole(auth, "DEPARTMENT_HEAD")
+                && !resourceAccess.hasAnyRole(auth, "LAB_MANAGER", "INSTITUTION_ADMIN", "SYSTEM_ADMIN");
+        if (!isPureDeptHead) return true;
+        User user = resourceAccess.currentUser(auth).orElse(null);
+        if (user == null || user.getDepartmentId() == null || equipmentId == null) return false;
+        return equipmentRepository.findById(equipmentId)
+                .map(eq -> user.getDepartmentId().equals(eq.getDepartmentId()))
+                .orElse(false);
+    }
+
+    private void verifyDeptHeadBookingApprovalScope(Long bookingId, Authentication auth) {
+        if (auth == null || equipmentRepository == null) return;
+        boolean isPureDeptHead = resourceAccess.hasAnyRole(auth, "DEPARTMENT_HEAD")
+                && !resourceAccess.hasAnyRole(auth, "LAB_MANAGER", "INSTITUTION_ADMIN", "SYSTEM_ADMIN");
+        if (!isPureDeptHead) return;
+        Booking b = bookingService.getBookingById(bookingId);
+        if (b == null || !matchesDeptIfPureDeptHead(b.getEquipmentId(), auth)) {
+            throw new org.springframework.security.access.AccessDeniedException(
+                    "Department Heads can only manage bookings for equipment in their own department.");
+        }
     }
 
     @GetMapping("/{id}")
@@ -114,7 +144,7 @@ public class BookingController {
     }
 
     @PostMapping
-    @PreAuthorize("hasRole('RESEARCHER_STUDENT') and @resourceAccess.canAccessEquipment(#request.equipmentId, authentication)")
+    @PreAuthorize("hasAnyRole('RESEARCHER_STUDENT', 'DEPARTMENT_HEAD') and @resourceAccess.canAccessEquipment(#request.equipmentId, authentication)")
     public ResponseEntity<?> createBooking(
             @Valid @RequestBody BookingCreateRequest request,
             Authentication authentication) {
@@ -182,7 +212,7 @@ public class BookingController {
     }
 
     @PatchMapping("/{id}/cancel")
-    @PreAuthorize("(@resourceAccess.hasAnyRole(authentication, 'LAB_MANAGER', 'INSTITUTION_ADMIN', 'SYSTEM_ADMIN') and @resourceAccess.canAccessBooking(#id, authentication)) or (hasRole('RESEARCHER_STUDENT') and @resourceAccess.ownsBooking(#id, authentication))")
+    @PreAuthorize("(@resourceAccess.hasAnyRole(authentication, 'LAB_MANAGER', 'INSTITUTION_ADMIN', 'SYSTEM_ADMIN') and @resourceAccess.canAccessBooking(#id, authentication)) or (hasAnyRole('RESEARCHER_STUDENT', 'DEPARTMENT_HEAD') and @resourceAccess.ownsBooking(#id, authentication))")
     public ResponseEntity<?> cancelBooking(@PathVariable Long id) {
         try {
             return ResponseEntity.ok(bookingService.cancelBooking(id));
@@ -197,12 +227,14 @@ public class BookingController {
         return ResponseEntity.ok(bookingService.getAllBookings().stream()
                 .filter(b -> ("PENDING".equalsIgnoreCase(b.getStatus()) || "PENDING_APPROVAL".equalsIgnoreCase(b.getStatus())))
                 .filter(b -> resourceAccess.canAccessEquipment(b.getEquipmentId(), authentication))
+                .filter(b -> matchesDeptIfPureDeptHead(b.getEquipmentId(), authentication))
                 .collect(Collectors.toList()));
     }
 
     @PostMapping("/{id}/approve")
     @PreAuthorize("hasAnyRole('LAB_MANAGER', 'DEPARTMENT_HEAD', 'INSTITUTION_ADMIN', 'SYSTEM_ADMIN') and @resourceAccess.canAccessBooking(#id, authentication)")
     public ResponseEntity<?> approveBooking(@PathVariable Long id, Authentication authentication) {
+        verifyDeptHeadBookingApprovalScope(id, authentication);
         try {
             return ResponseEntity.ok(bookingService.updateBookingStatus(id, "CONFIRMED", authentication.getName()));
         } catch (IllegalArgumentException exception) {
@@ -213,6 +245,7 @@ public class BookingController {
     @PostMapping("/{id}/reject")
     @PreAuthorize("hasAnyRole('LAB_MANAGER', 'DEPARTMENT_HEAD', 'INSTITUTION_ADMIN', 'SYSTEM_ADMIN') and @resourceAccess.canAccessBooking(#id, authentication)")
     public ResponseEntity<?> rejectBooking(@PathVariable Long id, @RequestBody(required = false) Map<String, String> body, Authentication authentication) {
+        verifyDeptHeadBookingApprovalScope(id, authentication);
         try {
             if (body == null || body.get("reason") == null || body.get("reason").trim().isEmpty()) {
                 return ResponseEntity.badRequest().body(Map.of("message", "Rejection reason is required."));

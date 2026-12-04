@@ -132,8 +132,9 @@ public class ExternalBookingValidator {
                     .sum();
 
             long requested = operatingMinutes(start, end, weekStart, weekEnd, hours);
+            BigDecimal sharePct = listing.getExternalSharePercentage() != null ? listing.getExternalSharePercentage() : BigDecimal.ZERO;
             long allowed = BigDecimal.valueOf(capacity)
-                    .multiply(listing.getExternalSharePercentage())
+                    .multiply(sharePct)
                     .divide(BigDecimal.valueOf(100), 0, RoundingMode.DOWN)
                     .longValue();
 

@@ -143,6 +143,92 @@ class BillingAnalyticsServiceTests {
     }
 
     @Test
+    @DisplayName("Should include unknown-department and UNASSIGNED charges in unallocated bucket so breakdown sums to 100%")
+    void reconcilesUnassignedAndOrphanDepartmentChargesIntoUnallocatedBucket() {
+        Department dept1 = new Department();
+        dept1.setId(1L);
+        dept1.setName("ECE");
+        dept1.setInstitutionId(1L);
+
+        when(departmentRepository.findByInstitutionId(1L)).thenReturn(List.of(dept1));
+
+        UsageCharge eceCharge = UsageCharge.builder()
+                .departmentId(1L)
+                .chargeType(ChargeType.INTERNAL)
+                .amount(new BigDecimal("8400.00"))
+                .status(ChargeStatus.PENDING)
+                .build();
+
+        UsageCharge externalNoDept = UsageCharge.builder()
+                .departmentId(null)
+                .chargeType(ChargeType.EXTERNAL)
+                .amount(new BigDecimal("10000.00"))
+                .status(ChargeStatus.PENDING)
+                .build();
+
+        UsageCharge unassignedWithOldDept = UsageCharge.builder()
+                .departmentId(999L)
+                .chargeType(ChargeType.UNASSIGNED)
+                .amount(new BigDecimal("6350.00"))
+                .status(ChargeStatus.PENDING)
+                .build();
+
+        when(usageChargeRepository.findAll(any(Specification.class)))
+                .thenReturn(List.of(eceCharge, externalNoDept, unassignedWithOldDept));
+
+        DepartmentAllocationResponse response = analyticsService.getDepartmentAllocations(1L, null, null);
+
+        assertThat(response.getGrandTotalCost()).isEqualByComparingTo("24750.00");
+        BigDecimal allocSum = response.getAllocations().stream()
+                .map(DepartmentAllocationDTO::getTotalCost)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal totalWithUnallocated = allocSum.add(response.getUnallocated().getTotalCost());
+        assertThat(totalWithUnallocated).isEqualByComparingTo(response.getGrandTotalCost());
+        assertThat(response.getUnallocated().getTotalCost()).isEqualByComparingTo("16350.00");
+    }
+
+    @Test
+    @DisplayName("Should return department-scoped allocation without leaking other departments for DEPARTMENT_HEAD")
+    void returnsDepartmentScopedAllocationOnly() {
+        Department dept1 = new Department();
+        dept1.setId(1L);
+        dept1.setName("ECE");
+        dept1.setInstitutionId(1L);
+
+        Department dept2 = new Department();
+        dept2.setId(2L);
+        dept2.setName("CSE");
+        dept2.setInstitutionId(1L);
+
+        when(departmentRepository.findByInstitutionId(1L)).thenReturn(List.of(dept1, dept2));
+
+        UsageCharge eceCharge = UsageCharge.builder()
+                .departmentId(1L)
+                .chargeType(ChargeType.INTERNAL)
+                .amount(new BigDecimal("8400.00"))
+                .status(ChargeStatus.PENDING)
+                .build();
+
+        UsageCharge cseCharge = UsageCharge.builder()
+                .departmentId(2L)
+                .chargeType(ChargeType.INTERNAL)
+                .amount(new BigDecimal("5000.00"))
+                .status(ChargeStatus.PENDING)
+                .build();
+
+        when(usageChargeRepository.findAll(any(Specification.class))).thenReturn(List.of(eceCharge, cseCharge));
+
+        DepartmentAllocationResponse response = analyticsService.getDepartmentAllocationsForDepartment(1L, 1L, null, null);
+
+        assertThat(response.getAllocations()).hasSize(1);
+        assertThat(response.getAllocations().get(0).getDepartmentName()).isEqualTo("ECE");
+        assertThat(response.getAllocations().get(0).getTotalCost()).isEqualByComparingTo("8400.00");
+        assertThat(response.getAllocations().get(0).getPercentageShare()).isEqualByComparingTo("100.00");
+        assertThat(response.getUnallocated()).isNull();
+        assertThat(response.getGrandTotalCost()).isEqualByComparingTo("8400.00");
+    }
+
+    @Test
     @DisplayName("Should return accurate financial summary for issued, received, and pending charges")
     void returnsFinancialSummary() {
         Invoice issuedIssued = Invoice.builder()

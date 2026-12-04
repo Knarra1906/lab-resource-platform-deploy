@@ -201,9 +201,22 @@ public class NotificationService {
     }
 
     private void pushUnreadCount(Long userId) {
-        if (webSocketHandler != null) {
+        if (webSocketHandler == null) return;
+        Runnable send = () -> {
             long count = notificationRepository.countByRecipientIdAndReadFalse(userId);
             webSocketHandler.sendUnreadCountUpdate(userId, count);
+        };
+        if (org.springframework.transaction.support.TransactionSynchronizationManager.isSynchronizationActive()) {
+            org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(
+                    new org.springframework.transaction.support.TransactionSynchronization() {
+                        @Override
+                        public void afterCommit() {
+                            send.run();
+                        }
+                    }
+            );
+        } else {
+            send.run();
         }
     }
 }

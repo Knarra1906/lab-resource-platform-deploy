@@ -17,4 +17,6 @@ public interface DepartmentBudgetRepository extends JpaRepository<DepartmentBudg
     List<DepartmentBudget> findByInstitutionIdAndFiscalYear(Long institutionId, Integer fiscalYear);
 
     List<DepartmentBudget> findByDepartmentIdOrderByFiscalYearDesc(Long departmentId);
+
+    long countByDepartmentId(Long departmentId);
 }

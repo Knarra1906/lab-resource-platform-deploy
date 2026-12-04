@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import UtilizationAnalyticsDashboard from '../components/analytics/UtilizationAnalyticsDashboard'
 import api from '../api/axiosInstance'
 import { useAuth } from '../context/AuthContext'
+import ConfirmDialog from '../components/ConfirmDialog'
 import {
   getUtilizationPermissions,
   utilizationApiError,
@@ -54,6 +55,7 @@ export default function Utilization() {
   const [formErrors, setFormErrors] = useState([])
   const [mutationLoading, setMutationLoading] = useState(false)
   const [deletingId, setDeletingId] = useState(null)
+  const [confirmDeleteRecord, setConfirmDeleteRecord] = useState(null)
 
   const snapshotRequestId = useRef(0)
   const dateRequestId = useRef(0)
@@ -292,9 +294,14 @@ export default function Utilization() {
     }
   }
 
-  async function deleteRecord(record) {
+  function deleteRecord(record) {
     if (deleteLock.current || mutationLock.current) return
-    if (!window.confirm(`Delete utilization record #${record.id}? This cannot be undone.`)) return
+    setConfirmDeleteRecord(record)
+  }
+
+  async function executeDeleteRecord(record) {
+    if (!record || deleteLock.current || mutationLock.current) return
+    setConfirmDeleteRecord(null)
     deleteLock.current = true
     setDeletingId(record.id)
     setMutationError('')
@@ -420,6 +427,15 @@ export default function Utilization() {
               : <div className="utilization-table-wrapper"><table className="utilization-table"><thead><tr><th>Record ID</th><th>Equipment ID</th><th>User ID</th><th>Booking ID</th><th>Start time</th><th>End time</th><th>Usage hours</th><th>Notes</th>{(permissions.canEdit || permissions.canDelete) && <th>Actions</th>}</tr></thead><tbody>{filteredRecords.map((record) => <tr key={record.id}><td>#{record.id}</td><td>{record.equipmentId ?? '—'}</td><td>{record.userId ?? '—'}</td><td>{record.bookingId ?? '—'}</td><td>{formatDate(record.startTime)}</td><td>{formatDate(record.endTime)}</td><td><strong>{record.actualHours ?? '—'}</strong></td><td>{record.notes || '—'}</td>{(permissions.canEdit || permissions.canDelete) && <td>{permissions.canEdit && <button type="button" className="secondary-button" disabled={mutationLoading || deletingId != null} onClick={() => beginEdit(record)}>Edit</button>}{' '}{permissions.canDelete && <button type="button" className="secondary-button" disabled={mutationLoading || deletingId != null} onClick={() => deleteRecord(record)}>{deletingId === record.id ? 'Deleting…' : 'Delete'}</button>}</td>}</tr>)}</tbody></table></div>}
       </section>
       </>)}
+      <ConfirmDialog
+        open={Boolean(confirmDeleteRecord)}
+        title="Delete Utilization Record"
+        message={`Delete utilization record #${confirmDeleteRecord?.id}? This cannot be undone.`}
+        confirmText="Delete"
+        variant="danger"
+        onCancel={() => setConfirmDeleteRecord(null)}
+        onConfirm={() => executeDeleteRecord(confirmDeleteRecord)}
+      />
     </section>
   )
 }

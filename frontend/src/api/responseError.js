@@ -28,7 +28,9 @@ export function formatApiErrorMessage(error, fallback = 'Operation failed.', for
   }
   if (status === 401) {
     if (error?.isRoleRestricted401) {
-      return backendMsg || forbiddenMessage
+      return backendMsg && !/authentication required|please sign in/i.test(backendMsg)
+        ? backendMsg
+        : forbiddenMessage
     }
     return backendMsg || 'Your session has expired. Sign in again to continue.'
   }
@@ -49,7 +51,7 @@ export function handleApiError(error, {
     // 2. The token is missing or expired, OR
     // 3. No request config url is present (direct test invocation or generic unauthenticated probe), OR
     // 4. The backend explicitly indicated an expired/invalid token error
-    const isCoreAuthUrl = !url || url.includes('/api/auth/me') || url.includes('/api/auth/user')
+    const isCoreAuthUrl = !url || url.includes('/api/auth/me') || url.includes('/api/auth/user') || url.includes('/api/users/me')
     const tokenExpired = !currentToken || isTokenExpired(currentToken)
     const msgLower = String(error.response?.data?.message || error.response?.data?.error || '').toLowerCase()
     const explicitTokenError = msgLower.includes('token')
@@ -72,12 +74,16 @@ export function handleApiError(error, {
       }
     } else {
       // Do not wipe valid tokens on role-specific sub-requests
+      const rawMsg = error.response.data?.message
+      const isGenericAuthPrompt = rawMsg && /authentication required|please sign in/i.test(rawMsg)
       error.isRoleRestricted401 = true
       error.response.data = {
         ...(error.response.data && typeof error.response.data === 'object'
           ? error.response.data
           : {}),
-        message: error.response.data?.message || 'Access denied. Your current role does not permit this resource.',
+        message: rawMsg && !isGenericAuthPrompt
+          ? rawMsg
+          : 'Access denied. Your current role does not permit this resource.',
       }
     }
   } else if (status === 403) {

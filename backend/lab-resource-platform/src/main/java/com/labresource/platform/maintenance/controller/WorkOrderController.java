@@ -14,6 +14,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
@@ -61,7 +62,7 @@ public class WorkOrderController {
         }
 
         Sort sortObj = parseSort(sort, "createdAt");
-        Pageable pageable = PageRequest.of(Math.max(0, page), Math.max(1, size), sortObj);
+        Pageable pageable = PageRequest.of(Math.max(0, page), Math.min(100, Math.max(1, size)), sortObj);
         return ResponseEntity.ok(workOrderService.getWorkOrders(
                 status, type, priority, equipmentId, assignedToMe, pageable, authentication.getName()));
     }
@@ -90,13 +91,17 @@ public class WorkOrderController {
         Long scheduleId = body.get("scheduleId") != null ? Long.valueOf(body.get("scheduleId").toString()) : null;
         String title = body.get("title") != null ? body.get("title").toString() : null;
         String description = body.get("description") != null ? body.get("description").toString() : null;
-        String type = body.get("type") != null ? body.get("type").toString() : "CORRECTIVE";
+        String type = body.get("workOrderType") != null
+                ? body.get("workOrderType").toString()
+                : (body.get("type") != null ? body.get("type").toString() : "CORRECTIVE");
         String priority = body.get("priority") != null ? body.get("priority").toString() : "MEDIUM";
         Long assignedTo = body.get("assignedTo") != null ? Long.valueOf(body.get("assignedTo").toString()) : null;
 
         LocalDateTime expectedEndTime = null;
         if (body.get("expectedEndTime") != null) {
             expectedEndTime = parseDateTime(body.get("expectedEndTime").toString());
+        } else if (body.get("scheduledDate") != null) {
+            expectedEndTime = parseDateTime(body.get("scheduledDate").toString());
         }
 
         WorkOrder created = workOrderService.createWorkOrder(
@@ -208,18 +213,22 @@ public class WorkOrderController {
                 } catch (Exception ignored) {}
             }
 
-            if (body.get("calibrationDate") != null) {
+            if (body.get("calibrationDate") != null && !body.get("calibrationDate").toString().isBlank()) {
                 try {
                     req.setCalibrationDate(LocalDate.parse(body.get("calibrationDate").toString()));
-                } catch (Exception ignored) {}
+                } catch (Exception ex) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid calibrationDate format.");
+                }
             }
             if (body.get("result") != null) {
                 req.setResult(body.get("result").toString());
             }
-            if (body.get("nextDueDate") != null) {
+            if (body.get("nextDueDate") != null && !body.get("nextDueDate").toString().isBlank()) {
                 try {
                     req.setNextDueDate(LocalDate.parse(body.get("nextDueDate").toString()));
-                } catch (Exception ignored) {}
+                } catch (Exception ex) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid nextDueDate format.");
+                }
             }
             if (body.get("certificateNumber") != null) {
                 req.setCertificateNumber(body.get("certificateNumber").toString());
@@ -227,19 +236,25 @@ public class WorkOrderController {
             if (body.get("calibrationNotes") != null) {
                 req.setCalibrationNotes(body.get("calibrationNotes").toString());
             }
-            if (body.get("documentId") != null) {
+            if (body.get("documentId") != null && !body.get("documentId").toString().isBlank()) {
                 try {
                     req.setDocumentId(Long.valueOf(body.get("documentId").toString()));
-                } catch (Exception ignored) {}
-            } else if (body.get("certificateDocumentId") != null) {
+                } catch (Exception ex) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid documentId.");
+                }
+            } else if (body.get("certificateDocumentId") != null && !body.get("certificateDocumentId").toString().isBlank()) {
                 try {
                     req.setDocumentId(Long.valueOf(body.get("certificateDocumentId").toString()));
-                } catch (Exception ignored) {}
+                } catch (Exception ex) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid certificateDocumentId.");
+                }
             }
-            if (body.get("reportDocumentId") != null) {
+            if (body.get("reportDocumentId") != null && !body.get("reportDocumentId").toString().isBlank()) {
                 try {
                     req.setReportDocumentId(Long.valueOf(body.get("reportDocumentId").toString()));
-                } catch (Exception ignored) {}
+                } catch (Exception ex) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid reportDocumentId.");
+                }
             }
         }
 
@@ -271,6 +286,7 @@ public class WorkOrderController {
     }
 
     @GetMapping("/technicians")
+    @PreAuthorize("@resourceAccess.hasAnyRole(authentication, 'LAB_MANAGER', 'INSTITUTION_ADMIN')")
     public ResponseEntity<List<TechnicianWorkloadDTO>> getTechniciansWorkload(
             @RequestParam(required = false) Long institutionId,
             Authentication authentication) {
@@ -339,7 +355,7 @@ public class WorkOrderController {
         }
 
         Sort sortObj = parseSort(sort, "completedAt");
-        Pageable pageable = PageRequest.of(Math.max(0, page), Math.max(1, size), sortObj);
+        Pageable pageable = PageRequest.of(Math.max(0, page), Math.min(100, Math.max(1, size)), sortObj);
         return ResponseEntity.ok(workOrderService.getEquipmentMaintenanceHistory(equipmentId, pageable, authentication.getName()));
     }
 
@@ -362,6 +378,9 @@ public class WorkOrderController {
         }
         String[] parts = sortParam.split(",");
         String property = parts[0].trim();
+        if (!java.util.Set.of("createdAt", "updatedAt", "scheduledDate", "completedAt", "priority", "status", "workOrderNumber", "id").contains(property)) {
+            property = defaultProperty;
+        }
         Sort.Direction direction = parts.length > 1 && parts[1].trim().equalsIgnoreCase("asc")
                 ? Sort.Direction.ASC
                 : Sort.Direction.DESC;

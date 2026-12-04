@@ -44,18 +44,29 @@ public class PdfExportService {
 
             // Filters Summary Box
             if (report.appliedFilters() != null && !report.appliedFilters().isEmpty()) {
-                StringBuilder filterText = new StringBuilder("Filters: ");
+                StringBuilder filterText = new StringBuilder();
                 report.appliedFilters().forEach((k, v) -> {
-                    if (v != null) filterText.append(k).append("=").append(v).append("; ");
+                    if (v != null && !String.valueOf(v).isBlank()) {
+                        if (filterText.length() == 0) filterText.append("Filters: ");
+                        filterText.append(k).append("=").append(v).append("; ");
+                    }
                 });
-                Font filterFont = FontFactory.getFont(FontFactory.HELVETICA_OBLIQUE, 8, new Color(71, 85, 105));
-                Paragraph filterPara = new Paragraph(filterText.toString(), filterFont);
-                filterPara.setSpacingAfter(12);
-                document.add(filterPara);
+                if (filterText.length() > 0) {
+                    Font filterFont = FontFactory.getFont(FontFactory.HELVETICA_OBLIQUE, 8, new Color(71, 85, 105));
+                    Paragraph filterPara = new Paragraph(filterText.toString(), filterFont);
+                    filterPara.setSpacingAfter(12);
+                    document.add(filterPara);
+                }
             }
 
             // Report Table
-            int colCount = report.columns().size();
+            int colCount = report.columns() != null ? report.columns().size() : 0;
+            if (colCount == 0) {
+                Font emptyFont = FontFactory.getFont(FontFactory.HELVETICA, 10, new Color(100, 116, 139));
+                document.add(new Paragraph("No report columns available.", emptyFont));
+                document.close();
+                return baos.toByteArray();
+            }
             PdfPTable table = new PdfPTable(colCount);
             table.setWidthPercentage(100);
             table.setSpacingBefore(8);
@@ -65,7 +76,8 @@ public class PdfExportService {
             Color headerBg = new Color(2, 132, 199);
 
             for (ReportColumn col : report.columns()) {
-                PdfPCell cell = new PdfPCell(new Phrase(col.label(), headerFont));
+                String labelText = col.label() != null ? col.label().replace("₹", "INR") : "";
+                PdfPCell cell = new PdfPCell(new Phrase(labelText, headerFont));
                 cell.setBackgroundColor(headerBg);
                 cell.setPadding(6);
                 cell.setHorizontalAlignment(isNumeric(col.type()) ? Element.ALIGN_RIGHT : Element.ALIGN_LEFT);
@@ -99,7 +111,7 @@ public class PdfExportService {
 
                 for (int i = 0; i < report.columns().size(); i++) {
                     ReportColumn col = report.columns().get(i);
-                    Object val = report.totals().get(col.key());
+                    Object val = ReportResult.resolveTotalValue(report.totals(), col.key());
                     if (val == null && i == 0) {
                         val = "TOTAL";
                     }
@@ -188,12 +200,12 @@ public class PdfExportService {
             Font tableHeaderFont = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 9, Color.WHITE);
             Color headerBg = new Color(15, 23, 42);
 
-            String[] headers = {"Item #", "Description", "Duration (Hrs)", "Rate (₹/hr)", "Amount (₹)"};
+            String[] headers = {"Item #", "Description", "Duration (Hrs)", "Rate (INR/hr)", "Amount (INR)"};
             for (String h : headers) {
                 PdfPCell cell = new PdfPCell(new Phrase(h, tableHeaderFont));
                 cell.setBackgroundColor(headerBg);
                 cell.setPadding(6);
-                cell.setHorizontalAlignment(h.contains("₹") || h.contains("Duration") ? Element.ALIGN_RIGHT : Element.ALIGN_LEFT);
+                cell.setHorizontalAlignment(h.contains("INR") || h.contains("Duration") ? Element.ALIGN_RIGHT : Element.ALIGN_LEFT);
                 itemsTable.addCell(cell);
             }
 
@@ -207,8 +219,8 @@ public class PdfExportService {
                     double hours = item.getUsageHours() != null ? item.getUsageHours().doubleValue()
                             : (item.getUsageMinutes() != null ? Math.round((item.getUsageMinutes() / 60.0) * 10.0) / 10.0 : 1.0);
                     itemsTable.addCell(createCell(String.format("%.1f", hours), itemFont, Element.ALIGN_RIGHT));
-                    itemsTable.addCell(createCell(item.getHourlyRate() != null ? String.format("₹%.2f", item.getHourlyRate()) : "₹0.00", itemFont, Element.ALIGN_RIGHT));
-                    itemsTable.addCell(createCell(item.getAmount() != null ? String.format("₹%.2f", item.getAmount()) : "₹0.00", itemFont, Element.ALIGN_RIGHT));
+                    itemsTable.addCell(createCell(item.getHourlyRate() != null ? String.format("INR %.2f", item.getHourlyRate()) : "INR 0.00", itemFont, Element.ALIGN_RIGHT));
+                    itemsTable.addCell(createCell(item.getAmount() != null ? String.format("INR %.2f", item.getAmount()) : "INR 0.00", itemFont, Element.ALIGN_RIGHT));
                 }
             }
 
@@ -229,18 +241,23 @@ public class PdfExportService {
             totalsTable.addCell(subtotalLabel);
 
             BigDecimal subtotal = (inv != null && inv.getSubtotal() != null) ? inv.getSubtotal() : (inv != null ? inv.getTotalAmount() : BigDecimal.ZERO);
-            PdfPCell subtotalVal = new PdfPCell(new Phrase(String.format("₹%.2f", subtotal != null ? subtotal : BigDecimal.ZERO), totalLabelFont));
+            PdfPCell subtotalVal = new PdfPCell(new Phrase(String.format("INR %.2f", subtotal != null ? subtotal : BigDecimal.ZERO), totalLabelFont));
             subtotalVal.setBorder(Rectangle.NO_BORDER);
             subtotalVal.setHorizontalAlignment(Element.ALIGN_RIGHT);
             subtotalVal.setPadding(4);
             totalsTable.addCell(subtotalVal);
 
-            PdfPCell taxLabel = new PdfPCell(new Phrase("Tax (0%):", totalLabelFont));
+            BigDecimal taxRate = (inv != null && inv.getTaxRate() != null) ? inv.getTaxRate() : BigDecimal.ZERO;
+            BigDecimal taxAmount = (inv != null && inv.getTaxAmount() != null) ? inv.getTaxAmount() : BigDecimal.ZERO;
+            String formattedTaxRate = taxRate.stripTrailingZeros().scale() <= 0
+                    ? taxRate.toPlainString() + "%"
+                    : taxRate.stripTrailingZeros().toPlainString() + "%";
+            PdfPCell taxLabel = new PdfPCell(new Phrase("Tax (" + formattedTaxRate + "):", totalLabelFont));
             taxLabel.setBorder(Rectangle.NO_BORDER);
             taxLabel.setPadding(4);
             totalsTable.addCell(taxLabel);
 
-            PdfPCell taxVal = new PdfPCell(new Phrase("₹0.00", totalLabelFont));
+            PdfPCell taxVal = new PdfPCell(new Phrase(String.format("INR %.2f", taxAmount), totalLabelFont));
             taxVal.setBorder(Rectangle.NO_BORDER);
             taxVal.setHorizontalAlignment(Element.ALIGN_RIGHT);
             taxVal.setPadding(4);
@@ -252,7 +269,7 @@ public class PdfExportService {
             totalsTable.addCell(totalLabel);
 
             BigDecimal total = (inv != null && inv.getTotalAmount() != null) ? inv.getTotalAmount() : BigDecimal.ZERO;
-            PdfPCell totalVal = new PdfPCell(new Phrase(String.format("₹%.2f", total), totalValueFont));
+            PdfPCell totalVal = new PdfPCell(new Phrase(String.format("INR %.2f", total), totalValueFont));
             totalVal.setBorder(Rectangle.TOP);
             totalVal.setHorizontalAlignment(Element.ALIGN_RIGHT);
             totalVal.setPadding(6);
@@ -282,8 +299,8 @@ public class PdfExportService {
     private String formatCellValue(Object val, String type) {
         if (val == null) return "-";
         if ("CURRENCY".equalsIgnoreCase(type)) {
-            if (val instanceof BigDecimal bd) return String.format("₹%.2f", bd);
-            if (val instanceof Number n) return String.format("₹%.2f", n.doubleValue());
+            if (val instanceof BigDecimal bd) return String.format("INR %.2f", bd);
+            if (val instanceof Number n) return String.format("INR %.2f", n.doubleValue());
         }
         if ("PERCENTAGE".equalsIgnoreCase(type)) {
             if (val instanceof Number n) return String.format("%.1f%%", n.doubleValue());

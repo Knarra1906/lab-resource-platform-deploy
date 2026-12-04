@@ -5,6 +5,7 @@ import com.labresource.platform.auth.service.JwtService;
 import com.labresource.platform.user.repository.RoleRepository;
 import com.labresource.platform.user.repository.UserRepository;
 import com.labresource.platform.user.repository.UserRoleRepository;
+import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -73,6 +74,10 @@ public class SecurityConfig {
                 )
 
                 .authorizeHttpRequests(auth -> auth
+
+                        // Permit container error and async dispatches so handled errors preserve their HTTP status
+                        .dispatcherTypeMatchers(DispatcherType.ERROR, DispatcherType.ASYNC).permitAll()
+                        .requestMatchers("/error").permitAll()
 
                         // WebSocket public endpoint - explicit path matcher compatible with Spring Security 7
                         .requestMatchers(

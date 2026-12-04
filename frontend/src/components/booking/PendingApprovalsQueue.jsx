@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react'
 import api from '../../api/axiosInstance'
 import { BOOKING_REFRESH_EVENT } from '../../access/bookingWorkflow'
+import ConfirmDialog from '../ConfirmDialog'
 
 export default function PendingApprovalsQueue({ onBookingProcessed, equipmentList = [] }) {
   const [pendingBookings, setPendingBookings] = useState([])
@@ -10,6 +11,7 @@ export default function PendingApprovalsQueue({ onBookingProcessed, equipmentLis
   const [processingId, setProcessingId] = useState(null)
   const [rejectingBooking, setRejectingBooking] = useState(null)
   const [rejectReason, setRejectReason] = useState('')
+  const [confirmApproveId, setConfirmApproveId] = useState(null)
 
   const loadPendingBookings = useCallback(async () => {
     setLoading(true)
@@ -33,7 +35,12 @@ export default function PendingApprovalsQueue({ onBookingProcessed, equipmentLis
     return item ? `${item.name} (${item.assetTag || 'ID: ' + item.id})` : `Equipment #${equipmentId}`
   }
 
-  const handleApprove = async (bookingId) => {
+  const handleApprove = (bookingId) => {
+    setConfirmApproveId(bookingId)
+  }
+
+  const executeApprove = async (bookingId) => {
+    setConfirmApproveId(null)
     setProcessingId(bookingId)
     setError('')
     setSuccess('')
@@ -217,10 +224,6 @@ export default function PendingApprovalsQueue({ onBookingProcessed, equipmentLis
                         style={{
                           padding: '6px 12px',
                           fontSize: '12px',
-                          background: '#ef4444',
-                          color: '#fff',
-                          border: 'none',
-                          borderRadius: '6px',
                         }}
                         disabled={processingId === b.id}
                         onClick={() => setRejectingBooking(b)}
@@ -235,6 +238,15 @@ export default function PendingApprovalsQueue({ onBookingProcessed, equipmentLis
           </table>
         </div>
       )}
+      <ConfirmDialog
+        open={confirmApproveId != null}
+        title="Approve Booking"
+        message={`Approve booking #${confirmApproveId}?`}
+        confirmText="Approve"
+        variant="primary"
+        onCancel={() => setConfirmApproveId(null)}
+        onConfirm={() => executeApprove(confirmApproveId)}
+      />
     </div>
   )
 }

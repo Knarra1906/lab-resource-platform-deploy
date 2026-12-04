@@ -176,6 +176,9 @@ public class InstitutionService {
         Institution institution = institutionRepository.findById(institutionId)
                 .orElseThrow(() -> new IllegalArgumentException("Institution not found."));
         String normalizedStatus = status != null ? status.trim().toUpperCase() : "APPROVED";
+        if (!java.util.Set.of("APPROVED", "SUSPENDED", "PENDING", "REJECTED").contains(normalizedStatus)) {
+            throw new IllegalArgumentException("Invalid institution status. Allowed: APPROVED, SUSPENDED, PENDING, REJECTED.");
+        }
         institution.setStatus(normalizedStatus);
         return institutionRepository.save(institution);
     }

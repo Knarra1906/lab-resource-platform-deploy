@@ -84,7 +84,7 @@ public class MaintenanceRequestService {
         checkNotSystemAdmin(roles);
 
         boolean allowed = roles.stream().anyMatch(r -> List.of(
-                "RESEARCHER_STUDENT", "STUDENT", "DEPARTMENT_HEAD", "LAB_TECHNICIAN", "LAB_MANAGER"
+                "RESEARCHER_STUDENT", "DEPARTMENT_HEAD", "LAB_TECHNICIAN", "LAB_MANAGER"
         ).contains(r));
 
         if (!allowed) {
@@ -97,16 +97,28 @@ public class MaintenanceRequestService {
         if (title == null || title.trim().isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Title is required.");
         }
+        if (title.trim().length() > 150) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Title must be 150 characters or fewer.");
+        }
         if (description == null || description.trim().isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Description is required.");
+        }
+        if (description.trim().length() > 2000) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Description must be 2000 characters or fewer.");
         }
 
         Equipment eq = equipmentRepository.findById(equipmentId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Equipment not found"));
 
-        // If user belongs to an institution, ensure equipment belongs to the same institution
-        if (user.getInstitutionId() != null && !Objects.equals(user.getInstitutionId(), eq.getInstitutionId())) {
+        // Ensure requester belongs to the equipment's institution
+        if (user.getInstitutionId() == null || !Objects.equals(user.getInstitutionId(), eq.getInstitutionId())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You can only submit maintenance requests for equipment in your institution.");
+        }
+        boolean isPureDeptHead = roles.contains("DEPARTMENT_HEAD")
+                && !roles.contains("LAB_MANAGER")
+                && !roles.contains("INSTITUTION_ADMIN");
+        if (isPureDeptHead && (user.getDepartmentId() == null || !Objects.equals(user.getDepartmentId(), eq.getDepartmentId()))) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Department Heads can only submit maintenance requests for equipment in their own department.");
         }
 
         String normPriority = priority == null || priority.trim().isBlank() ? "MEDIUM" : priority.trim().toUpperCase();

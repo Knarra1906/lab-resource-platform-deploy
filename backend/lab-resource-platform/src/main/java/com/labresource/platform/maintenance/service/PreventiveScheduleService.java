@@ -122,6 +122,9 @@ public class PreventiveScheduleService {
         User user = getActor(userEmail);
         Set<String> roles = getUserRoles(user.getId());
         checkNotSystemAdmin(roles);
+        if (!roles.contains("LAB_MANAGER") && !roles.contains("INSTITUTION_ADMIN")) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Preventive maintenance schedules require Lab Manager or Institution Administrator role.");
+        }
 
         if (!roles.contains("LAB_MANAGER")) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only Lab Managers can manage preventive schedules.");
@@ -133,8 +136,8 @@ public class PreventiveScheduleService {
         if (title == null || title.trim().isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Title is required.");
         }
-        if (repeatPeriodDays == null || repeatPeriodDays < 1) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Repeat period must be at least 1 day.");
+        if (repeatPeriodDays == null || repeatPeriodDays < 1 || repeatPeriodDays > 3650) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Repeat period must be between 1 and 3650 days.");
         }
         if (nextDueDate == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Next due date is required.");
@@ -174,6 +177,9 @@ public class PreventiveScheduleService {
         User user = getActor(userEmail);
         Set<String> roles = getUserRoles(user.getId());
         checkNotSystemAdmin(roles);
+        if (!roles.contains("LAB_MANAGER") && !roles.contains("INSTITUTION_ADMIN")) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Preventive maintenance schedules require Lab Manager or Institution Administrator role.");
+        }
 
         if (!roles.contains("LAB_MANAGER")) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only Lab Managers can update preventive schedules.");
@@ -216,6 +222,9 @@ public class PreventiveScheduleService {
         User user = getActor(userEmail);
         Set<String> roles = getUserRoles(user.getId());
         checkNotSystemAdmin(roles);
+        if (!roles.contains("LAB_MANAGER") && !roles.contains("INSTITUTION_ADMIN")) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Preventive maintenance schedules require Lab Manager or Institution Administrator role.");
+        }
 
         if (!roles.contains("LAB_MANAGER")) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only Lab Managers can activate/deactivate schedules.");
@@ -223,6 +232,8 @@ public class PreventiveScheduleService {
 
         PreventiveMaintenanceSchedule schedule = scheduleRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Schedule not found"));
+
+        verifyScheduleInstitutionAccess(user, schedule);
 
         schedule.setActive(active);
         schedule.setUpdatedAt(LocalDateTime.now());
@@ -236,6 +247,9 @@ public class PreventiveScheduleService {
         User user = getActor(userEmail);
         Set<String> roles = getUserRoles(user.getId());
         checkNotSystemAdmin(roles);
+        if (!roles.contains("LAB_MANAGER") && !roles.contains("INSTITUTION_ADMIN")) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Preventive maintenance schedules require Lab Manager or Institution Administrator role.");
+        }
 
         if (!roles.contains("LAB_MANAGER")) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only Lab Managers can delete preventive schedules.");
@@ -243,6 +257,8 @@ public class PreventiveScheduleService {
 
         PreventiveMaintenanceSchedule schedule = scheduleRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Schedule not found"));
+
+        verifyScheduleInstitutionAccess(user, schedule);
 
         scheduleRepository.delete(schedule);
     }
@@ -256,6 +272,9 @@ public class PreventiveScheduleService {
         User user = getActor(userEmail);
         Set<String> roles = getUserRoles(user.getId());
         checkNotSystemAdmin(roles);
+        if (!roles.contains("LAB_MANAGER") && !roles.contains("INSTITUTION_ADMIN")) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Preventive maintenance schedules require Lab Manager or Institution Administrator role.");
+        }
 
         boolean canAccess = roles.contains("LAB_MANAGER") || roles.contains("INSTITUTION_ADMIN");
         if (!canAccess) {
@@ -290,9 +309,14 @@ public class PreventiveScheduleService {
         User user = getActor(userEmail);
         Set<String> roles = getUserRoles(user.getId());
         checkNotSystemAdmin(roles);
+        if (!roles.contains("LAB_MANAGER") && !roles.contains("INSTITUTION_ADMIN")) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Preventive maintenance schedules require Lab Manager or Institution Administrator role.");
+        }
 
         PreventiveMaintenanceSchedule schedule = scheduleRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Schedule not found"));
+
+        verifyScheduleInstitutionAccess(user, schedule);
 
         enrichSchedule(schedule);
         return schedule;
@@ -349,10 +373,38 @@ public class PreventiveScheduleService {
 
         WorkOrder saved = workOrderRepository.save(wo);
 
-        workOrderService.recordServiceLog(saved.getId(), 0L, "STATUS_CHANGE", null, "OPEN",
-                "Work order automatically generated by preventive maintenance schedule #" + schedule.getId());
+        Long actorUserId = resolveSystemActorForEquipment(schedule.getEquipmentId());
+        if (actorUserId != null) {
+            workOrderService.recordServiceLog(saved.getId(), actorUserId, "STATUS_CHANGE", null, "OPEN",
+                    "Work order automatically generated by preventive maintenance schedule #" + schedule.getId());
+        }
 
         return saved;
+    }
+
+    private void verifyScheduleInstitutionAccess(User actor, PreventiveMaintenanceSchedule schedule) {
+        Equipment eq = equipmentRepository.findById(schedule.getEquipmentId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Equipment not found"));
+        if (actor.getInstitutionId() == null || !Objects.equals(actor.getInstitutionId(), eq.getInstitutionId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Schedule does not belong to your institution.");
+        }
+    }
+
+    private Long resolveSystemActorForEquipment(Long equipmentId) {
+        if (equipmentId == null) return null;
+        Long institutionId = equipmentRepository.findById(equipmentId)
+                .map(Equipment::getInstitutionId)
+                .orElse(null);
+        if (institutionId == null) return null;
+        List<User> instUsers = userRepository.findByInstitutionIdAndMembershipStatus(institutionId, "APPROVED");
+        if (instUsers.isEmpty()) return null;
+        for (User u : instUsers) {
+            Set<String> r = getUserRoles(u.getId());
+            if (r.contains("LAB_MANAGER") || r.contains("INSTITUTION_ADMIN")) {
+                return u.getId();
+            }
+        }
+        return instUsers.get(0).getId();
     }
 
     public void enrichSchedule(PreventiveMaintenanceSchedule schedule) {

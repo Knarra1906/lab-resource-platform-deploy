@@ -76,6 +76,7 @@ test('date range uses exact query parameter names and local time boundaries', ()
 
 test('unauthenticated and forbidden API errors are distinct', () => {
   assert.match(utilizationApiError({ response: { status: 401 } }, ''), /session has expired/i)
+  assert.match(utilizationApiError({ isRoleRestricted401: true, response: { status: 401 } }, ''), /access denied/i)
   assert.match(utilizationApiError({ response: { status: 403 } }, ''), /access denied/i)
   assert.equal(utilizationApiError({ response: { status: 400, data: { message: 'End time must be after start time' } } }, ''), 'End time must be after start time')
 })

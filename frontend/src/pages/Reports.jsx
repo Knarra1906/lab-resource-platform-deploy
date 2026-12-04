@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import api from '../api/axiosInstance'
 import { useAuth } from '../context/AuthContext'
+import { formatApiErrorMessage } from '../api/responseError.js'
 import {
   getAllowedReportTypes,
   formatReportCellValue,
@@ -11,12 +12,16 @@ export default function Reports() {
   const { user } = useAuth()
   const roles = user?.roles || []
   const isSysAdmin = roles.includes('SYSTEM_ADMIN')
+  const isPureDeptHead =
+    roles.includes('DEPARTMENT_HEAD') &&
+    !roles.some((r) => ['INSTITUTION_ADMIN', 'LAB_MANAGER', 'SYSTEM_ADMIN'].includes(r))
 
   const allowedReportTypes = getAllowedReportTypes(roles)
   const defaultReportType = allowedReportTypes[0]?.type || 'UTILIZATION'
 
   const [selectedType, setSelectedType] = useState(defaultReportType)
   const [institutions, setInstitutions] = useState([])
+  const [institutionsReady, setInstitutionsReady] = useState(!isSysAdmin)
   const [institutionId, setInstitutionId] = useState(user?.institutionId ? String(user.institutionId) : '')
   const [departments, setDepartments] = useState([])
   const [departmentId, setDepartmentId] = useState('')
@@ -38,18 +43,19 @@ export default function Reports() {
 
   // Fetch institutions if sysadmin
   useEffect(() => {
-    if (isSysAdmin) {
-      api.get('/api/institutions')
-        .then((res) => {
-          const list = Array.isArray(res.data) ? res.data : []
-          setInstitutions(list)
-          if (!institutionId && list.length > 0) {
-            setInstitutionId(String(list[0].id))
-          }
-        })
-        .catch(() => {})
+    if (!isSysAdmin) {
+      setInstitutionsReady(true)
+      return
     }
-  }, [isSysAdmin, institutionId])
+    api.get('/api/institutions')
+      .then((res) => {
+        const list = Array.isArray(res.data) ? res.data : []
+        setInstitutions(list)
+        setInstitutionId((prev) => prev || (list.length > 0 ? String(list[0].id) : ''))
+      })
+      .catch((err) => console.warn('Could not load institutions for reports', err))
+      .finally(() => setInstitutionsReady(true))
+  }, [isSysAdmin])
 
   // Fetch departments
   useEffect(() => {
@@ -57,16 +63,21 @@ export default function Reports() {
       .then((res) => {
         setDepartments(Array.isArray(res.data) ? res.data : [])
       })
-      .catch(() => {})
+      .catch((err) => console.warn('Could not load departments for reports', err))
   }, [])
 
   const fetchReportPreview = useCallback(async () => {
+    if (isSysAdmin && (!institutionsReady || !institutionId)) return
+    if (startDate && endDate && startDate > endDate) {
+      setError('Start date cannot be after end date.')
+      return
+    }
     setLoadingPreview(true)
     setError('')
     try {
       const q = new URLSearchParams()
       if (institutionId) q.append('institutionId', institutionId)
-      if (departmentId) q.append('departmentId', departmentId)
+      if (departmentId && !isPureDeptHead) q.append('departmentId', departmentId)
       if (startDate) q.append('startDate', startDate)
       if (endDate) q.append('endDate', endDate)
 
@@ -74,13 +85,12 @@ export default function Reports() {
       setReportResult(res.data)
       setSortField(null)
     } catch (err) {
-      const msg = err.response?.data?.message || err.message || 'Failed to generate report preview.'
-      setError(msg)
+      setError(formatApiErrorMessage(err, 'Failed to generate report preview.'))
       setReportResult(null)
     } finally {
       setLoadingPreview(false)
     }
-  }, [selectedType, institutionId, departmentId, startDate, endDate])
+  }, [selectedType, institutionId, departmentId, startDate, endDate, isSysAdmin, institutionsReady, isPureDeptHead])
 
   useEffect(() => {
     fetchReportPreview()
@@ -88,15 +98,16 @@ export default function Reports() {
 
   const handleExport = async (format) => {
     setExportingFormat(format)
+    setError('')
     try {
       await downloadReportFile(api, selectedType, format, {
         institutionId,
-        departmentId,
+        departmentId: isPureDeptHead ? '' : departmentId,
         startDate,
         endDate,
       })
     } catch (err) {
-      alert(err.response?.data?.message || `Failed to export ${format.toUpperCase()} report.`)
+      setError(formatApiErrorMessage(err, `Failed to export ${format.toUpperCase()} report.`))
     } finally {
       setExportingFormat(null)
     }
@@ -126,7 +137,7 @@ export default function Reports() {
   const currentReportMeta = allowedReportTypes.find((r) => r.type === selectedType)
 
   return (
-    <div style={{ maxWidth: 1300, margin: '0 auto', padding: '24px 16px', display: 'flex', flexDirection: 'column', gap: 20 }}>
+    <div className="reports-page" style={{ maxWidth: 1300, width: '100%', minWidth: 0, boxSizing: 'border-box', margin: '0 auto', padding: '24px 16px', display: 'flex', flexDirection: 'column', gap: 20 }}>
       {/* Header */}
       <header>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 4 }}>
@@ -206,9 +217,9 @@ export default function Reports() {
                 Institution
               </label>
               <select
+                className="report-filter-control"
                 value={institutionId}
                 onChange={(e) => setInstitutionId(e.target.value)}
-                style={{ padding: '6px 10px', borderRadius: 6, border: '1px solid var(--border)', fontSize: '0.85rem' }}
               >
                 {institutions.map((inst) => (
                   <option key={inst.id} value={inst.id}>{inst.name}</option>
@@ -217,15 +228,15 @@ export default function Reports() {
             </div>
           )}
 
-          {departments.length > 0 && (
+          {departments.length > 0 && !isPureDeptHead && (
             <div>
               <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, marginBottom: 4, color: 'var(--text-muted)' }}>
                 Department
               </label>
               <select
+                className="report-filter-control"
                 value={departmentId}
                 onChange={(e) => setDepartmentId(e.target.value)}
-                style={{ padding: '6px 10px', borderRadius: 6, border: '1px solid var(--border)', fontSize: '0.85rem' }}
               >
                 <option value="">All Departments</option>
                 {departments.map((d) => (
@@ -241,9 +252,9 @@ export default function Reports() {
             </label>
             <input
               type="date"
+              className="report-filter-control"
               value={startDate}
               onChange={(e) => setStartDate(e.target.value)}
-              style={{ padding: '6px 10px', borderRadius: 6, border: '1px solid var(--border)', fontSize: '0.85rem' }}
             />
           </div>
 
@@ -253,9 +264,9 @@ export default function Reports() {
             </label>
             <input
               type="date"
+              className="report-filter-control"
               value={endDate}
               onChange={(e) => setEndDate(e.target.value)}
-              style={{ padding: '6px 10px', borderRadius: 6, border: '1px solid var(--border)', fontSize: '0.85rem' }}
             />
           </div>
 
@@ -265,8 +276,8 @@ export default function Reports() {
               onClick={fetchReportPreview}
               disabled={loadingPreview}
               style={{
-                background: 'var(--primary, #0f766e)',
-                color: '#ffffff',
+                background: 'var(--primary)',
+                color: 'var(--primary-text)',
                 border: 'none',
                 padding: '7px 16px',
                 borderRadius: 6,
@@ -337,22 +348,21 @@ export default function Reports() {
         </div>
       )}
 
+      {/* Loading State */}
+      {loadingPreview && !reportResult && (
+        <div className="report-preview-card" style={{ textAlign: 'center', padding: '40px 20px', color: 'var(--text-muted)' }}>
+          Generating report preview…
+        </div>
+      )}
+
       {/* Report Preview Container */}
       {reportResult && (
-        <section style={{
-          background: 'var(--surface)',
-          border: '1px solid var(--border)',
-          borderRadius: 12,
-          padding: 24,
-          display: 'flex',
-          flexDirection: 'column',
-          gap: 20
-        }}>
+        <section className="report-preview-card">
           {/* Metadata Header */}
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', borderBottom: '1px solid var(--border)', paddingBottom: 16 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 12, borderBottom: '1px solid var(--border)', paddingBottom: 16 }}>
             <div>
               <h2 style={{ fontSize: '1.25rem', fontWeight: 800, margin: 0, color: 'var(--text)' }}>
-                {reportResult.title || currentReportMeta?.title}
+                {reportResult.reportTitle || reportResult.title || currentReportMeta?.title}
               </h2>
               <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginTop: 4 }}>
                 Generated on: {reportResult.generatedAt ? new Date(reportResult.generatedAt).toLocaleString() : new Date().toLocaleString()}
@@ -370,29 +380,45 @@ export default function Reports() {
               background: 'var(--surface-secondary)',
               border: '1px solid var(--border)',
               borderRadius: 10,
-              padding: 16
+              padding: 16,
+              minWidth: 0
             }}>
               <h3 style={{ fontSize: '0.95rem', fontWeight: 700, margin: '0 0 12px', color: 'var(--text)' }}>
                 📊 Visual Trend & Breakdown
               </h3>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                {reportResult.chartData.slice(0, 10).map((pt, idx) => {
-                  const maxVal = Math.max(...reportResult.chartData.map((p) => p.value || 0), 1)
-                  const pct = Math.min(100, Math.max(5, ((pt.value || 0) / maxVal) * 100))
-                  return (
-                    <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: 12, fontSize: '0.85rem' }}>
-                      <span style={{ width: 140, fontWeight: 600, color: 'var(--text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                        {pt.label}
-                      </span>
-                      <div style={{ flex: 1, height: 18, background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 4, overflow: 'hidden' }}>
-                        <div style={{ width: `${pct}%`, height: '100%', background: 'var(--primary, #0f766e)', borderRadius: 4 }} />
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                {(() => {
+                  const getChartMetric = (pt) => {
+                    if (pt?.utilization !== undefined) return { value: Number(pt.utilization) || 0, suffix: '%' }
+                    if (pt?.roi !== undefined) return { value: Number(pt.roi) || 0, suffix: '%' }
+                    if (pt?.spend !== undefined) return { value: Number(pt.spend) || 0, prefix: '₹' }
+                    if (pt?.revenue !== undefined) return { value: Number(pt.revenue) || 0, prefix: '₹' }
+                    if (pt?.downtime !== undefined) return { value: Number(pt.downtime) || 0, suffix: ' hrs' }
+                    return { value: Number(pt?.value ?? 0) || 0 }
+                  }
+                  const maxVal = Math.max(...reportResult.chartData.map((pt) => Math.max(0, getChartMetric(pt).value)), 1)
+                  return reportResult.chartData.slice(0, 10).map((pt, idx) => {
+                    const label = pt.name ?? pt.label ?? `Item ${idx + 1}`
+                    const metric = getChartMetric(pt)
+                    const pct = metric.value <= 0 ? 4 : Math.min(100, Math.max(5, (metric.value / maxVal) * 100))
+                    const formattedVal = Number.isFinite(metric.value)
+                      ? `${metric.prefix || ''}${metric.prefix ? metric.value.toLocaleString('en-IN', { maximumFractionDigits: 1 }) : metric.value.toFixed(1)}${metric.suffix || ''}`
+                      : String(metric.value)
+                    return (
+                      <div key={idx} className="report-chart-row">
+                        <span className="report-chart-label" title={label}>
+                          {label}
+                        </span>
+                        <div className="report-chart-bar-wrap">
+                          <div style={{ width: `${pct}%`, height: '100%', background: 'var(--primary, #0f766e)', borderRadius: 4 }} />
+                        </div>
+                        <span className="report-chart-value">
+                          {formattedVal}
+                        </span>
                       </div>
-                      <span style={{ width: 70, textAlign: 'right', fontWeight: 700, color: 'var(--text)' }}>
-                        {typeof pt.value === 'number' ? pt.value.toFixed(1) : pt.value}
-                      </span>
-                    </div>
-                  )
-                })}
+                    )
+                  })
+                })()}
               </div>
             </div>
           )}
@@ -403,27 +429,25 @@ export default function Reports() {
               No records found matching the specified report filters.
             </div>
           ) : (
-            <div style={{ overflowX: 'auto' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.85rem' }}>
+            <div className="report-table-scroll">
+              <table className="report-preview-table">
                 <thead>
-                  <tr style={{ borderBottom: '2px solid var(--border)', background: 'var(--surface-secondary)' }}>
+                  <tr>
                     {(reportResult.columns || []).map((col) => {
-                      const isSorted = sortField === col.name
+                      const colKey = col.key ?? col.name
+                      const colLabel = col.label ?? col.header
+                      const isSorted = sortField === colKey
+                      const isNum = col.type === 'NUMBER' || col.type === 'CURRENCY' || col.type === 'PERCENTAGE'
                       return (
                         <th
-                          key={col.name}
-                          onClick={() => handleSort(col.name)}
+                          key={colKey}
+                          onClick={() => handleSort(colKey)}
                           style={{
-                            padding: '10px 12px',
-                            fontWeight: 700,
                             color: isSorted ? 'var(--primary, #0f766e)' : 'var(--text)',
-                            cursor: 'pointer',
-                            userSelect: 'none',
-                            whiteSpace: 'nowrap',
-                            textAlign: (col.type === 'NUMBER' || col.type === 'CURRENCY' || col.type === 'PERCENTAGE') ? 'right' : 'left'
+                            textAlign: isNum ? 'right' : 'left'
                           }}
                         >
-                          {col.header}
+                          {colLabel}
                           {isSorted && (sortDirection === 'asc' ? ' ↑' : ' ↓')}
                         </th>
                       )
@@ -435,23 +459,23 @@ export default function Reports() {
                     <tr
                       key={rowIdx}
                       style={{
-                        borderBottom: '1px solid var(--border)',
                         background: rowIdx % 2 === 0 ? 'var(--surface)' : 'var(--surface-secondary)'
                       }}
                     >
-                      {(reportResult.columns || []).map((col) => (
-                        <td
-                          key={col.name}
-                          style={{
-                            padding: '10px 12px',
-                            color: 'var(--text)',
-                            whiteSpace: 'nowrap',
-                            textAlign: (col.type === 'NUMBER' || col.type === 'CURRENCY' || col.type === 'PERCENTAGE') ? 'right' : 'left'
-                          }}
-                        >
-                          {formatReportCellValue(row[col.name], col.type)}
-                        </td>
-                      ))}
+                      {(reportResult.columns || []).map((col) => {
+                        const colKey = col.key ?? col.name
+                        const isNum = col.type === 'NUMBER' || col.type === 'CURRENCY' || col.type === 'PERCENTAGE'
+                        return (
+                          <td
+                            key={colKey}
+                            style={{
+                              textAlign: isNum ? 'right' : 'left'
+                            }}
+                          >
+                            {formatReportCellValue(row[colKey], col.type)}
+                          </td>
+                        )
+                      })}
                     </tr>
                   ))}
                 </tbody>
@@ -459,20 +483,38 @@ export default function Reports() {
                 {/* Summary / Totals Row */}
                 {reportResult.totals && Object.keys(reportResult.totals).length > 0 && (
                   <tfoot>
-                    <tr style={{
-                      borderTop: '2px solid var(--text)',
-                      background: 'var(--surface-secondary)',
-                      fontWeight: 800
-                    }}>
+                    <tr>
                       {(reportResult.columns || []).map((col, idx) => {
-                        const totalVal = reportResult.totals[col.name]
+                        const colKey = col.key ?? col.name
+                        const totalFallbackMap = {
+                          operatingHours: 'totalOperatingHours',
+                          usedHours: 'totalUsedHours',
+                          utilizationPercentage: 'averageUtilization',
+                          utilizationRate: 'averageUtilization',
+                          hoursUsed: 'totalHoursUsed',
+                          totalSpend: 'totalSpend',
+                          allocatedBudget: 'totalBudget',
+                          maintenanceCost: 'totalMaintenanceCost',
+                          totalDowntimeHours: 'totalDowntimeHours',
+                          purchaseCost: 'totalPurchaseCost',
+                          usageRevenue: 'totalUsageRevenue',
+                          roiPercentage: 'averageRoi',
+                          sharedHours: 'totalSharedHours',
+                          accruedRevenue: 'totalAccruedRevenue',
+                          bookingCount: 'totalBookings',
+                          totalBookings: 'totalBookings',
+                          externalBookings: 'totalExternalBookings',
+                          workOrderCount: 'totalWorkOrders',
+                          workOrdersCount: 'totalWorkOrders',
+                          totalWorkOrders: 'totalWorkOrders',
+                        }
+                        const totalVal = reportResult.totals[colKey] ?? (totalFallbackMap[colKey] ? reportResult.totals[totalFallbackMap[colKey]] : undefined)
+                        const isNum = col.type === 'NUMBER' || col.type === 'CURRENCY' || col.type === 'PERCENTAGE'
                         return (
                           <td
-                            key={col.name}
+                            key={colKey}
                             style={{
-                              padding: '12px',
-                              textAlign: (col.type === 'NUMBER' || col.type === 'CURRENCY' || col.type === 'PERCENTAGE') ? 'right' : 'left',
-                              color: 'var(--text)'
+                              textAlign: isNum ? 'right' : 'left'
                             }}
                           >
                             {idx === 0

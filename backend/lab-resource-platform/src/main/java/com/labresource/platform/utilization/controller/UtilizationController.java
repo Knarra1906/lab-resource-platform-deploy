@@ -4,6 +4,9 @@ package com.labresource.platform.utilization.controller;
 import com.labresource.platform.utilization.entity.Utilization;
 import com.labresource.platform.utilization.service.UtilizationService;
 import com.labresource.platform.common.security.ResourceAccessPolicy;
+import com.labresource.platform.equipment.repository.EquipmentRepository;
+import com.labresource.platform.user.entity.User;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.http.HttpStatus;
@@ -21,6 +24,9 @@ public class UtilizationController {
     private final UtilizationService utilizationService;
     private final ResourceAccessPolicy resourceAccess;
 
+    @Autowired(required = false)
+    private EquipmentRepository equipmentRepository;
+
     public UtilizationController(UtilizationService utilizationService,
                                  ResourceAccessPolicy resourceAccess) {
         this.utilizationService = utilizationService;
@@ -32,7 +38,20 @@ public class UtilizationController {
         Authentication auth = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
         return ResponseEntity.ok(utilizationService.getAllRecords().stream()
                 .filter(record -> resourceAccess.canAccessUtilization(record.getId(), auth))
+                .filter(record -> matchesDepartmentScopeIfDeptHead(record.getEquipmentId(), auth))
                 .collect(Collectors.toList()));
+    }
+
+    private boolean matchesDepartmentScopeIfDeptHead(Long equipmentId, Authentication auth) {
+        if (auth == null || equipmentRepository == null) return true;
+        boolean isPureDeptHead = resourceAccess.hasAnyRole(auth, "DEPARTMENT_HEAD")
+                && !resourceAccess.hasAnyRole(auth, "LAB_MANAGER", "INSTITUTION_ADMIN", "SYSTEM_ADMIN");
+        if (!isPureDeptHead) return true;
+        User user = resourceAccess.currentUser(auth).orElse(null);
+        if (user == null || user.getDepartmentId() == null || equipmentId == null) return false;
+        return equipmentRepository.findById(equipmentId)
+                .map(eq -> user.getDepartmentId().equals(eq.getDepartmentId()))
+                .orElse(false);
     }
 
     @GetMapping("/{id}")
@@ -55,6 +74,7 @@ public class UtilizationController {
         Authentication auth = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
         return ResponseEntity.ok(utilizationService.getRecordsByEquipment(equipmentId).stream()
                 .filter(record -> resourceAccess.canAccessUtilization(record.getId(), auth))
+                .filter(record -> matchesDepartmentScopeIfDeptHead(record.getEquipmentId(), auth))
                 .collect(Collectors.toList()));
     }
 
@@ -162,7 +182,8 @@ public class UtilizationController {
             }
             List<Utilization> records = getAllRecords().getBody();
             double hours = records == null ? 0.0 : records.stream()
-                    .filter(record -> !record.getStartTime().isBefore(start)
+                    .filter(record -> record.getStartTime() != null
+                            && !record.getStartTime().isBefore(start)
                             && !record.getStartTime().isAfter(end))
                     .mapToDouble(record -> record.getActualHours() == null ? 0.0 : record.getActualHours())
                     .sum();

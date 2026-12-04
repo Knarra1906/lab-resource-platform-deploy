@@ -1,8 +1,12 @@
 package com.labresource.platform.storage.controller;
 
+import com.labresource.platform.calibration.entity.CalibrationRecord;
+import com.labresource.platform.calibration.repository.CalibrationRecordRepository;
 import com.labresource.platform.common.security.ResourceAccessPolicy;
+import com.labresource.platform.maintenance.repository.WorkOrderRepository;
 import com.labresource.platform.storage.entity.StoredDocument;
 import com.labresource.platform.storage.service.DocumentService;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.Resource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -26,6 +30,13 @@ public class DocumentController {
     private final DocumentService documentService;
     private final ResourceAccessPolicy resourceAccess;
 
+    @Autowired(required = false)
+    private WorkOrderRepository workOrderRepository;
+
+    @Autowired(required = false)
+    private CalibrationRecordRepository calibrationRecordRepository;
+
+    @Autowired
     public DocumentController(DocumentService documentService, ResourceAccessPolicy resourceAccess) {
         this.documentService = documentService;
         this.resourceAccess = resourceAccess;
@@ -38,6 +49,7 @@ public class DocumentController {
             @RequestParam("entityType") String entityType,
             @RequestParam(value = "entityId", required = false) Long entityId,
             Authentication authentication) {
+        verifyEntityAccess(entityType, entityId, null, authentication);
         Long currentUserId = resourceAccess.currentUserId(authentication);
         StoredDocument doc = documentService.uploadDocument(file, entityType, entityId, currentUserId);
         return ResponseEntity.status(HttpStatus.CREATED).body(doc);
@@ -49,6 +61,8 @@ public class DocumentController {
             @PathVariable Long id,
             @RequestParam("file") MultipartFile file,
             Authentication authentication) {
+        StoredDocument existing = documentService.getDocumentById(id);
+        verifyEntityAccess(existing.getEntityType(), existing.getEntityId(), existing.getUploadedBy(), authentication);
         Long currentUserId = resourceAccess.currentUserId(authentication);
         StoredDocument doc = documentService.replaceDocument(id, file, currentUserId);
         return ResponseEntity.ok(doc);
@@ -58,20 +72,25 @@ public class DocumentController {
     @PreAuthorize("@resourceAccess.hasAnyRole(authentication, 'RESEARCHER_STUDENT', 'LAB_TECHNICIAN', 'LAB_MANAGER', 'DEPARTMENT_HEAD', 'INSTITUTION_ADMIN', 'SYSTEM_ADMIN')")
     public ResponseEntity<List<StoredDocument>> getDocumentsForEntity(
             @PathVariable String entityType,
-            @PathVariable Long entityId) {
+            @PathVariable Long entityId,
+            Authentication authentication) {
+        verifyEntityAccess(entityType, entityId, null, authentication);
         return ResponseEntity.ok(documentService.getDocumentsForEntity(entityType, entityId));
     }
 
     @GetMapping("/{id}")
     @PreAuthorize("@resourceAccess.hasAnyRole(authentication, 'RESEARCHER_STUDENT', 'LAB_TECHNICIAN', 'LAB_MANAGER', 'DEPARTMENT_HEAD', 'INSTITUTION_ADMIN', 'SYSTEM_ADMIN')")
-    public ResponseEntity<StoredDocument> getDocumentById(@PathVariable Long id) {
-        return ResponseEntity.ok(documentService.getDocumentById(id));
+    public ResponseEntity<StoredDocument> getDocumentById(@PathVariable Long id, Authentication authentication) {
+        StoredDocument doc = documentService.getDocumentById(id);
+        verifyEntityAccess(doc.getEntityType(), doc.getEntityId(), doc.getUploadedBy(), authentication);
+        return ResponseEntity.ok(doc);
     }
 
     @GetMapping("/{id}/access-url")
     @PreAuthorize("@resourceAccess.hasAnyRole(authentication, 'RESEARCHER_STUDENT', 'LAB_TECHNICIAN', 'LAB_MANAGER', 'DEPARTMENT_HEAD', 'INSTITUTION_ADMIN', 'SYSTEM_ADMIN')")
-    public ResponseEntity<Map<String, Object>> getPresignedAccessUrl(@PathVariable Long id) {
+    public ResponseEntity<Map<String, Object>> getPresignedAccessUrl(@PathVariable Long id, Authentication authentication) {
         StoredDocument doc = documentService.getDocumentById(id);
+        verifyEntityAccess(doc.getEntityType(), doc.getEntityId(), doc.getUploadedBy(), authentication);
         String accessUrl = documentService.generatePresignedUrl(id);
         return ResponseEntity.ok(Map.of(
                 "id", doc.getId(),
@@ -105,8 +124,9 @@ public class DocumentController {
 
     @GetMapping("/{id}/download")
     @PreAuthorize("@resourceAccess.hasAnyRole(authentication, 'RESEARCHER_STUDENT', 'LAB_TECHNICIAN', 'LAB_MANAGER', 'DEPARTMENT_HEAD', 'INSTITUTION_ADMIN', 'SYSTEM_ADMIN')")
-    public ResponseEntity<Resource> downloadDocument(@PathVariable Long id) {
+    public ResponseEntity<Resource> downloadDocument(@PathVariable Long id, Authentication authentication) {
         StoredDocument doc = documentService.getDocumentById(id);
+        verifyEntityAccess(doc.getEntityType(), doc.getEntityId(), doc.getUploadedBy(), authentication);
         Resource resource = documentService.loadResourceByReference(doc.getFileReference());
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(doc.getFileType() != null ? doc.getFileType() : "application/octet-stream"))
@@ -116,9 +136,40 @@ public class DocumentController {
 
     @DeleteMapping("/{id}")
     @PreAuthorize("@resourceAccess.hasAnyRole(authentication, 'LAB_MANAGER', 'INSTITUTION_ADMIN', 'SYSTEM_ADMIN')")
-    public ResponseEntity<Void> deleteDocument(@PathVariable Long id) {
+    public ResponseEntity<Void> deleteDocument(@PathVariable Long id, Authentication authentication) {
+        StoredDocument doc = documentService.getDocumentById(id);
+        verifyEntityAccess(doc.getEntityType(), doc.getEntityId(), doc.getUploadedBy(), authentication);
         documentService.deleteDocument(id);
         return ResponseEntity.noContent().build();
+    }
+
+    private void verifyEntityAccess(String entityType, Long entityId, Long uploadedBy, Authentication auth) {
+        if (auth == null || resourceAccess.isSystemAdmin(auth)) {
+            return;
+        }
+        if (entityId == null) {
+            if (uploadedBy != null && !java.util.Objects.equals(uploadedBy, resourceAccess.currentUserId(auth))) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Access denied to this document.");
+            }
+            return;
+        }
+        String type = entityType != null ? entityType.trim().toUpperCase() : "";
+        boolean allowed = switch (type) {
+            case "EQUIPMENT", "EQUIPMENT_MANUAL" -> resourceAccess.canAccessEquipment(entityId, auth);
+            case "WORK_ORDER", "MAINTENANCE_REPORT" -> workOrderRepository == null
+                    || workOrderRepository.findById(entityId)
+                    .map(wo -> resourceAccess.canAccessEquipment(wo.getEquipmentId(), auth))
+                    .orElseGet(() -> resourceAccess.canAccessEquipment(entityId, auth));
+            case "CALIBRATION_RECORD", "CALIBRATION_CERTIFICATE" -> calibrationRecordRepository == null
+                    || calibrationRecordRepository.findById(entityId)
+                    .map(rec -> rec.getEquipment() != null && resourceAccess.canAccessEquipment(rec.getEquipment().getId(), auth))
+                    .orElseGet(() -> resourceAccess.canAccessEquipment(entityId, auth));
+            case "USER" -> resourceAccess.canAccessUser(entityId, auth);
+            default -> uploadedBy == null || java.util.Objects.equals(uploadedBy, resourceAccess.currentUserId(auth));
+        };
+        if (!allowed) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Document belongs to another institution or restricted entity.");
+        }
     }
 
     private String determineContentType(String filename) {

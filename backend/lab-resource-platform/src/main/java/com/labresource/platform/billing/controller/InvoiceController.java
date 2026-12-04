@@ -1,13 +1,21 @@
 package com.labresource.platform.billing.controller;
 
+import com.labresource.platform.billing.model.FinancialSummaryDTO;
 import com.labresource.platform.billing.model.GenerateInvoiceRequest;
 import com.labresource.platform.billing.model.InvoiceDTO;
 import com.labresource.platform.billing.model.InvoiceDetailDTO;
 import com.labresource.platform.billing.model.InvoiceStatus;
+import com.labresource.platform.billing.service.BillingAnalyticsService;
 import com.labresource.platform.billing.service.InvoiceService;
 import com.labresource.platform.common.security.ResourceAccessPolicy;
+import com.labresource.platform.institution.entity.Department;
+import com.labresource.platform.institution.entity.Institution;
+import com.labresource.platform.institution.repository.DepartmentRepository;
+import com.labresource.platform.institution.repository.InstitutionRepository;
+import org.springframework.web.server.ResponseStatusException;
 import com.labresource.platform.report.service.PdfExportService;
 import com.labresource.platform.user.entity.User;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -32,10 +40,45 @@ public class InvoiceController {
     private final ResourceAccessPolicy resourceAccess;
     private final PdfExportService pdfExportService;
 
+    @Autowired(required = false)
+    private BillingAnalyticsService billingAnalyticsService;
+
+    @Autowired(required = false)
+    private InstitutionRepository institutionRepository;
+
+    @Autowired(required = false)
+    private DepartmentRepository departmentRepository;
+
+    @Autowired
     public InvoiceController(InvoiceService invoiceService, ResourceAccessPolicy resourceAccess, PdfExportService pdfExportService) {
         this.invoiceService = invoiceService;
         this.resourceAccess = resourceAccess;
         this.pdfExportService = pdfExportService;
+    }
+
+    @GetMapping("/summary")
+    @PreAuthorize("@resourceAccess.hasAnyRole(authentication, 'INSTITUTION_ADMIN', 'LAB_MANAGER', 'SYSTEM_ADMIN')")
+    public ResponseEntity<FinancialSummaryDTO> getInvoiceSummary(
+            @RequestParam(required = false) Long institutionId,
+            @RequestParam(value = "startDate", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+            @RequestParam(value = "from", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(value = "endDate", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
+            @RequestParam(value = "to", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            Authentication authentication) {
+
+        Long scopedInstId = resourceAccess.scopedInstitutionId(institutionId, authentication);
+        if (scopedInstId == null && resourceAccess.isSystemAdmin(authentication) && institutionRepository != null) {
+            scopedInstId = institutionRepository.findByStatus("APPROVED").stream()
+                    .findFirst()
+                    .map(Institution::getId)
+                    .orElseGet(() -> institutionRepository.findAll().stream().findFirst().map(Institution::getId).orElse(null));
+        }
+        LocalDate effectiveStart = startDate != null ? startDate : from;
+        LocalDate effectiveEnd = endDate != null ? endDate : to;
+        if (billingAnalyticsService == null) {
+            return ResponseEntity.ok(FinancialSummaryDTO.builder().build());
+        }
+        return ResponseEntity.ok(billingAnalyticsService.getFinancialSummary(scopedInstId, effectiveStart, effectiveEnd));
     }
 
     @PostMapping("/generate")
@@ -51,7 +94,7 @@ public class InvoiceController {
     }
 
     @GetMapping("/issued")
-    @PreAuthorize("@resourceAccess.hasAnyRole(authentication, 'INSTITUTION_ADMIN', 'LAB_MANAGER')")
+    @PreAuthorize("@resourceAccess.hasAnyRole(authentication, 'INSTITUTION_ADMIN', 'LAB_MANAGER', 'SYSTEM_ADMIN')")
     public ResponseEntity<Page<InvoiceDTO>> getIssuedInvoices(
             @RequestParam(required = false) Long institutionId,
             @RequestParam(required = false) InvoiceStatus status,
@@ -63,12 +106,16 @@ public class InvoiceController {
             Authentication authentication) {
 
         Long scopedInstId = resourceAccess.scopedInstitutionId(institutionId, authentication);
-        Pageable pageable = PageRequest.of(Math.max(0, page), Math.max(1, size), parseSort(sort));
+        int clampedSize = Math.min(100, Math.max(1, size));
+        Pageable pageable = PageRequest.of(Math.max(0, page), clampedSize, parseSort(sort));
+        if (scopedInstId == null && !resourceAccess.isSystemAdmin(authentication)) {
+            return ResponseEntity.ok(Page.empty(pageable));
+        }
         return ResponseEntity.ok(invoiceService.getIssuedInvoices(scopedInstId, status, startDate, endDate, pageable));
     }
 
     @GetMapping("/received")
-    @PreAuthorize("@resourceAccess.hasAnyRole(authentication, 'INSTITUTION_ADMIN', 'LAB_MANAGER', 'DEPARTMENT_HEAD')")
+    @PreAuthorize("@resourceAccess.hasAnyRole(authentication, 'INSTITUTION_ADMIN', 'LAB_MANAGER', 'DEPARTMENT_HEAD', 'SYSTEM_ADMIN')")
     public ResponseEntity<Page<InvoiceDTO>> getReceivedInvoices(
             @RequestParam(required = false) Long institutionId,
             @RequestParam(required = false) Long departmentId,
@@ -83,24 +130,43 @@ public class InvoiceController {
         Long scopedInstId = resourceAccess.scopedInstitutionId(institutionId, authentication);
         User user = resourceAccess.currentUser(authentication).orElse(null);
         Long deptId = departmentId;
-        if (resourceAccess.hasAnyRole(authentication, "DEPARTMENT_HEAD") && user != null) {
+        boolean isPureDeptHead = resourceAccess.hasAnyRole(authentication, "DEPARTMENT_HEAD")
+                && !resourceAccess.hasAnyRole(authentication, "INSTITUTION_ADMIN", "LAB_MANAGER", "SYSTEM_ADMIN");
+        Pageable pageable = PageRequest.of(Math.max(0, page), Math.min(100, Math.max(1, size)), parseSort(sort));
+        if (isPureDeptHead) {
+            if (user == null || user.getDepartmentId() == null) {
+                return ResponseEntity.ok(Page.empty(pageable));
+            }
+            if (departmentId != null && !departmentId.equals(user.getDepartmentId())) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Access denied to foreign department invoices.");
+            }
             deptId = user.getDepartmentId();
+        } else if (scopedInstId == null && !resourceAccess.isSystemAdmin(authentication)) {
+            return ResponseEntity.ok(Page.empty(pageable));
+        } else if (deptId != null && !resourceAccess.isSystemAdmin(authentication) && departmentRepository != null && scopedInstId != null) {
+            Department requestedDept = departmentRepository.findById(deptId).orElse(null);
+            if (requestedDept != null && !scopedInstId.equals(requestedDept.getInstitutionId())) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Department does not belong to your institution.");
+            }
         }
 
-        Pageable pageable = PageRequest.of(Math.max(0, page), Math.max(1, size), parseSort(sort));
         return ResponseEntity.ok(invoiceService.getReceivedInvoices(scopedInstId, deptId, status, startDate, endDate, pageable));
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("@resourceAccess.hasAnyRole(authentication, 'INSTITUTION_ADMIN', 'LAB_MANAGER', 'DEPARTMENT_HEAD')")
+    @PreAuthorize("@resourceAccess.hasAnyRole(authentication, 'INSTITUTION_ADMIN', 'LAB_MANAGER', 'DEPARTMENT_HEAD', 'SYSTEM_ADMIN')")
     public ResponseEntity<InvoiceDetailDTO> getInvoiceDetail(
             @PathVariable Long id,
             Authentication authentication) {
 
+        boolean isSysAdmin = resourceAccess.isSystemAdmin(authentication);
         User user = resourceAccess.currentUser(authentication).orElse(null);
-        Long actorInstId = user != null ? user.getInstitutionId() : null;
-        Long actorDeptId = user != null ? user.getDepartmentId() : null;
-        return ResponseEntity.ok(invoiceService.getInvoiceDetail(id, actorInstId, actorDeptId));
+        boolean isPureDeptHead = user != null && !isSysAdmin
+                && resourceAccess.hasAnyRole(authentication, "DEPARTMENT_HEAD")
+                && !resourceAccess.hasAnyRole(authentication, "INSTITUTION_ADMIN", "LAB_MANAGER");
+        Long actorInstId = (user != null && !isSysAdmin && !isPureDeptHead) ? user.getInstitutionId() : null;
+        Long actorDeptId = isPureDeptHead ? user.getDepartmentId() : null;
+        return ResponseEntity.ok(invoiceService.getInvoiceDetail(id, actorInstId, actorDeptId, isSysAdmin));
     }
 
     @GetMapping("/{id}/pdf")
@@ -109,13 +175,15 @@ public class InvoiceController {
             @PathVariable Long id,
             Authentication authentication) {
 
+        boolean isSysAdmin = resourceAccess.isSystemAdmin(authentication);
         User user = resourceAccess.currentUser(authentication).orElse(null);
-        Long actorInstId = (user != null && !resourceAccess.isSystemAdmin(authentication)) ? user.getInstitutionId() : null;
-        Long actorDeptId = (user != null && resourceAccess.hasAnyRole(authentication, "DEPARTMENT_HEAD") && !resourceAccess.hasAnyRole(authentication, "INSTITUTION_ADMIN", "SYSTEM_ADMIN"))
-                ? user.getDepartmentId()
-                : null;
+        boolean isPureDeptHead = user != null && !isSysAdmin
+                && resourceAccess.hasAnyRole(authentication, "DEPARTMENT_HEAD")
+                && !resourceAccess.hasAnyRole(authentication, "INSTITUTION_ADMIN", "LAB_MANAGER");
+        Long actorInstId = (user != null && !isSysAdmin && !isPureDeptHead) ? user.getInstitutionId() : null;
+        Long actorDeptId = isPureDeptHead ? user.getDepartmentId() : null;
 
-        InvoiceDetailDTO invoiceDetail = invoiceService.getInvoiceDetail(id, actorInstId, actorDeptId);
+        InvoiceDetailDTO invoiceDetail = invoiceService.getInvoiceDetail(id, actorInstId, actorDeptId, isSysAdmin);
         byte[] pdfBytes = pdfExportService.generateInvoicePdf(invoiceDetail);
 
         String invNum = (invoiceDetail.getInvoice() != null && invoiceDetail.getInvoice().getInvoiceNumber() != null)
@@ -167,6 +235,9 @@ public class InvoiceController {
         }
         String[] parts = sort.split(",");
         String property = parts[0].trim();
+        if (!java.util.Set.of("createdAt", "dueDate", "totalAmount", "subtotal", "status", "invoiceNumber", "periodStart", "periodEnd", "issuedAt", "id").contains(property)) {
+            property = "createdAt";
+        }
         Sort.Direction direction = parts.length > 1 && "asc".equalsIgnoreCase(parts[1].trim())
                 ? Sort.Direction.ASC : Sort.Direction.DESC;
         return Sort.by(direction, property);

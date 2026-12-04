@@ -83,16 +83,18 @@ public class DepartmentController {
 
     @PreAuthorize("hasAnyRole('INSTITUTION_ADMIN', 'SYSTEM_ADMIN')")
     @DeleteMapping("/{id}")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void deleteDepartment(@PathVariable Long id, Authentication authentication) {
+    public ResponseEntity<?> deleteDepartment(@PathVariable Long id, Authentication authentication) {
         try {
             Department existing = departmentService.getDepartmentById(id);
             if (!resourceAccess.canAccessInstitution(existing.getInstitutionId(), authentication)) {
                 throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Department access denied");
             }
             departmentService.deleteDepartment(id);
+            return ResponseEntity.noContent().build();
         } catch (IllegalArgumentException ex) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage());
+        } catch (IllegalStateException ex) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("message", ex.getMessage()));
         }
     }
 }

@@ -43,9 +43,20 @@ public class CalibrationController {
             @RequestParam(defaultValue = "20") int size,
             Authentication authentication) {
         Long institutionId = resourceAccess.scopedInstitutionId(null, authentication);
-        Pageable pageable = PageRequest.of(Math.max(0, page), Math.max(1, size));
+        Long effectiveDeptId = departmentId;
+        boolean isPureDeptHead = resourceAccess.hasAnyRole(authentication, "DEPARTMENT_HEAD")
+                && !resourceAccess.hasAnyRole(authentication, "LAB_TECHNICIAN", "LAB_MANAGER", "INSTITUTION_ADMIN", "SYSTEM_ADMIN");
+        if (isPureDeptHead) {
+            var user = resourceAccess.currentUser(authentication).orElse(null);
+            Long ownDeptId = user != null ? user.getDepartmentId() : null;
+            if (departmentId != null && !java.util.Objects.equals(departmentId, ownDeptId)) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Access denied to foreign department calibration records.");
+            }
+            effectiveDeptId = ownDeptId != null ? ownDeptId : -1L;
+        }
+        Pageable pageable = PageRequest.of(Math.max(0, page), Math.min(100, Math.max(1, size)));
         Page<CalibrationOverviewItem> overview = calibrationRecordService.getCalibrationOverview(
-                institutionId, departmentId, state, keyword, pageable
+                institutionId, effectiveDeptId, state, keyword, pageable
         );
         return ResponseEntity.ok(overview);
     }
@@ -137,11 +148,12 @@ public class CalibrationController {
                 record.setNextDueDate(record.getScheduledDate());
             }
 
-            if (request.containsKey("assignedTo") && request.get("assignedTo") != null) {
+            if (request.containsKey("assignedTo") && request.get("assignedTo") != null && !request.get("assignedTo").toString().isBlank()) {
                 Long techId = Long.valueOf(request.get("assignedTo").toString());
-                if (resourceAccess.isTechnician(techId) && resourceAccess.canAccessUser(techId, authentication)) {
-                    record.setAssignedTo(techId);
+                if (!resourceAccess.isTechnician(techId) || !resourceAccess.canAccessUser(techId, authentication)) {
+                    throw new IllegalArgumentException("Assigned user must be an active technician in your institution.");
                 }
+                record.setAssignedTo(techId);
             }
 
             if (request.containsKey("notes") && request.get("notes") != null) {
@@ -162,6 +174,12 @@ public class CalibrationController {
             @RequestBody Map<String, Object> request,
             Authentication authentication) {
         try {
+            CalibrationRecord existing = calibrationRecordService.getById(id);
+            Long equipmentId = existing != null && existing.getEquipment() != null ? existing.getEquipment().getId() : null;
+            if (!resourceAccess.isSystemAdmin(authentication)
+                    && (equipmentId == null || !resourceAccess.canAccessEquipment(equipmentId, authentication))) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Access denied to this calibration record.");
+            }
             LocalDate calibrationDate = request.get("calibrationDate") != null
                     ? LocalDate.parse(request.get("calibrationDate").toString()) : LocalDate.now();
             String result = request.get("result") != null ? request.get("result").toString() : null;

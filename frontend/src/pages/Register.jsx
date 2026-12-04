@@ -41,8 +41,9 @@ export default function Register() {
     api.get('/api/institutions')
       .then((res) => {
         if (active && Array.isArray(res.data)) {
-          setInstitutions(res.data)
-          setForm((prev) => (!prev.institutionId && res.data.length > 0 ? { ...prev, institutionId: String(res.data[0].id) } : prev))
+          const approved = res.data.filter((inst) => !inst.status || inst.status === 'APPROVED')
+          setInstitutions(approved)
+          setForm((prev) => (!prev.institutionId && approved.length > 0 ? { ...prev, institutionId: String(approved[0].id) } : prev))
         }
       })
       .catch(() => {
@@ -57,6 +58,7 @@ export default function Register() {
   useEffect(() => {
     if (!form.institutionId) return
     let active = true
+    setLoadingDepartments(true)
     api.get(`/api/institutions/${form.institutionId}/departments/public`)
       .then((res) => {
         if (active && Array.isArray(res.data)) {
@@ -146,7 +148,9 @@ export default function Register() {
     } catch (err) {
       const status = err.response?.status
       const data = err.response?.data
-      const serverMessage = typeof data?.message === 'string' ? data.message : ''
+      const serverMessage = typeof data?.message === 'string'
+        ? data.message
+        : (typeof data?.error === 'string' ? data.error : '')
 
       if (!err.response) {
         setError('Unable to connect to the server. Check that the backend is running.')

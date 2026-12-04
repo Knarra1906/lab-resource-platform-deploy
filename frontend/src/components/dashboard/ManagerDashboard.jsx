@@ -2,6 +2,7 @@ import { useEffect, useState, useCallback } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import api from '../../api/axiosInstance'
 import { useAuth } from '../../context/AuthContext'
+import { normalizeManagerDashboard } from '../../access/dashboardModel.js'
 
 export default function ManagerDashboard() {
   const { user } = useAuth()
@@ -95,19 +96,25 @@ export default function ManagerDashboard() {
   }
 
   const {
-    scope = 'INSTITUTION',
-    departmentName,
-    utilizationAgainstTarget = { targetUtilizationPercentage: 70.0, currentUtilizationPercentage: 0.0, bookedHours: 0.0, totalAvailableHours: 0.0, status: 'RED' },
-    hourlyBookingHeatmap = [],
-    bookingAdoptionPercentage = 0.0,
-    noShowRatePercentage = 0.0,
-    highDemandEquipment = [],
-    openWorkOrdersBySeverity = {},
-    equipmentUnderMaintenance = [],
-    preventiveScheduleAlerts = [],
-    calibrationOverview = { VALID: 0, DUE_SOON: 0, EXPIRED: 0, NONE: 0 },
-    roleSpecificApprovals = { pendingBookingApprovals: 0, pendingSharingRequests: 0 },
-  } = data || {}
+    scope,
+    departmentId: resolvedDeptId,
+    departmentName: dtoDepartmentName,
+    utilizationAgainstTarget,
+    hourlyBookingHeatmap,
+    bookingAdoptionPercentage,
+    noShowRatePercentage,
+    highDemandEquipment,
+    openWorkOrdersBySeverity,
+    equipmentUnderMaintenance,
+    preventiveScheduleAlerts,
+    calibrationOverview,
+    pendingBookingApprovalsCount,
+    pendingSharingRequestsCount,
+  } = normalizeManagerDashboard(data)
+
+  const resolvedDepartmentName = dtoDepartmentName
+    || departments.find((d) => String(d.id) === String(resolvedDeptId || departmentIdParam))?.name
+    || 'Your Department'
 
   const currentUtil = utilizationAgainstTarget.currentUtilizationPercentage || 0.0
   const targetUtil = utilizationAgainstTarget.targetUtilizationPercentage || 70.0
@@ -117,6 +124,14 @@ export default function ManagerDashboard() {
 
   return (
     <div style={{ maxWidth: 1250, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 24 }}>
+      {error && (
+        <div className="alert alert-danger" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+          <span>{error}</span>
+          <button type="button" onClick={loadData} className="btn btn-secondary" style={{ padding: '4px 10px', fontSize: '0.8rem' }}>
+            Retry
+          </button>
+        </div>
+      )}
       {/* 1. Header with Period Selector & Scope Filters */}
       <section style={{
         background: 'var(--surface)',
@@ -142,7 +157,7 @@ export default function ManagerDashboard() {
               {isDeptHead ? 'DEPARTMENT HEAD DASHBOARD' : 'LAB MANAGER DASHBOARD'}
             </span>
             <span style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>
-              Scope: <strong>{scope === 'DEPARTMENT' ? (departmentName || 'Your Department') : 'Institution-wide'}</strong>
+              Scope: <strong>{scope === 'DEPARTMENT' ? resolvedDepartmentName : 'Institution-wide'}</strong>
             </span>
           </div>
           <h1 style={{ fontSize: '1.65rem', fontWeight: 800, margin: 0, color: 'var(--text)' }}>
@@ -216,7 +231,7 @@ export default function ManagerDashboard() {
       </section>
 
       {/* 2. Key Metrics & Approvals Row */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 14 }}>
+      <div className="dashboard-kpi-4col">
         {/* Utilization vs Target Card */}
         <div style={{
           background: 'var(--surface)',
@@ -295,8 +310,8 @@ export default function ManagerDashboard() {
         }}>
           <div>
             <div style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-muted)' }}>ACTION REQUIRED</div>
-            <div style={{ fontSize: '2.1rem', fontWeight: 800, color: 'var(--text)', marginTop: 8 }}>
-              {isDeptHead ? (roleSpecificApprovals.pendingSharingRequests || 0) : (roleSpecificApprovals.pendingBookingApprovals || 0)}
+            <div style={{ fontSize: '2.1rem', fontWeight: 800, color: 'var(--text)', marginTop: 8, fontVariantNumeric: 'tabular-nums' }}>
+              {isDeptHead ? pendingSharingRequestsCount : pendingBookingApprovalsCount}
             </div>
             <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: 2 }}>
               {isDeptHead ? 'Pending Department Sharing Requests' : 'Pending Booking Approvals'}
@@ -391,7 +406,7 @@ export default function ManagerDashboard() {
       </section>
 
       {/* 4. High-Demand Equipment & Calibration Overview Grid */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: 20 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 360px), 1fr))', gap: 20 }}>
         {/* Top High-Demand Equipment */}
         <section style={{
           background: 'var(--surface)',
@@ -439,11 +454,11 @@ export default function ManagerDashboard() {
                     </div>
                   </div>
                   <div style={{ textAlign: 'right' }}>
-                    <div style={{ fontWeight: 700, fontSize: '0.85rem', color: '#0284c7' }}>
-                      {eq.totalBookings} bookings
+                    <div style={{ fontWeight: 700, fontSize: '0.85rem', color: 'var(--accent-ocean)' }}>
+                      {eq.bookingCount} bookings
                     </div>
-                    <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                      {eq.totalHoursUsed?.toFixed(1) || '0.0'} hrs
+                    <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontVariantNumeric: 'tabular-nums' }}>
+                      {eq.hoursUsed.toFixed(1)} hrs ({eq.utilizationRate.toFixed(1)}%)
                     </div>
                   </div>
                 </div>
@@ -531,7 +546,7 @@ export default function ManagerDashboard() {
                         {alert.equipmentName}
                       </strong>
                       <span style={{ color: 'var(--text-muted)', marginLeft: 6 }}>
-                        ({alert.repeatPeriod || 'Periodic'})
+                        ({alert.frequency || 'Periodic'})
                       </span>
                     </div>
                     <span style={{

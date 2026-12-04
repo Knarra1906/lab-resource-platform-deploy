@@ -105,7 +105,7 @@ INSERT INTO user_roles (user_id, role_id) VALUES
 INSERT INTO equipment (id, name, asset_tag, category, description, institution_id, department_id, lab_location, quantity, status, shareable, hourly_rate, purchase_date, purchase_cost, specifications, created_at) VALUES
     (1, 'High-Resolution Confocal Laser Microscope', 'EQ-MREC-MIC-01', 'Microscopy & Imaging', 'Multi-channel confocal microscope for advanced fluorescence and live-cell imaging', 1, 2, 'Advanced Microscopy Center, Block B, Room 204', 1, 'AVAILABLE', TRUE, 450.00, CURRENT_DATE - INTERVAL '520 days', 1800000.00, '{"magnification": "100x-1000x", "laser_lines": ["405nm", "488nm", "561nm", "640nm"], "resolution": "120nm"}'::jsonb, NOW() - INTERVAL '25 days'),
     (2, 'Keysight 4-Channel 1GHz Digital Storage Oscilloscope', 'EQ-MREC-OSC-02', 'Electronics & Test', 'High-speed digital storage oscilloscope with protocol decoding and jitter analysis', 1, 2, 'VLSI & Embedded Systems Lab, Block A, Room 102', 2, 'IN_USE', TRUE, 150.00, CURRENT_DATE - INTERVAL '400 days', 450000.00, '{"bandwidth": "1 GHz", "sample_rate": "5 GSa/s", "channels": 4}'::jsonb, NOW() - INTERVAL '25 days'),
-    (3, 'Formlabs Form 3B+ Medical Grade 3D Bioprinter', 'EQ-MREC-BIO-03', 'Additive Manufacturing', 'Precision stereolithography (SLA) 3D printer for biocompatible resins and microfluidics', 1, 3, 'Robotics & Additive Manufacturing Lab, Block D, Room 10', 1, 'MAINTENANCE', FALSE, 250.00, CURRENT_DATE - INTERVAL '300 days', 250000.00, '{"technology": "SLA", "laser_spot_size": "85 microns", "build_volume": "145x145x185mm"}'::jsonb, NOW() - INTERVAL '25 days'),
+    (3, 'Formlabs Form 3B+ Medical Grade 3D Bioprinter', 'EQ-MREC-BIO-03', 'Additive Manufacturing', 'Precision stereolithography (SLA) 3D printer for biocompatible resins and microfluidics', 1, 3, 'Robotics & Additive Manufacturing Lab, Block D, Room 10', 1, 'UNDER_MAINTENANCE', FALSE, 250.00, CURRENT_DATE - INTERVAL '300 days', 250000.00, '{"technology": "SLA", "laser_spot_size": "85 microns", "build_volume": "145x145x185mm"}'::jsonb, NOW() - INTERVAL '25 days'),
     (4, 'Xilinx UltraScale+ FPGA Development Cluster', 'EQ-MREC-FPG-04', 'Embedded Systems & Computing', 'High-density FPGA development boards with PCIe Gen4 and dual 100GbE network interfaces', 1, 1, 'IoT & High-Performance Computing Lab, Tech Park 3F', 4, 'AVAILABLE', TRUE, 200.00, CURRENT_DATE - INTERVAL '600 days', 350000.00, '{"fpga_device": "Kintex UltraScale+ XCKU5P", "logic_cells": "475K", "ddr4_memory": "16 GB"}'::jsonb, NOW() - INTERVAL '25 days'),
     (5, 'Haas Mini Mill 5-Axis CNC Machining Unit', 'EQ-MREC-CNC-05', 'Machining & Fabrication', 'Compact high-precision 5-axis CNC vertical machining center with rigid tapping', 1, 3, 'Precision Workshop, Heavy Engg Hall 1', 1, 'AVAILABLE', FALSE, 350.00, CURRENT_DATE - INTERVAL '750 days', 2200000.00, '{"spindle_speed": "10000 RPM", "travel_xyz": "406x305x254mm", "tool_changer": "10-tool carousel"}'::jsonb, NOW() - INTERVAL '25 days'),
     (6, 'Shimadzu UV-2600i Double-Beam UV-Vis Spectrophotometer', 'EQ-NITW-UV-01', 'Spectroscopy', 'Research-grade double-beam spectrophotometer with integrating sphere attachment', 2, 5, 'Materials Characterization Lab, Science Complex Room 108', 1, 'AVAILABLE', TRUE, 300.00, CURRENT_DATE - INTERVAL '450 days', 850000.00, '{"wavelength_range": "185-900 nm", "spectral_bandwidth": "0.1 to 5 nm", "photometric_accuracy": "+/-0.002 Abs"}'::jsonb, NOW() - INTERVAL '25 days'),
@@ -163,28 +163,30 @@ INSERT INTO sharing_access_grants (id, agreement_id, user_id, status) VALUES
 
 -- 12. Bookings (Historical and Future across Internal and External)
 INSERT INTO bookings (id, equipment_id, user_id, start_time, end_time, purpose, status, sharing_agreement_id, created_at) VALUES
-    (1, 2, 9, CURRENT_TIMESTAMP - INTERVAL '10 days' + TIME '10:00:00' - TIME '00:00:00', CURRENT_TIMESTAMP - INTERVAL '10 days' + TIME '13:00:00' - TIME '00:00:00', 'Automated jitter and eye-diagram signal characterization', 'COMPLETED', NULL, CURRENT_TIMESTAMP - INTERVAL '12 days'),
-    (2, 1, 9, CURRENT_TIMESTAMP - INTERVAL '8 days' + TIME '09:00:00' - TIME '00:00:00', CURRENT_TIMESTAMP - INTERVAL '8 days' + TIME '15:00:00' - TIME '00:00:00', 'Live-cell fluorescence confocal imaging for drug-delivery assay', 'COMPLETED', NULL, CURRENT_TIMESTAMP - INTERVAL '10 days'),
-    (3, 2, 7, CURRENT_TIMESTAMP - INTERVAL '6 days' + TIME '09:00:00' - TIME '00:00:00', CURRENT_TIMESTAMP - INTERVAL '6 days' + TIME '17:00:00' - TIME '00:00:00', 'Multi-channel serial bus decode bench run', 'COMPLETED', NULL, CURRENT_TIMESTAMP - INTERVAL '8 days'),
-    (4, 1, 7, CURRENT_TIMESTAMP - INTERVAL '4 days' + TIME '09:00:00' - TIME '00:00:00', CURRENT_TIMESTAMP - INTERVAL '4 days' + TIME '17:00:00' - TIME '00:00:00', 'High-throughput fluorescent sample screening', 'COMPLETED', NULL, CURRENT_TIMESTAMP - INTERVAL '6 days'),
-    (5, 1, 7, CURRENT_TIMESTAMP - INTERVAL '2 days' + TIME '09:00:00' - TIME '00:00:00', CURRENT_TIMESTAMP - INTERVAL '2 days' + TIME '17:00:00' - TIME '00:00:00', 'Fluorescence correlation spectroscopy runs', 'COMPLETED', NULL, CURRENT_TIMESTAMP - INTERVAL '4 days'),
-    (6, 3, 8, CURRENT_TIMESTAMP - INTERVAL '15 days' + TIME '09:00:00' - TIME '00:00:00', CURRENT_TIMESTAMP - INTERVAL '15 days' + TIME '17:00:00' - TIME '00:00:00', 'SLA surgical guide dimensional test print', 'COMPLETED', NULL, CURRENT_TIMESTAMP - INTERVAL '16 days'),
-    (7, 3, 8, CURRENT_TIMESTAMP - INTERVAL '12 days' + TIME '09:00:00' - TIME '00:00:00', CURRENT_TIMESTAMP - INTERVAL '12 days' + TIME '17:00:00' - TIME '00:00:00', 'Biocompatible microfluidics prototype fabrication', 'COMPLETED', NULL, CURRENT_TIMESTAMP - INTERVAL '14 days'),
-    (8, 3, 8, CURRENT_TIMESTAMP - INTERVAL '9 days' + TIME '09:00:00' - TIME '00:00:00', CURRENT_TIMESTAMP - INTERVAL '9 days' + TIME '17:00:00' - TIME '00:00:00', 'Orthodontic aligner model batch printing', 'COMPLETED', NULL, CURRENT_TIMESTAMP - INTERVAL '11 days'),
-    (9, 1, 10, CURRENT_TIMESTAMP - INTERVAL '5 days' + TIME '09:00:00' - TIME '00:00:00', CURRENT_TIMESTAMP - INTERVAL '5 days' + TIME '17:00:00' - TIME '00:00:00', 'External partner cellular fluorescence study phase 1', 'COMPLETED', 1, CURRENT_TIMESTAMP - INTERVAL '7 days'),
-    (10, 1, 10, CURRENT_TIMESTAMP - INTERVAL '3 days' + TIME '09:00:00' - TIME '00:00:00', CURRENT_TIMESTAMP - INTERVAL '3 days' + TIME '17:00:00' - TIME '00:00:00', 'External partner cellular fluorescence study phase 2', 'COMPLETED', 1, CURRENT_TIMESTAMP - INTERVAL '5 days'),
+    (1, 2, 9, CURRENT_DATE - INTERVAL '10 days' + TIME '10:00:00', CURRENT_DATE - INTERVAL '10 days' + TIME '13:00:00', 'Automated jitter and eye-diagram signal characterization', 'COMPLETED', NULL, CURRENT_TIMESTAMP - INTERVAL '12 days'),
+    (2, 1, 9, CURRENT_DATE - INTERVAL '8 days' + TIME '09:00:00', CURRENT_DATE - INTERVAL '8 days' + TIME '15:00:00', 'Live-cell fluorescence confocal imaging for drug-delivery assay', 'COMPLETED', NULL, CURRENT_TIMESTAMP - INTERVAL '10 days'),
+    (3, 2, 7, CURRENT_DATE - INTERVAL '6 days' + TIME '09:00:00', CURRENT_DATE - INTERVAL '6 days' + TIME '17:00:00', 'Multi-channel serial bus decode bench run', 'COMPLETED', NULL, CURRENT_TIMESTAMP - INTERVAL '8 days'),
+    (4, 1, 7, CURRENT_DATE - INTERVAL '4 days' + TIME '09:00:00', CURRENT_DATE - INTERVAL '4 days' + TIME '17:00:00', 'High-throughput fluorescent sample screening', 'COMPLETED', NULL, CURRENT_TIMESTAMP - INTERVAL '6 days'),
+    (5, 1, 7, CURRENT_DATE - INTERVAL '2 days' + TIME '09:00:00', CURRENT_DATE - INTERVAL '2 days' + TIME '17:00:00', 'Fluorescence correlation spectroscopy runs', 'COMPLETED', NULL, CURRENT_TIMESTAMP - INTERVAL '4 days'),
+    (6, 3, 8, CURRENT_DATE - INTERVAL '15 days' + TIME '09:00:00', CURRENT_DATE - INTERVAL '15 days' + TIME '17:00:00', 'SLA surgical guide dimensional test print', 'COMPLETED', NULL, CURRENT_TIMESTAMP - INTERVAL '16 days'),
+    (7, 3, 8, CURRENT_DATE - INTERVAL '12 days' + TIME '09:00:00', CURRENT_DATE - INTERVAL '12 days' + TIME '17:00:00', 'Biocompatible microfluidics prototype fabrication', 'COMPLETED', NULL, CURRENT_TIMESTAMP - INTERVAL '14 days'),
+    (8, 3, 8, CURRENT_DATE - INTERVAL '9 days' + TIME '09:00:00', CURRENT_DATE - INTERVAL '9 days' + TIME '17:00:00', 'Orthodontic aligner model batch printing', 'COMPLETED', NULL, CURRENT_TIMESTAMP - INTERVAL '11 days'),
+    (9, 1, 10, CURRENT_DATE - INTERVAL '5 days' + TIME '09:00:00', CURRENT_DATE - INTERVAL '5 days' + TIME '17:00:00', 'External partner cellular fluorescence study phase 1', 'COMPLETED', 1, CURRENT_TIMESTAMP - INTERVAL '7 days'),
+    (10, 1, 10, CURRENT_DATE - INTERVAL '3 days' + TIME '09:00:00', CURRENT_DATE - INTERVAL '3 days' + TIME '17:00:00', 'External partner cellular fluorescence study phase 2', 'COMPLETED', 1, CURRENT_TIMESTAMP - INTERVAL '5 days'),
     (11, 2, 9, CURRENT_DATE + TIME '09:00:00', CURRENT_DATE + TIME '17:00:00', 'FPGA serial link transceivers signal integrity validation', 'APPROVED', NULL, CURRENT_TIMESTAMP - INTERVAL '1 day'),
     (12, 1, 9, CURRENT_DATE + INTERVAL '1 day' + TIME '10:00:00', CURRENT_DATE + INTERVAL '1 day' + TIME '12:00:00', 'High-res confocal microscopy follow-up assay', 'APPROVED', NULL, CURRENT_TIMESTAMP - INTERVAL '1 day'),
-    (13, 4, 9, CURRENT_DATE + INTERVAL '2 days' + TIME '14:00:00', CURRENT_DATE + INTERVAL '2 days' + TIME '17:00:00', 'Edge-AI YOLOv8 inference accelerator quantization and testing', 'PENDING', NULL, CURRENT_TIMESTAMP);
+    (13, 4, 9, CURRENT_DATE + INTERVAL '2 days' + TIME '14:00:00', CURRENT_DATE + INTERVAL '2 days' + TIME '17:00:00', 'Edge-AI YOLOv8 inference accelerator quantization and testing', 'PENDING', NULL, CURRENT_TIMESTAMP),
+    (14, 4, 6, CURRENT_DATE - INTERVAL '11 days' + TIME '09:00:00', CURRENT_DATE - INTERVAL '11 days' + TIME '17:00:00', 'IoT gateway hardware-in-the-loop bitstream synthesis verification', 'COMPLETED', NULL, CURRENT_TIMESTAMP - INTERVAL '12 days'),
+    (15, 4, 6, CURRENT_DATE - INTERVAL '7 days' + TIME '09:00:00', CURRENT_DATE - INTERVAL '7 days' + TIME '17:00:00', 'Distributed multi-FPGA CNN accelerator latency benchmarking', 'COMPLETED', NULL, CURRENT_TIMESTAMP - INTERVAL '8 days');
 
 -- 13. Booking Audit Logs
 INSERT INTO booking_audit_logs (booking_id, event_type, previous_status, new_status, actor_email, occurred_at) VALUES
     (1, 'CREATED', NULL, 'PENDING', 'researcher@mrec.test', NOW() - INTERVAL '12 days'),
     (1, 'STATUS_CHANGE', 'PENDING', 'APPROVED', 'manager@mrec.test', NOW() - INTERVAL '11 days'),
-    (1, 'STATUS_CHANGE', 'APPROVED', 'COMPLETED', 'researcher@mrec.test', NOW() - INTERVAL '10 days' + TIME '13:00:00' - TIME '00:00:00'),
+    (1, 'STATUS_CHANGE', 'APPROVED', 'COMPLETED', 'researcher@mrec.test', CURRENT_DATE - INTERVAL '10 days' + TIME '13:00:00'),
     (2, 'CREATED', NULL, 'PENDING', 'researcher@mrec.test', NOW() - INTERVAL '10 days'),
     (2, 'STATUS_CHANGE', 'PENDING', 'APPROVED', 'manager@mrec.test', NOW() - INTERVAL '9 days'),
-    (2, 'STATUS_CHANGE', 'APPROVED', 'COMPLETED', 'researcher@mrec.test', NOW() - INTERVAL '8 days' + TIME '15:00:00' - TIME '00:00:00'),
+    (2, 'STATUS_CHANGE', 'APPROVED', 'COMPLETED', 'researcher@mrec.test', CURRENT_DATE - INTERVAL '8 days' + TIME '15:00:00'),
     (11, 'CREATED', NULL, 'PENDING', 'researcher@mrec.test', NOW() - INTERVAL '1 day'),
     (11, 'STATUS_CHANGE', 'PENDING', 'APPROVED', 'manager@mrec.test', NOW() - INTERVAL '12 hours'),
     (12, 'CREATED', NULL, 'PENDING', 'researcher@mrec.test', NOW() - INTERVAL '1 day'),
@@ -193,8 +195,8 @@ INSERT INTO booking_audit_logs (booking_id, event_type, previous_status, new_sta
 
 -- 14. Live and Historical Utilization Records
 INSERT INTO utilization_records (id, equipment_id, user_id, booking_id, usage_type, start_time, end_time, actual_hours, notes, created_at) VALUES
-    (1, 2, 9, 1, 'BOOKING', NOW() - INTERVAL '10 days' + TIME '10:00:00' - TIME '00:00:00', NOW() - INTERVAL '10 days' + TIME '13:00:00' - TIME '00:00:00', 3.0, 'Automated jitter and eye-diagram testing completed successfully', NOW() - INTERVAL '10 days' + TIME '13:00:00' - TIME '00:00:00'),
-    (2, 1, 9, 2, 'BOOKING', NOW() - INTERVAL '8 days' + TIME '09:00:00' - TIME '00:00:00', NOW() - INTERVAL '8 days' + TIME '15:00:00' - TIME '00:00:00', 6.0, 'Confocal microscopy imaging run completed', NOW() - INTERVAL '8 days' + TIME '15:00:00' - TIME '00:00:00'),
+    (1, 2, 9, 1, 'BOOKING', CURRENT_DATE - INTERVAL '10 days' + TIME '10:00:00', CURRENT_DATE - INTERVAL '10 days' + TIME '13:00:00', 3.0, 'Automated jitter and eye-diagram testing completed successfully', CURRENT_DATE - INTERVAL '10 days' + TIME '13:00:00'),
+    (2, 1, 9, 2, 'BOOKING', CURRENT_DATE - INTERVAL '8 days' + TIME '09:00:00', CURRENT_DATE - INTERVAL '8 days' + TIME '15:00:00', 6.0, 'Confocal microscopy imaging run completed', CURRENT_DATE - INTERVAL '8 days' + TIME '15:00:00'),
     (3, 2, 9, 11, 'BOOKING', NOW() - INTERVAL '45 minutes', NULL, NULL, 'Live bench testing in progress', NOW() - INTERVAL '45 minutes');
 
 -- 15. Equipment Waitlist (3 entries on Eq 1 to trigger HIGH_DEMAND recommendation)
@@ -257,9 +259,10 @@ INSERT INTO stored_documents (id, entity_type, entity_id, file_name, file_type, 
 
 -- 23. Calibration Records (VALID, DUE_SOON, EXPIRED states)
 INSERT INTO calibration_records (id, equipment_id, calibration_date, next_due_date, scheduled_date, result, status, assigned_to, certificate_number, certificate_document_id, certificate_reference, work_order_id, notes, created_at) VALUES
-    (1, 2, CURRENT_DATE - INTERVAL '30 days', CURRENT_DATE + INTERVAL '335 days', NULL, 'PASSED', 'COMPLETED', 8, 'CAL-KEY-2026-0891', 1, '/documents/calibration/cal-key-2026-0891.pdf', 6, 'Full NIST-traceable calibration performed. Timing jitter and vertical accuracy within +/-0.5% tolerance.', NOW() - INTERVAL '30 days'),
+    (1, 2, CURRENT_DATE - INTERVAL '30 days', CURRENT_DATE + INTERVAL '335 days', NULL, 'PASS', 'COMPLETED', 8, 'CAL-KEY-2026-0891', 1, '/documents/calibration/cal-key-2026-0891.pdf', 6, 'Full NIST-traceable calibration performed. Timing jitter and vertical accuracy within +/-0.5% tolerance.', NOW() - INTERVAL '30 days'),
     (2, 1, NULL, CURRENT_DATE + INTERVAL '5 days', CURRENT_DATE + INTERVAL '2 days', NULL, 'SCHEDULED', 8, NULL, NULL, NULL, NULL, 'Annual optical alignment and fluorescence intensity standard bead calibration with Chroma filter check.', NOW() - INTERVAL '2 days'),
-    (3, 6, CURRENT_DATE - INTERVAL '400 days', CURRENT_DATE - INTERVAL '35 days', NULL, 'PASSED', 'COMPLETED', NULL, 'CAL-SHIM-2025-4412', NULL, NULL, NULL, 'Deuterium and Tungsten lamp baseline wavelength alignment expired. Recertification required.', NOW() - INTERVAL '400 days');
+    (3, 6, CURRENT_DATE - INTERVAL '400 days', CURRENT_DATE - INTERVAL '35 days', NULL, 'PASS', 'COMPLETED', NULL, 'CAL-SHIM-2025-4412', NULL, NULL, NULL, 'Deuterium and Tungsten lamp baseline wavelength alignment expired. Recertification required.', NOW() - INTERVAL '400 days'),
+    (4, 5, CURRENT_DATE - INTERVAL '390 days', CURRENT_DATE - INTERVAL '25 days', NULL, 'PASS', 'COMPLETED', 8, 'CAL-HAAS-2025-1104', NULL, NULL, NULL, 'Annual 5-axis spindle runout & laser ballbar calibration expired. Schedule recertification before tolerance-critical jobs.', NOW() - INTERVAL '390 days');
 
 -- Link work orders back to calibration and documents
 UPDATE work_orders SET calibration_record_id = 1, report_document_id = 1, report_reference = '/documents/calibration/cal-key-2026-0891.pdf' WHERE id = 6;
@@ -287,13 +290,13 @@ INSERT INTO usage_charges (id, booking_id, equipment_id, user_id, institution_id
 -- Dept 2: Allocated ₹10,000 | Spent ₹8,400 -> 84.0% -> WARNING
 -- Dept 3: Allocated ₹5,000  | Spent ₹6,000 -> 120.0% -> EXCEEDED
 INSERT INTO department_budgets (id, institution_id, department_id, fiscal_year, allocated_amount, created_at, updated_at) VALUES
-    (1, 1, 1, 2026, 50000.00, NOW() - INTERVAL '30 days', NOW() - INTERVAL '30 days'),
-    (2, 1, 2, 2026, 10000.00, NOW() - INTERVAL '30 days', NOW() - INTERVAL '30 days'),
-    (3, 1, 3, 2026, 5000.00, NOW() - INTERVAL '30 days', NOW() - INTERVAL '30 days'),
-    (4, 2, 4, 2026, 75000.00, NOW() - INTERVAL '30 days', NOW() - INTERVAL '30 days'),
-    (5, 2, 5, 2026, 60000.00, NOW() - INTERVAL '30 days', NOW() - INTERVAL '30 days'),
-    (6, 3, 6, 2026, 80000.00, NOW() - INTERVAL '30 days', NOW() - INTERVAL '30 days'),
-    (7, 3, 7, 2026, 65000.00, NOW() - INTERVAL '30 days', NOW() - INTERVAL '30 days');
+    (1, 1, 1, EXTRACT(YEAR FROM CURRENT_DATE)::INT, 50000.00, NOW() - INTERVAL '30 days', NOW() - INTERVAL '30 days'),
+    (2, 1, 2, EXTRACT(YEAR FROM CURRENT_DATE)::INT, 10000.00, NOW() - INTERVAL '30 days', NOW() - INTERVAL '30 days'),
+    (3, 1, 3, EXTRACT(YEAR FROM CURRENT_DATE)::INT, 5000.00, NOW() - INTERVAL '30 days', NOW() - INTERVAL '30 days'),
+    (4, 2, 4, EXTRACT(YEAR FROM CURRENT_DATE)::INT, 75000.00, NOW() - INTERVAL '30 days', NOW() - INTERVAL '30 days'),
+    (5, 2, 5, EXTRACT(YEAR FROM CURRENT_DATE)::INT, 60000.00, NOW() - INTERVAL '30 days', NOW() - INTERVAL '30 days'),
+    (6, 3, 6, EXTRACT(YEAR FROM CURRENT_DATE)::INT, 80000.00, NOW() - INTERVAL '30 days', NOW() - INTERVAL '30 days'),
+    (7, 3, 7, EXTRACT(YEAR FROM CURRENT_DATE)::INT, 65000.00, NOW() - INTERVAL '30 days', NOW() - INTERVAL '30 days');
 
 -- 26. Invoices (INV-YYYY-XXXXXX format across DRAFT, ISSUED, PAID)
 INSERT INTO invoices (id, invoice_number, institution_id, recipient_institution_id, recipient_department_id, invoice_type, period_start, period_end, subtotal, tax_rate, tax_amount, total_amount, due_date, status, issued_at, paid_at, cancelled_at, created_at, updated_at) VALUES
@@ -356,12 +359,25 @@ INSERT INTO notifications (id, recipient_id, notification_type, title, message, 
     (15, 9, 'WAITLIST_OFFER', 'Waitlist Slot Available', 'A booking slot has opened for Confocal Laser Microscope tomorrow at 10:00. Claim within 2 hours.', 'WAITLIST', 1, FALSE, NOW() - INTERVAL '1 hour'),
     (16, 9, 'BOOKING_CONFIRMED', 'Booking Approved', 'Your booking for Confocal Laser Microscope tomorrow at 10:00 has been approved.', 'BOOKING', 12, TRUE, NOW() - INTERVAL '8 hours');
 
--- 30. Daily Utilization Snapshots (Past 7 Days for Analytics & Heatmap Visualization)
+-- 30. Daily Utilization Snapshots (Past 5 Months + Past 7 Days for Analytics & Trend Visualization)
 DO $$
 DECLARE
+    m INT;
     i INT;
     snap_d DATE;
 BEGIN
+    FOR m IN 1..5 LOOP
+        snap_d := (DATE_TRUNC('month', CURRENT_DATE) - (m || ' months')::INTERVAL + INTERVAL '10 days')::DATE;
+        INSERT INTO daily_utilization_snapshots (snapshot_date, equipment_id, institution_id, department_id, operating_minutes, used_minutes, utilization_rate, session_count, created_at)
+        VALUES
+            (snap_d, 1, 1, 2, 480, 210 + ((6 - m) * 28), ROUND(((210 + ((6 - m) * 28))::NUMERIC / 480.0) * 100, 2), 2, NOW()),
+            (snap_d, 2, 1, 2, 480, 240 + ((6 - m) * 24), ROUND(((240 + ((6 - m) * 24))::NUMERIC / 480.0) * 100, 2), 3, NOW()),
+            (snap_d, 4, 1, 1, 480, 160 + ((6 - m) * 22), ROUND(((160 + ((6 - m) * 22))::NUMERIC / 480.0) * 100, 2), 2, NOW()),
+            (snap_d, 6, 2, 5, 480, 190 + ((6 - m) * 20), ROUND(((190 + ((6 - m) * 20))::NUMERIC / 480.0) * 100, 2), 1, NOW()),
+            (snap_d, 7, 2, 4, 480, 300 + ((6 - m) * 20), ROUND(((300 + ((6 - m) * 20))::NUMERIC / 480.0) * 100, 2), 2, NOW())
+        ON CONFLICT (snapshot_date, equipment_id) DO NOTHING;
+    END LOOP;
+
     FOR i IN 1..7 LOOP
         snap_d := CURRENT_DATE - (i || ' days')::INTERVAL;
         INSERT INTO daily_utilization_snapshots (snapshot_date, equipment_id, institution_id, department_id, operating_minutes, used_minutes, utilization_rate, session_count, created_at)
@@ -376,6 +392,7 @@ BEGIN
 END $$;
 
 -- 31. Sync Auto-increment Sequences with Max IDs
+SELECT setval(pg_get_serial_sequence('roles', 'id'), COALESCE(MAX(id), 1)) FROM roles;
 SELECT setval(pg_get_serial_sequence('institutions', 'id'), COALESCE(MAX(id), 1)) FROM institutions;
 SELECT setval(pg_get_serial_sequence('departments', 'id'), COALESCE(MAX(id), 1)) FROM departments;
 SELECT setval(pg_get_serial_sequence('users', 'id'), COALESCE(MAX(id), 1)) FROM users;

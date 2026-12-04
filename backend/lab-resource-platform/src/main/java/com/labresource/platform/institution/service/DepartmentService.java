@@ -1,5 +1,6 @@
 package com.labresource.platform.institution.service;
 
+import com.labresource.platform.billing.repository.DepartmentBudgetRepository;
 import com.labresource.platform.equipment.repository.EquipmentRepository;
 import com.labresource.platform.institution.entity.Department;
 import com.labresource.platform.institution.repository.DepartmentRepository;
@@ -10,6 +11,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 
 @Service
@@ -19,21 +21,31 @@ public class DepartmentService {
     private final InstitutionRepository institutionRepository;
     private final UserRepository userRepository;
     private final EquipmentRepository equipmentRepository;
+    private final DepartmentBudgetRepository budgetRepository;
 
     public DepartmentService(DepartmentRepository departmentRepository,
                              InstitutionRepository institutionRepository) {
-        this(departmentRepository, institutionRepository, null, null);
+        this(departmentRepository, institutionRepository, null, null, null);
+    }
+
+    public DepartmentService(DepartmentRepository departmentRepository,
+                             InstitutionRepository institutionRepository,
+                             UserRepository userRepository,
+                             EquipmentRepository equipmentRepository) {
+        this(departmentRepository, institutionRepository, userRepository, equipmentRepository, null);
     }
 
     @Autowired
     public DepartmentService(DepartmentRepository departmentRepository,
                              InstitutionRepository institutionRepository,
                              @Autowired(required = false) UserRepository userRepository,
-                             @Autowired(required = false) EquipmentRepository equipmentRepository) {
+                             @Autowired(required = false) EquipmentRepository equipmentRepository,
+                             @Autowired(required = false) DepartmentBudgetRepository budgetRepository) {
         this.departmentRepository = departmentRepository;
         this.institutionRepository = institutionRepository;
         this.userRepository = userRepository;
         this.equipmentRepository = equipmentRepository;
+        this.budgetRepository = budgetRepository;
     }
 
     public List<Department> getAllDepartments() {
@@ -98,12 +110,27 @@ public class DepartmentService {
     @Transactional
     public void deleteDepartment(Long id) {
         Department department = getDepartmentById(id);
-        if (userRepository != null) {
-            userRepository.clearDepartmentId(id);
+        long assignedUsers = userRepository != null ? userRepository.countByDepartmentId(id) : 0L;
+        long assignedEquipment = equipmentRepository != null ? equipmentRepository.countByDepartmentId(id) : 0L;
+        long assignedBudgets = budgetRepository != null ? budgetRepository.countByDepartmentId(id) : 0L;
+
+        if (assignedUsers > 0 || assignedEquipment > 0 || assignedBudgets > 0) {
+            List<String> blockers = new ArrayList<>();
+            if (assignedUsers > 0) {
+                blockers.add(assignedUsers + (assignedUsers == 1 ? " user" : " users"));
+            }
+            if (assignedEquipment > 0) {
+                blockers.add(assignedEquipment + " equipment item" + (assignedEquipment == 1 ? "" : "s"));
+            }
+            if (assignedBudgets > 0) {
+                blockers.add(assignedBudgets + " department budget" + (assignedBudgets == 1 ? "" : "s"));
+            }
+            throw new IllegalStateException(
+                    "Cannot delete department \"" + department.getName() + "\" because it still has "
+                            + String.join(", ", blockers) + " assigned. Reassign or remove them before deleting."
+            );
         }
-        if (equipmentRepository != null) {
-            equipmentRepository.clearDepartmentId(id);
-        }
+
         departmentRepository.delete(department);
     }
 }

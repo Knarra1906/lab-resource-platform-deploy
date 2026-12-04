@@ -305,6 +305,13 @@ public class EquipmentService {
             }
         }
 
+        if (equipment.getHourlyRate() != null && equipment.getHourlyRate().signum() < 0) {
+            throw new IllegalArgumentException("Equipment hourly rate must be zero or positive.");
+        }
+        if (equipment.getPurchaseCost() != null && equipment.getPurchaseCost().signum() < 0) {
+            throw new IllegalArgumentException("Equipment purchase cost must be zero or positive.");
+        }
+
         if (creating && (equipment.getStatus() == null || equipment.getStatus().isBlank())) {
             equipment.setStatus("AVAILABLE");
         } else if (equipment.getStatus() != null && !equipment.getStatus().isBlank()) {

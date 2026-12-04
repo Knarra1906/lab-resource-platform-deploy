@@ -168,6 +168,9 @@ public class UserService {
     }
 
     public User authenticate(String email, String password) {
+        if (email == null || email.isBlank() || password == null || password.isEmpty()) {
+            throw new IllegalArgumentException("Invalid email or password.");
+        }
         String normalizedEmail = email.trim().toLowerCase();
 
         User user = userRepository.findByEmail(normalizedEmail)
@@ -306,7 +309,9 @@ public class UserService {
                 .filter(u -> !"SYSTEM_ADMIN".equals(u.getRequestedRole()))
                 .toList()
                 : userRepository.findByInstitutionIdAndMembershipApprovedFalse(administrator.getInstitutionId()).stream()
-                .filter(u -> !"SYSTEM_ADMIN".equals(u.getRequestedRole()) && !"REJECTED".equalsIgnoreCase(u.getMembershipStatus()))
+                .filter(u -> !"SYSTEM_ADMIN".equals(u.getRequestedRole())
+                        && !"REJECTED".equalsIgnoreCase(u.getMembershipStatus())
+                        && !"DEACTIVATED".equalsIgnoreCase(u.getMembershipStatus()))
                 .toList();
 
         return pendingUsers.stream().map(u -> {
@@ -383,7 +388,9 @@ public class UserService {
             }
         }
 
-        if (!Boolean.FALSE.equals(target.getMembershipApproved())) {
+        if (!Boolean.FALSE.equals(target.getMembershipApproved())
+                || "REJECTED".equalsIgnoreCase(target.getMembershipStatus())
+                || "DEACTIVATED".equalsIgnoreCase(target.getMembershipStatus())) {
             throw new IllegalArgumentException("User does not have a pending membership.");
         }
 
@@ -421,6 +428,10 @@ public class UserService {
         User target = userRepository.findById(userId)
                 .orElseThrow(() -> new IllegalArgumentException("User not found."));
 
+        if (Objects.equals(actor.getId(), target.getId())) {
+            throw new IllegalArgumentException("Administrators cannot deactivate their own account.");
+        }
+
         List<String> targetRoles = getRoleNames(target.getId());
         if (targetRoles.contains("SYSTEM_ADMIN") || targetRoles.contains("INSTITUTION_ADMIN")) {
             throw new IllegalArgumentException("Administrator accounts cannot be deactivated directly.");
@@ -447,6 +458,13 @@ public class UserService {
         if (Objects.equals(administrator.getId(), target.getId())) {
             throw new IllegalArgumentException("Administrators cannot reject their own membership.");
         }
+        List<String> targetRoles = getRoleNames(target.getId());
+        if (targetRoles.contains("SYSTEM_ADMIN") || targetRoles.contains("INSTITUTION_ADMIN")) {
+            throw new IllegalArgumentException("Administrator memberships cannot be rejected directly.");
+        }
+        if ("APPROVED".equalsIgnoreCase(target.getMembershipStatus()) && !Boolean.FALSE.equals(target.getMembershipApproved())) {
+            throw new IllegalStateException("Already approved users should be deactivated instead of rejected.");
+        }
         boolean isSysAdmin = getRoleNames(administrator.getId()).contains("SYSTEM_ADMIN");
         if (!isSysAdmin && !Objects.equals(administrator.getInstitutionId(), target.getInstitutionId())) {
             throw new IllegalArgumentException("User belongs to a different institution.");
@@ -462,11 +480,24 @@ public class UserService {
 
     @Transactional
     public User updateProfile(Long userId, Long departmentId) {
+        return updateProfile(userId, departmentId, true, null, false);
+    }
+
+    @Transactional
+    public User updateProfile(Long userId, Long departmentId, boolean updateDepartment, String phoneNumber, boolean updatePhone) {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new IllegalArgumentException("User not found."));
 
+        if (updatePhone) {
+            String normalizedPhone = phoneNumber != null && !phoneNumber.isBlank() ? phoneNumber.trim() : null;
+            if (normalizedPhone != null && normalizedPhone.length() > 30) {
+                throw new IllegalArgumentException("Phone number must be 30 characters or fewer.");
+            }
+            user.setPhoneNumber(normalizedPhone);
+        }
+
         if (getRoleNames(user.getId()).contains("SYSTEM_ADMIN")) {
-            if (departmentId != null) {
+            if (updateDepartment && departmentId != null) {
                 throw new IllegalArgumentException("System Administrator cannot be assigned to any department.");
             }
             user.setDepartmentId(null);
@@ -474,18 +505,20 @@ public class UserService {
             return userRepository.save(user);
         }
 
-        if (user.getInstitutionId() == null && departmentId != null) {
-            throw new IllegalArgumentException("User without an assigned institution cannot be assigned a department.");
-        }
-
-        if (departmentId != null && departmentRepository != null) {
-            Department dept = departmentRepository.findById(departmentId)
-                    .orElseThrow(() -> new IllegalArgumentException("The specified department does not exist."));
-            if (user.getInstitutionId() == null || !user.getInstitutionId().equals(dept.getInstitutionId())) {
-                throw new IllegalArgumentException("Department does not belong to the user's institution.");
+        if (updateDepartment) {
+            if (user.getInstitutionId() == null && departmentId != null) {
+                throw new IllegalArgumentException("User without an assigned institution cannot be assigned a department.");
             }
+
+            if (departmentId != null && departmentRepository != null) {
+                Department dept = departmentRepository.findById(departmentId)
+                        .orElseThrow(() -> new IllegalArgumentException("The specified department does not exist."));
+                if (user.getInstitutionId() == null || !user.getInstitutionId().equals(dept.getInstitutionId())) {
+                    throw new IllegalArgumentException("Department does not belong to the user's institution.");
+                }
+            }
+            user.setDepartmentId(departmentId);
         }
-        user.setDepartmentId(departmentId);
         return userRepository.save(user);
     }
 

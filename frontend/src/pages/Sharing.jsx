@@ -15,9 +15,10 @@ import FullCalendar from '@fullcalendar/react'
 import dayGridPlugin from '@fullcalendar/react/daygrid'
 import timeGridPlugin from '@fullcalendar/react/timegrid'
 import '@fullcalendar/react/skeleton.css'
+import ConfirmDialog from '../components/ConfirmDialog'
 
 function message(error) {
-  return error?.response?.data?.message || 'Unable to complete this sharing action.'
+  return error?.response?.data?.message || error?.response?.data?.error || 'Unable to complete this sharing action.'
 }
 
 function formatHours(minutes) {
@@ -185,6 +186,7 @@ export default function Sharing() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [feedback, setFeedback] = useState('')
+  const [pendingDialog, setPendingDialog] = useState(null)
   const [purpose, setPurpose] = useState('')
   const [dates, setDates] = useState({ startDate: '', endDate: '' })
   const [keyword, setKeyword] = useState(params.get('keyword') || '')
@@ -192,6 +194,7 @@ export default function Sharing() {
   const [debouncedKeyword, setDebouncedKeyword] = useState(keyword)
   const [managedEquipment, setManagedEquipment] = useState([])
   const [selectedEquipment, setSelectedEquipment] = useState('')
+  const [scheduleEquipmentId, setScheduleEquipmentId] = useState('')
   const [listing, setListing] = useState({
     feePerHour: '',
     externalSharePercentage: 20,
@@ -424,6 +427,10 @@ export default function Sharing() {
       setError('Enter a purpose and access dates first.')
       return
     }
+    if (dates.endDate <= dates.startDate) {
+      setError('End date must be after start date.')
+      return
+    }
     try {
       await api.post('/api/sharing/requests', { equipmentId, purpose: purpose.trim(), ...dates })
       setPurpose('')
@@ -435,19 +442,14 @@ export default function Sharing() {
     }
   }
 
-  async function action(id, actionName) {
-    let remarks = ''
-    let allowedStartTime
-    let allowedEndTime
-    if (actionName === 'REJECT') {
-      remarks = window.prompt('Rejection remarks (required)') || ''
-      if (!remarks.trim()) return
-    }
-    if (actionName === 'APPROVE') {
-      if (!window.confirm('Approve this request and create an active agreement?')) return
-      allowedStartTime = window.prompt('Optional allowed start time (HH:mm). Leave blank for all hours.') || ''
-      if (allowedStartTime) allowedEndTime = window.prompt('Allowed end time (HH:mm)') || ''
-    }
+  function action(id, actionName) {
+    setPendingDialog({ type: 'decision', id, actionName })
+  }
+
+  async function executeDecision(id, actionName, { inputValue = '', extraValues = {} } = {}) {
+    const remarks = inputValue
+    const allowedStartTime = extraValues.allowedStartTime || undefined
+    const allowedEndTime = allowedStartTime && extraValues.allowedEndTime ? extraValues.allowedEndTime : undefined
     try {
       await api.post(`/api/sharing/requests/${id}/decision`, {
         action: actionName,
@@ -459,18 +461,20 @@ export default function Sharing() {
       load()
     } catch (e) {
       setError(message(e))
-      load()
     }
   }
 
-  async function withdraw(id) {
+  function withdraw(id) {
+    setPendingDialog({ type: 'withdraw', id })
+  }
+
+  async function executeWithdraw(id) {
     try {
       await api.post(`/api/sharing/requests/${id}/withdraw`)
       setFeedback('Request withdrawn.')
       load()
     } catch (e) {
       setError(message(e))
-      load()
     }
   }
 
@@ -478,27 +482,29 @@ export default function Sharing() {
     e.preventDefault()
     try {
       await api.patch(`/api/sharing/equipment/${selectedEquipment}/shareable`, { shareable })
-      await api.put(`/api/sharing/equipment/${selectedEquipment}/listing`, {
-        ...listing,
-        feePerHour: Number(listing.feePerHour),
-      })
+      if (shareable) {
+        await api.put(`/api/sharing/equipment/${selectedEquipment}/listing`, {
+          ...listing,
+          feePerHour: Number(listing.feePerHour),
+        })
+      }
       setError('')
-      setFeedback('Equipment sharing listing saved successfully.')
+      setFeedback(shareable ? 'Equipment sharing listing saved successfully.' : 'Equipment marked as not shareable.')
     } catch (e) {
       setError(message(e))
     }
   }
 
   async function loadSchedule(range = scheduleRange) {
-    if (!selectedEquipment) return
+    if (!scheduleEquipmentId) return
     try {
       const [r, access] = await Promise.all([
-        api.get(`/api/sharing/equipment/${selectedEquipment}/schedule`, { params: range }),
+        api.get(`/api/sharing/equipment/${scheduleEquipmentId}/schedule`, { params: range }),
         api.get('/api/sharing/my-access'),
       ])
       setSchedule(r.data)
       setScheduleAccess(
-        (access.data || []).find((x) => String(x.equipment?.id) === String(selectedEquipment)) || null,
+        (access.data || []).find((x) => String(x.equipment?.id) === String(scheduleEquipmentId)) || null,
       )
     } catch (e) {
       setError(message(e))
@@ -511,13 +517,15 @@ export default function Sharing() {
     if (from !== scheduleRange.from || to !== scheduleRange.to) {
       const next = { from, to }
       setScheduleRange(next)
-      if (selectedEquipment) loadSchedule(next)
+      if (scheduleEquipmentId) loadSchedule(next)
     }
   }
 
-  async function revoke(path) {
-    if (!window.confirm('Confirm this revocation?')) return
-    const reason = window.prompt('Revocation reason (required)') || ''
+  function revoke(path) {
+    setPendingDialog({ type: 'revoke', path })
+  }
+
+  async function executeRevoke(path, reason) {
     if (!reason.trim()) {
       setError('A revocation reason is required.')
       return
@@ -643,7 +651,7 @@ export default function Sharing() {
                   PROPOSAL DETAILS (USED WHEN REQUESTING ACCESS)
                 </h3>
                 <div className="sharing-filter-panel">
-                  <div className="sharing-filter-field" style={{ gridColumn: 'span 2' }}>
+                  <div className="sharing-filter-field" style={{ gridColumn: '1 / -1' }}>
                     <label htmlFor="req-purpose">Research Purpose & Scope</label>
                     <textarea
                       id="req-purpose"
@@ -816,8 +824,8 @@ export default function Sharing() {
                 type="number"
                 min="1"
                 placeholder="Enter equipment ID"
-                value={selectedEquipment}
-                onChange={(e) => setSelectedEquipment(e.target.value)}
+                value={scheduleEquipmentId}
+                onChange={(e) => setScheduleEquipmentId(e.target.value)}
               />
             </div>
             <button
@@ -1046,13 +1054,15 @@ export default function Sharing() {
 
                         {tab === 'agreements' && ownerManager && (
                           <>
-                            <button
-                              type="button"
-                              className="button-secondary"
-                              onClick={() => revoke(`/api/sharing/agreements/${row.id}/revoke`)}
-                            >
-                              Revoke Agreement
-                            </button>
+                            {row.status === 'ACTIVE' && !value.expired && (
+                              <button
+                                type="button"
+                                className="button-secondary"
+                                onClick={() => revoke(`/api/sharing/agreements/${row.id}/revoke`)}
+                              >
+                                Revoke Agreement
+                              </button>
+                            )}
                             {(value.grants || []).map((grant) => (
                               <div key={grant.id} style={{ display: 'flex', alignItems: 'center', gap: '8px', width: '100%' }}>
                                 <span style={{ fontSize: '12.5px', color: 'var(--text-muted)' }}>
@@ -1147,7 +1157,7 @@ export default function Sharing() {
                             <span className="label">Requester</span>
                             <span className="value">{summary.recipient}</span>
                           </div>
-                          <div className="sharing-review-detail-item" style={{ gridColumn: 'span 2' }}>
+                          <div className="sharing-review-detail-item" style={{ gridColumn: '1 / -1' }}>
                             <span className="label">Requested Access Period</span>
                             <span className="value">
                               {formatSharedTime(summary.startDate)} – {formatSharedTime(summary.endDate)}
@@ -1232,7 +1242,7 @@ export default function Sharing() {
                                   <strong>{summary.feePerHour != null ? `${formatAmount(summary.feePerHour)}/hr` : '—'}</strong>
                                 </span>
                               </div>
-                              <div className="sharing-review-detail-item" style={{ gridColumn: 'span 2' }}>
+                              <div className="sharing-review-detail-item" style={{ gridColumn: '1 / -1' }}>
                                 <span className="label">Single Access Grant Recipient</span>
                                 <span className="value">{summary.recipient}</span>
                               </div>
@@ -1444,7 +1454,7 @@ export default function Sharing() {
 
           <form className="booking-form" onSubmit={saveListing}>
             <div className="sharing-filter-panel">
-              <div className="sharing-filter-field" style={{ gridColumn: 'span 2' }}>
+              <div className="sharing-filter-field" style={{ gridColumn: '1 / -1' }}>
                 <label htmlFor="select-owner-eq">Select Laboratory Equipment</label>
                 <select
                   id="select-owner-eq"
@@ -1529,7 +1539,7 @@ export default function Sharing() {
                     />
                   </div>
 
-                  <div className="sharing-filter-field" style={{ gridColumn: 'span 2' }}>
+                  <div className="sharing-filter-field" style={{ gridColumn: '1 / -1' }}>
                     <label htmlFor="eq-terms">Sharing Terms & Usage Conditions</label>
                     <textarea
                       id="eq-terms"
@@ -1563,6 +1573,70 @@ export default function Sharing() {
           </form>
         </section>
       )}
+      <ConfirmDialog
+        open={Boolean(pendingDialog)}
+        title={
+          pendingDialog?.type === 'withdraw'
+            ? 'Withdraw Sharing Request'
+            : pendingDialog?.type === 'revoke'
+              ? 'Confirm Revocation'
+              : pendingDialog?.actionName === 'REJECT'
+                ? 'Reject Sharing Request'
+                : pendingDialog?.actionName === 'APPROVE'
+                  ? 'Approve Sharing Request'
+                  : 'Forward Sharing Request'
+        }
+        message={
+          pendingDialog?.type === 'withdraw'
+            ? 'Withdraw this sharing request? This cannot be undone.'
+            : pendingDialog?.type === 'revoke'
+              ? 'Enter the revocation reason to proceed.'
+              : pendingDialog?.actionName === 'FORWARD'
+                ? 'Forward this sharing request to the partner institution?'
+                : pendingDialog?.actionName === 'APPROVE'
+                  ? 'Approve this request and create an active agreement?'
+                  : 'Provide remarks explaining why this sharing request is rejected.'
+        }
+        confirmText={
+          pendingDialog?.type === 'withdraw'
+            ? 'Withdraw'
+            : pendingDialog?.type === 'revoke'
+              ? 'Revoke'
+              : pendingDialog?.actionName === 'REJECT'
+                ? 'Reject Request'
+                : pendingDialog?.actionName === 'APPROVE'
+                  ? 'Approve Request'
+                  : 'Forward Request'
+        }
+        variant={
+          pendingDialog?.type === 'withdraw' || pendingDialog?.type === 'revoke' || pendingDialog?.actionName === 'REJECT'
+            ? 'danger'
+            : 'primary'
+        }
+        requireInput={pendingDialog?.type === 'revoke' || (pendingDialog?.type === 'decision' && pendingDialog?.actionName === 'REJECT')}
+        inputLabel={pendingDialog?.type === 'revoke' ? 'Revocation reason' : pendingDialog?.actionName === 'REJECT' ? 'Rejection remarks' : ''}
+        secondaryFields={
+          pendingDialog?.type === 'decision' && pendingDialog?.actionName === 'APPROVE'
+            ? [
+                { key: 'allowedStartTime', label: 'Optional allowed start time (HH:mm)', placeholder: 'e.g. 09:00' },
+                { key: 'allowedEndTime', label: 'Optional allowed end time (HH:mm)', placeholder: 'e.g. 17:00' },
+              ]
+            : []
+        }
+        onCancel={() => setPendingDialog(null)}
+        onConfirm={(payload) => {
+          const current = pendingDialog
+          setPendingDialog(null)
+          if (!current) return
+          if (current.type === 'decision') {
+            executeDecision(current.id, current.actionName, payload)
+          } else if (current.type === 'withdraw') {
+            executeWithdraw(current.id)
+          } else if (current.type === 'revoke') {
+            executeRevoke(current.path, payload.inputValue)
+          }
+        }}
+      />
     </main>
   )
 }

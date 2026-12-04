@@ -36,7 +36,7 @@ This repository contains the full-stack implementation of the **Laboratory Equip
    - Client-side and server-side validation with user-friendly error messages (never exposing raw HTTP status codes or stack traces).
    - Light and dark SaaS theme support with accessible contrast and responsive design.
 8. **Database Versioning:**
-   - Flyway migration baseline (`V1` through `V5`) guaranteeing repeatable schema setup.
+   - Flyway migration baseline (`V1` through `V14`) guaranteeing repeatable schema setup.
 
 ---
 
@@ -82,7 +82,7 @@ lab-resource-platform/
 │       │   ├── application.properties
 │       │   ├── application-google-oauth.properties
 │       │   ├── application-mail.properties
-│       │   └── db/migration/      # Flyway versioned migrations (V1 to V5)
+│       │   └── db/migration/      # Flyway versioned migrations (V1 to V14)
 │       └── pom.xml
 ├── frontend/
 │   ├── src/
@@ -104,13 +104,10 @@ lab-resource-platform/
 
 ## Database Migrations (Flyway)
 
-The database schema is managed via Flyway migrations located in `backend/lab-resource-platform`:
+The database schema is managed via Flyway migrations (`V1` through `V14`) located in `backend/lab-resource-platform/src/main/resources/db/migration`:
 
-- `V1__initial_schema.sql`: Core schema for users, roles, institutions, equipment, bookings, maintenance, and utilization.
-- `V2__add_departments_and_booking_audit.sql`: Department entity and immutable booking audit log table.
-- `V3__add_institution_and_user_approval_fields.sql`: Institution approval status and user membership approval workflows.
-- `V4__add_audit_and_approval_metadata.sql`: Institution review audit timestamps and decision actor metadata.
-- `V5__make_user_institution_nullable.sql`: Nullable institutional foreign keys for platform-level `SYSTEM_ADMIN` separation.
+- `V1`–`V5`: Core users, roles, institutions, departments, equipment, bookings, maintenance, utilization, and approval workflows.
+- `V6`–`V14`: Inter-institution sharing, waitlists/recurring schedules, maintenance requests, preventive schedules, work orders, documents, usage charges, budgets, invoices, notifications, and dashboard performance indexes.
 
 ---
 
@@ -122,14 +119,17 @@ The database schema is managed via Flyway migrations located in `backend/lab-res
 - **PostgreSQL 14+** running locally with database `labdb`
 
 ### 2. Environment Variables
-Configure the required secrets in your local shell or environment (never commit real credentials):
+Configure required variables locally using `.env.example` templates (`backend/lab-resource-platform/.env.example` and `frontend/.env.example`). Never commit real secrets or `.env` files.
 
 ```bash
 # Backend environment variables
+export DB_URL="jdbc:postgresql://localhost:5432/labdb"
+export DB_USERNAME="postgres"
 export DB_PASSWORD="your-postgres-password"
 export JWT_SECRET="your-256-bit-hmac-secret-base64-encoded"
 
 # Optional integrations
+export APP_DEMO_SEED="false"
 export GOOGLE_OAUTH_ENABLED="false"
 export MAIL_ENABLED="false"
 export ELASTICSEARCH_ENABLED="false"
@@ -142,46 +142,83 @@ $env:JWT_SECRET="your-256-bit-hmac-secret-base64-encoded"
 ```
 
 ### 3. Backend Startup
-Navigate to the backend directory and launch Spring Boot:
 ```bash
 cd backend/lab-resource-platform
 mvn spring-boot:run
 ```
-The backend API starts at `http://localhost:8080`.
+The backend API starts at `http://localhost:8080` (`GET /api/health`).
 
 ### 4. Frontend Startup
-In a separate terminal, install dependencies and start the Vite dev server:
 ```bash
 cd frontend
 npm install
 npm run dev
 ```
-The frontend application will be accessible at `http://localhost:5173`.
+The frontend application starts at `http://localhost:5173`.
+
+---
+
+## Cloud Deployment (Render Backend + PostgreSQL & Vercel Frontend)
+
+### Backend on Render (Docker Web Service + Render PostgreSQL)
+- **Root Directory:** `backend/lab-resource-platform`
+- **Environment:** Docker (uses `backend/lab-resource-platform/Dockerfile`)
+- **Health Check Path:** `/api/health`
+- **Required Environment Variables:**
+  - `DB_URL`: `jdbc:postgresql://<render-pg-host>:<port>/<database>?sslmode=require`
+  - `DB_USERNAME`: Render PostgreSQL username
+  - `DB_PASSWORD`: Render PostgreSQL password
+  - `JWT_SECRET`: Strong random secret (at least 32 characters; never use local defaults in production)
+  - `DDL_AUTO`: `validate` (recommended once Flyway runs; `update` for initial schema sync if needed)
+  - `APP_FRONTEND_URL`: Your deployed Vercel URL (e.g., `https://your-app.vercel.app`)
+  - `CORS_ALLOWED_ORIGINS`: Comma-separated allowed frontend origins (e.g., `https://your-app.vercel.app`)
+  - `SERVER_FORWARD_HEADERS_STRATEGY`: `native`
+  - `APP_DEMO_SEED`: `true` only on an evaluation/staging database to load seeded data (`false` in production)
+
+### Frontend on Vercel
+- **Root Directory:** `frontend`
+- **Framework Preset:** Vite
+- **Build Command:** `npm run build`
+- **Output Directory:** `dist`
+- **SPA Routing:** Configured in `frontend/vercel.json`
+- **Environment Variables:**
+  - `VITE_API_BASE_URL`: Your Render backend URL (e.g., `https://your-backend.onrender.com`; WebSocket `wss://.../ws/equipment` derives automatically)
+  - `VITE_GOOGLE_OAUTH_ENABLED`: `false` (set `true` only if Google OAuth credentials are configured on backend)
+
+---
+
+## Demo Evaluation Accounts
+
+When running with seeded demo data (`APP_DEMO_SEED=true` via `demo_seed.sql`, password `Demo@1234` for seeded evaluation accounts only — disable demo seeding and rotate credentials in production):
+
+| Role | Email | Scope |
+| --- | --- | --- |
+| Platform System Admin | `bunty@1234.com` | Global institution governance, platform read-only financial oversight |
+| Institution Admin (MREC) | `admin@mrec.test` | Institution-wide approvals, budgets, invoices, analytics & users |
+| Researcher / Student (MREC) | `researcher@mrec.test` | Equipment discovery, bookings, waitlists, calendar & personal usage costs |
+
+Additional evaluation roles in `demo_seed.sql` include `manager@mrec.test` (`LAB_MANAGER`), `depthead.cse@mrec.test` (`DEPARTMENT_HEAD`), and `technician@mrec.test` (`LAB_TECHNICIAN`).
 
 ---
 
 ## Verification & Testing
 
-### Backend Test Suite
-Run all backend integration and unit tests:
+### Backend Test Suite & Packaging
 ```bash
-cd backend/lab-resource-platform
-mvn test
+mvn -o test -f backend/lab-resource-platform/pom.xml
+mvn -B -o -DskipTests clean package -f backend/lab-resource-platform/pom.xml
 ```
-- **Results:** 122 tests run, 0 failures, 0 errors, 100% pass rate.
-- Includes sweep-line interval capacity tests, membership authorization tests, department uniqueness checks, and role access policies.
+- **Latest Results:** 316 tests run, 0 failures, 0 errors (2 skipped in `BookingCapacityPostgresIntegrationTests` when Docker/Testcontainers is unavailable); executable Spring Boot JAR packaged cleanly.
 
-### Frontend Test Suite & Build
-Run automated frontend tests, linting, and production build:
+### Frontend Test Suite, Lint & Build
 ```bash
-cd frontend
-npm test
-npm run lint
-npm run build
+npm test --prefix frontend
+npm run lint --prefix frontend
+npm run build --prefix frontend
 ```
-- **Node Test Runner:** 77 tests run, 0 failures, 100% pass rate.
-- **Linter:** 0 errors.
-- **Production Build:** Vite production build succeeds with zero errors.
+- **Node Test Runner:** 158 tests run, 158 passed, 0 failed.
+- **Linter (`oxlint`):** 0 errors (56 warnings).
+- **Production Build:** `vite build` succeeds with zero errors.
 
 ---
 
@@ -190,4 +227,4 @@ npm run build
 - All secrets and credentials must be supplied via environment variables (`DB_PASSWORD`, `JWT_SECRET`, `GOOGLE_CLIENT_SECRET`, `MAIL_PASSWORD`).
 - Raw HTTP error codes and exception traces are masked from client responses.
 - User email existence is never leaked via authentication or password reset endpoints.
-- Database backups, local environment files (`.env*`), and sensitive logs are excluded from version control via `.gitignore`.
+- Database backups, local environment files (`.env*`), build outputs (`target/`, `dist/`), and sensitive logs are excluded from version control via `.gitignore`.

@@ -222,7 +222,7 @@ export default function NotificationBellDropdown({
                             marginTop: 2,
                             fontSize: '0.65rem',
                             fontWeight: 700,
-                            color: '#dc2626',
+                            color: 'var(--status-danger)',
                             textTransform: 'uppercase',
                           }}
                         >
@@ -236,7 +236,7 @@ export default function NotificationBellDropdown({
                           width: 6,
                           height: 6,
                           borderRadius: '50%',
-                          background: critical ? '#ef4444' : 'var(--primary, #0284c7)',
+                          background: critical ? 'var(--status-danger)' : 'var(--primary, #0284c7)',
                           flexShrink: 0,
                           marginTop: 4,
                         }}

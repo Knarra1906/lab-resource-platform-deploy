@@ -5,7 +5,7 @@ const STAFF_DECISION_ROLES = Object.freeze([
   'INSTITUTION_ADMIN',
   'SYSTEM_ADMIN',
 ])
-const CANCELLABLE_STATUSES = Object.freeze(['PENDING', 'APPROVED'])
+const CANCELLABLE_STATUSES = Object.freeze(['PENDING', 'APPROVED', 'CONFIRMED'])
 const BOOKING_STATUS_LABELS = Object.freeze({
   PENDING: 'Pending Approval',
   APPROVED: 'Confirmed',

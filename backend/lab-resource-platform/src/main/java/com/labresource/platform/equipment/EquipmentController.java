@@ -2,6 +2,8 @@ package com.labresource.platform.equipment;
 
 import com.labresource.platform.equipment.entity.Equipment;
 import com.labresource.platform.equipment.service.EquipmentService;
+import com.labresource.platform.institution.repository.DepartmentRepository;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
@@ -22,6 +24,10 @@ public class EquipmentController {
     private final EquipmentLiveStatusService liveStatusService;
     private final ResourceAccessPolicy resourceAccess;
 
+    @Autowired(required = false)
+    private DepartmentRepository departmentRepository;
+
+    @Autowired
     public EquipmentController(EquipmentService equipmentService,
                                EquipmentLiveStatusService liveStatusService,
                                ResourceAccessPolicy resourceAccess) {
@@ -114,9 +120,26 @@ public class EquipmentController {
     }
 
     @GetMapping("/department/{departmentId}")
+    @PreAuthorize("isAuthenticated()")
     public List<Equipment> getEquipmentByDepartment(
             @PathVariable Long departmentId,
             Authentication authentication) {
+        if (!resourceAccess.isSystemAdmin(authentication)) {
+            boolean isPureDeptHead = resourceAccess.hasAnyRole(authentication, "DEPARTMENT_HEAD")
+                    && !resourceAccess.hasAnyRole(authentication, "LAB_MANAGER", "INSTITUTION_ADMIN");
+            if (isPureDeptHead) {
+                var actor = resourceAccess.currentUser(authentication).orElse(null);
+                if (actor == null || actor.getDepartmentId() == null || !actor.getDepartmentId().equals(departmentId)) {
+                    throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Department Heads can only view equipment in their own department.");
+                }
+            } else if (departmentRepository != null) {
+                var dept = departmentRepository.findById(departmentId)
+                        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Department not found"));
+                if (!resourceAccess.canAccessInstitution(dept.getInstitutionId(), authentication)) {
+                    throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Institution access denied");
+                }
+            }
+        }
         return equipmentService.getEquipmentByDepartment(departmentId);
     }
 

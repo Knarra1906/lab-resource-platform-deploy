@@ -56,6 +56,7 @@ export default function NotificationPreferences() {
       [key]: !prev[key],
     }))
     setSuccessMessage('')
+    setErrorMessage('')
   }
 
   const handleRegisterDevice = async () => {
@@ -81,9 +82,15 @@ export default function NotificationPreferences() {
 
         await api.post('/api/notifications/devices', {
           token: storedToken,
-          deviceType: 'WEB',
-          userAgent: navigator.userAgent,
+          platform: 'WEB',
         })
+
+        const updatedPrefs = {
+          emailEnabled: preferences.emailEnabled,
+          smsEnabled: preferences.hasPhoneNumber ? preferences.smsEnabled : false,
+          pushEnabled: true,
+        }
+        await api.put('/api/notifications/preferences', updatedPrefs)
 
         setPreferences((prev) => ({ ...prev, pushEnabled: true }))
         setSuccessMessage('This device was successfully registered for Web Push notifications.')
@@ -94,7 +101,7 @@ export default function NotificationPreferences() {
       }
     } catch (err) {
       console.error('Failed to register device for push notifications', err)
-      setErrorMessage('Failed to register device for push notifications.')
+      setErrorMessage(err?.response?.data?.message || 'Failed to register device for push notifications.')
     } finally {
       setRegisteringDevice(false)
     }

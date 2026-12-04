@@ -493,7 +493,7 @@ public class BookingService {
         populateFeeDetails(saved);
         String auditActor = (reason != null && !reason.isBlank()) ? actorEmail + " [Reason: " + reason.trim() + "]" : actorEmail;
         recordAudit(saved.getId(), "STATUS_CHANGED", current, normalizedStatus, auditActor);
-        if (List.of("REJECTED", "CANCELLED").contains(normalizedStatus)) {
+        if (List.of("REJECTED", "CANCELLED", "NO_SHOW").contains(normalizedStatus)) {
             publishBookingReleased(saved.getEquipmentId(), saved.getStartTime(), saved.getEndTime());
         }
         publishEquipmentChange(saved.getEquipmentId());

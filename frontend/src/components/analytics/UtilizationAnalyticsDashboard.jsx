@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import api from '../../api/axiosInstance'
+import { useAuth } from '../../context/AuthContext'
 import {
   PLATFORM_TIMEZONE,
   DEFAULT_OPERATING_SCHEDULE,
@@ -16,6 +17,15 @@ import DemandAnalysisView from './DemandAnalysisView'
 import DepartmentUtilizationTable from './DepartmentUtilizationTable'
 
 export default function UtilizationAnalyticsDashboard({ equipmentList = [] }) {
+  const { user } = useAuth()
+  const roles = user?.roles || []
+  const canViewInstitutionSummary = roles.some((r) =>
+    ['LAB_MANAGER', 'INSTITUTION_ADMIN', 'SYSTEM_ADMIN'].includes(r)
+  )
+  const canViewStaffAnalytics = roles.some((r) =>
+    ['LAB_TECHNICIAN', 'LAB_MANAGER', 'DEPARTMENT_HEAD', 'INSTITUTION_ADMIN', 'SYSTEM_ADMIN'].includes(r)
+  )
+
   const [searchParams, setSearchParams] = useSearchParams()
 
   const initialUrlState = resolveAnalyticsUrlState(searchParams)
@@ -106,15 +116,22 @@ export default function UtilizationAnalyticsDashboard({ equipmentList = [] }) {
       })
       const idleParams = {}
       if (selectedDept) idleParams.departmentId = selectedDept
-      if (selectedEquipment) idleParams.equipmentId = selectedEquipment
 
       const [instRes, ratesRes, deptsRes, demandRes, idleRes, peakRes, heatmapRes] =
         await Promise.allSettled([
-          api.get('/api/analytics/utilization/institution', { params }),
+          canViewInstitutionSummary
+            ? api.get('/api/analytics/utilization/institution', { params })
+            : Promise.resolve({ skipped: true }),
           api.get('/api/analytics/utilization/equipment', { params }),
-          api.get('/api/analytics/utilization/departments', { params }),
-          api.get('/api/analytics/demand', { params }),
-          api.get('/api/analytics/idle-time', { params: idleParams }),
+          canViewStaffAnalytics
+            ? api.get('/api/analytics/utilization/departments', { params })
+            : Promise.resolve({ skipped: true }),
+          canViewStaffAnalytics
+            ? api.get('/api/analytics/demand', { params })
+            : Promise.resolve({ skipped: true }),
+          canViewStaffAnalytics
+            ? api.get('/api/analytics/idle-time', { params: idleParams })
+            : Promise.resolve({ skipped: true }),
           api.get('/api/analytics/peak-usage', { params }),
           api.get('/api/analytics/heatmap', { params }),
         ])
@@ -126,7 +143,7 @@ export default function UtilizationAnalyticsDashboard({ equipmentList = [] }) {
 
       const errors = {}
       if (instRes.status === 'fulfilled') {
-        setInstitutionSummary(instRes.value.data)
+        if (!instRes.value?.skipped) setInstitutionSummary(instRes.value.data)
       } else {
         errors.institution = instRes.reason?.response?.data?.message || 'Failed to load institution summary'
       }
@@ -138,19 +155,19 @@ export default function UtilizationAnalyticsDashboard({ equipmentList = [] }) {
       }
 
       if (deptsRes.status === 'fulfilled') {
-        setDepartmentSummaries(deptsRes.value.data || [])
+        if (!deptsRes.value?.skipped) setDepartmentSummaries(deptsRes.value.data || [])
       } else {
         errors.departments = deptsRes.reason?.response?.data?.message || 'Failed to load department breakdown'
       }
 
       if (demandRes.status === 'fulfilled') {
-        setDemandData(demandRes.value.data)
+        if (!demandRes.value?.skipped) setDemandData(demandRes.value.data)
       } else {
         errors.demand = demandRes.reason?.response?.data?.message || 'Failed to load demand analysis'
       }
 
       if (idleRes.status === 'fulfilled') {
-        setIdleReports(idleRes.value.data || [])
+        if (!idleRes.value?.skipped) setIdleReports(idleRes.value.data || [])
       } else {
         errors.idle = idleRes.reason?.response?.data?.message || 'Failed to load idle alerts'
       }
@@ -169,8 +186,11 @@ export default function UtilizationAnalyticsDashboard({ equipmentList = [] }) {
 
       setSectionErrors(errors)
 
-      const failures = [instRes, ratesRes, demandRes, heatmapRes].filter((r) => r.status === 'rejected')
-      if (failures.length === 4) {
+      const permittedChecks = [ratesRes, peakRes, heatmapRes]
+      if (canViewInstitutionSummary) permittedChecks.push(instRes)
+      if (canViewStaffAnalytics) permittedChecks.push(demandRes)
+      const failures = permittedChecks.filter((r) => r.status === 'rejected')
+      if (failures.length === permittedChecks.length) {
         setError('Unable to load analytics data. Please check connection and permissions.')
       }
     } catch (err) {
@@ -182,7 +202,7 @@ export default function UtilizationAnalyticsDashboard({ equipmentList = [] }) {
         setLoading(false)
       }
     }
-  }, [startDate, endDate, selectedDept, selectedEquipment, targetRateInput])
+  }, [startDate, endDate, selectedDept, selectedEquipment, targetRateInput, canViewInstitutionSummary, canViewStaffAnalytics])
 
   useEffect(() => {
     void loadAnalytics()
@@ -271,16 +291,16 @@ export default function UtilizationAnalyticsDashboard({ equipmentList = [] }) {
                 padding: '5px 12px',
                 borderRadius: '6px',
                 border: '1px solid var(--border)',
-                background: 'rgba(59, 130, 246, 0.08)',
+                background: 'var(--surface-secondary)',
                 color: 'var(--text)',
               }}
               title={DEFAULT_OPERATING_SCHEDULE.description}
             >
-              <span style={{ fontWeight: 600, color: '#38bdf8' }}>Operating Schedule:</span>
+              <span style={{ fontWeight: 600, color: 'var(--primary)' }}>Operating Schedule:</span>
               <span>
                 <strong>{DEFAULT_OPERATING_SCHEDULE.displayText}</strong>
               </span>
-              <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', padding: '2px 6px', borderRadius: '4px', background: 'rgba(255, 255, 255, 0.06)' }}>
+              <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', padding: '2px 6px', borderRadius: '4px', background: 'var(--surface)', border: '1px solid var(--border)' }}>
                 {DEFAULT_OPERATING_SCHEDULE.badgeLabel}
               </span>
             </div>
@@ -332,59 +352,67 @@ export default function UtilizationAnalyticsDashboard({ equipmentList = [] }) {
         </div>
       )}
 
+      {!error && Object.keys(sectionErrors).length > 0 && (
+        <div className="module-alert" role="status">
+          Partial analytics load warning: {Object.values(sectionErrors).join(' · ')}
+        </div>
+      )}
+
       {/* KPI Overview Cards */}
-      <div className="utilization-summary-grid">
-        <article className="app-surface utilization-stat">
-          <span className="utilization-stat-icon">📈</span>
-          <p>Overall Utilization Rate</p>
-          <h2>{loading ? '…' : `${institutionSummary?.overallUtilizationRate ?? 0}%`}</h2>
-          <span className="muted-text">
-            {loading
-              ? 'Evaluating benchmark…'
-              : institutionSummary?.trendPercentage != null
-              ? `${institutionSummary.trendPercentage >= 0 ? '+' : ''}${institutionSummary.trendPercentage}% vs 28d benchmark (${institutionSummary.historicalBenchmarkRate}%)`
-              : 'Benchmark calculated'}
-          </span>
-          {institutionSummary?.targetGap != null && (
-            <div style={{ fontSize: '0.75rem', marginTop: '4px', fontWeight: 600, color: institutionSummary.targetGap >= 0 ? '#34d399' : '#f87171' }}>
-              Target Gap: {institutionSummary.targetGap >= 0 ? `+${institutionSummary.targetGap}% (Above target)` : `${institutionSummary.targetGap}% (Below target)`}
-            </div>
-          )}
-        </article>
-        <article className="app-surface utilization-stat">
-          <span className="utilization-stat-icon">⏳</span>
-          <p>Total Usage Hours</p>
-          <h2>{loading ? '…' : `${institutionSummary?.actualUsageHours ?? 0} hrs`}</h2>
-          <span className="muted-text">
-            {loading
-              ? 'Calculating capacity…'
-              : institutionSummary?.totalCapacityHours != null
-              ? `Out of ${institutionSummary.totalCapacityHours} total capacity hrs`
-              : 'Capacity calculated'}
-          </span>
-        </article>
-        <article className="app-surface utilization-stat">
-          <span className="utilization-stat-icon">⚠️</span>
-          <p>Underutilized Alerts</p>
-          <h2>{loading ? '…' : idleReports.filter((r) => r.idleAlert).length}</h2>
-          <span className="muted-text">Active alerts with &gt;=90% idle time</span>
-        </article>
-      </div>
+      {canViewInstitutionSummary && (
+        <div className="utilization-summary-grid">
+          <article className="app-surface utilization-stat">
+            <span className="utilization-stat-icon">📈</span>
+            <p>Overall Utilization Rate</p>
+            <h2>{loading ? '…' : `${institutionSummary?.overallUtilizationRate ?? 0}%`}</h2>
+            <span className="muted-text">
+              {loading
+                ? 'Evaluating benchmark…'
+                : institutionSummary?.trendPercentage != null
+                ? `${institutionSummary.trendPercentage >= 0 ? '+' : ''}${institutionSummary.trendPercentage}% vs 28d benchmark (${institutionSummary.historicalBenchmarkRate}%)`
+                : 'Benchmark calculated'}
+            </span>
+            {institutionSummary?.targetGap != null && (
+              <div style={{ fontSize: '0.75rem', marginTop: '4px', fontWeight: 600, color: institutionSummary.targetGap >= 0 ? 'var(--status-active)' : 'var(--status-danger)' }}>
+                Target Gap: {institutionSummary.targetGap >= 0 ? `+${institutionSummary.targetGap}% (Above target)` : `${institutionSummary.targetGap}% (Below target)`}
+              </div>
+            )}
+          </article>
+          <article className="app-surface utilization-stat">
+            <span className="utilization-stat-icon">⏳</span>
+            <p>Total Usage Hours</p>
+            <h2>{loading ? '…' : `${institutionSummary?.actualUsageHours ?? 0} hrs`}</h2>
+            <span className="muted-text">
+              {loading
+                ? 'Calculating capacity…'
+                : institutionSummary?.totalCapacityHours != null
+                ? `Out of ${institutionSummary.totalCapacityHours} total capacity hrs`
+                : 'Capacity calculated'}
+            </span>
+          </article>
+          <article className="app-surface utilization-stat">
+            <span className="utilization-stat-icon">⚠️</span>
+            <p>Underutilized Alerts</p>
+            <h2>{loading ? '…' : idleReports.filter((r) => r.idleAlert).length}</h2>
+            <span className="muted-text">Active alerts with &gt;=90% idle time</span>
+          </article>
+        </div>
+      )}
 
       {/* 7x24 Heatmap Grid */}
       <UtilizationHeatmap heatmapData={heatmapData} loading={loading} />
 
-      {/* Peak Concurrency & Demand Analysis 2-Column Grid */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: '22px' }}>
+      {/* Peak Concurrency & Demand Analysis Grid */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 360px), 1fr))', gap: '22px' }}>
         <PeakUsageChart peakData={peakData} loading={loading} />
-        <DemandAnalysisView demandData={demandData} loading={loading} />
+        {canViewStaffAnalytics && <DemandAnalysisView demandData={demandData} loading={loading} />}
       </div>
 
       {/* Idle Time Detection Alerts */}
-      <IdleTimeAlerts idleReports={idleReports} loading={loading} />
+      {canViewStaffAnalytics && <IdleTimeAlerts idleReports={idleReports} loading={loading} />}
 
       {/* Department Rollups */}
-      {departmentSummaries.length > 0 && (
+      {canViewStaffAnalytics && departmentSummaries.length > 0 && (
         <DepartmentUtilizationTable departments={departmentSummaries} loading={loading} />
       )}
 

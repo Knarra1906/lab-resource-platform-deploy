@@ -28,16 +28,16 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long>, JpaSpec
     List<Invoice> findAllReceivedByInstitution(@Param("instId") Long recipientInstitutionId);
 
     @Query("SELECT i FROM Invoice i WHERE i.institutionId = :instId " +
-           "AND (:start IS NULL OR i.periodEnd >= :start) " +
-           "AND (:end IS NULL OR i.periodStart <= :end)")
+           "AND (CAST(:start AS LocalDate) IS NULL OR i.periodEnd >= CAST(:start AS LocalDate)) " +
+           "AND (CAST(:end AS LocalDate) IS NULL OR i.periodStart <= CAST(:end AS LocalDate))")
     List<Invoice> findIssuedForSummary(
             @Param("instId") Long institutionId,
             @Param("start") LocalDate start,
             @Param("end") LocalDate end);
 
     @Query("SELECT i FROM Invoice i WHERE i.recipientInstitutionId = :instId " +
-           "AND (:start IS NULL OR i.periodEnd >= :start) " +
-           "AND (:end IS NULL OR i.periodStart <= :end)")
+           "AND (CAST(:start AS LocalDate) IS NULL OR i.periodEnd >= CAST(:start AS LocalDate)) " +
+           "AND (CAST(:end AS LocalDate) IS NULL OR i.periodStart <= CAST(:end AS LocalDate))")
     List<Invoice> findReceivedForSummary(
             @Param("instId") Long recipientInstitutionId,
             @Param("start") LocalDate start,

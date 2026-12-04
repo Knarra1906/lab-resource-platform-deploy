@@ -7,6 +7,9 @@ export function canManageMemberships(roles) {
 }
 
 export function membershipApprovalError(error) {
+  if (error?.isRoleRestricted401) {
+    return error?.response?.data?.message || 'Access denied. Your current role cannot manage membership requests.'
+  }
   if (error?.response?.status === 401) {
     return 'Your session has expired. Sign in again to continue.'
   }

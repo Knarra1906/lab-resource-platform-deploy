@@ -222,7 +222,7 @@ export default function SharingAnalytics() {
     {!institutionId && isSystemAdmin && <p className="auth-alert" role="status">Select an institution to load its sharing analytics.</p>}
     {reportPartner && report && <>
       <div style={{ marginBottom: 16 }}>
-        <Link className="button-secondary" to={`/sharing-analytics${reportQuery ? `?${reportQuery}` : ''}`}>← Back to partners</Link>
+        <Link className="button button-secondary" to={`/sharing-analytics${reportQuery ? `?${reportQuery}` : ''}`}>← Back to partners</Link>
       </div>
       <section className="equipment-grid">
         {[[report.firstToSecond, `${report.firstInstitution} → ${report.secondInstitution}`], [report.secondToFirst, `${report.secondInstitution} → ${report.firstInstitution}`]].map(([direction, label]) => (
@@ -259,7 +259,7 @@ export default function SharingAnalytics() {
       </section>
       <section className="booking-form-card">
         <h2>Balance for {report.firstInstitution}</h2>
-        <div style={{ fontSize: '24px', fontWeight: 700, margin: '8px 0', color: Number(report.balanceForFirstInstitution) < 0 ? '#dc2626' : '#16a34a' }}>
+        <div className={Number(report.balanceForFirstInstitution) < 0 ? 'balance-cell-negative' : 'balance-cell-positive'} style={{ fontSize: '24px', fontWeight: 700, margin: '8px 0' }}>
           {formatAmount(report.balanceForFirstInstitution)}
         </div>
         <p className="muted-text">{report.bookingCount} bookings · {Number(report.noShowRate || 0).toFixed(2)}% overall no-show rate</p>
@@ -295,7 +295,7 @@ export default function SharingAnalytics() {
                     <td>{formatSharedTime(item.startDate)}</td>
                     <td>{formatSharedTime(item.endDate)}</td>
                     <td>{formatAmount(item.feePerHour)}</td>
-                    <td><span className={item.status === 'ACTIVE' ? 'sharing-badge-active' : 'sharing-badge-pending'}>{item.status}</span></td>
+                    <td><span className={`sharing-badge sharing-badge-${String(item.status || 'pending').toLowerCase()}`}>{item.status}</span></td>
                   </tr>
                 ))}
               </tbody>

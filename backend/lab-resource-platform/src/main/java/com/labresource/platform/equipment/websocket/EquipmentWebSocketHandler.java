@@ -93,8 +93,7 @@ public class EquipmentWebSocketHandler extends TextWebSocketHandler {
 
     private boolean canAccessEquipment(EquipmentWebSocketPrincipal user, Long institutionId) {
         if (user.isSystemAdmin()) return true;
-        if (user.canViewManagerUsageDetails() && user.institutionId() == null) return false;
-        return user.institutionId() == null || user.institutionId().equals(institutionId);
+        return user.institutionId() != null && user.institutionId().equals(institutionId);
     }
 
     public void sendUnreadCountUpdate(Long userId, long unreadCount) {

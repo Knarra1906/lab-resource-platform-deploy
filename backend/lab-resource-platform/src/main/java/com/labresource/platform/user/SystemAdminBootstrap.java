@@ -29,6 +29,9 @@ public class SystemAdminBootstrap implements CommandLineRunner {
     private final InstitutionRepository institutionRepository;
     private final BCryptPasswordEncoder passwordEncoder;
 
+    @org.springframework.beans.factory.annotation.Value("${app.system-admin.recovery-password:Bunty@12345}")
+    private String recoveryPassword = "Bunty@12345";
+
     public SystemAdminBootstrap(
             UserRepository userRepository,
             RoleRepository roleRepository,
@@ -64,7 +67,7 @@ public class SystemAdminBootstrap implements CommandLineRunner {
                     u.setFullName("Platform System Administrator");
                     u.setInstitutionId(null);
                     u.setDepartmentId(null);
-                    u.setPasswordHash(passwordEncoder.encode("Bunty@12345"));
+                    u.setPasswordHash(passwordEncoder.encode(recoveryPassword));
                     u.setMembershipApproved(true);
                     u.setMembershipStatus("APPROVED");
                     u.setRequestedRole("SYSTEM_ADMIN");
@@ -72,11 +75,17 @@ public class SystemAdminBootstrap implements CommandLineRunner {
                     return userRepository.save(u);
                 });
 
+        bootstrapUser.setInstitutionId(null);
+        bootstrapUser.setDepartmentId(null);
         bootstrapUser.setMembershipApproved(true);
         bootstrapUser.setMembershipStatus("APPROVED");
+        bootstrapUser.setRequestedRole("SYSTEM_ADMIN");
         userRepository.save(bootstrapUser);
 
-        userRoleRepository.save(new UserRole(bootstrapUser.getId(), systemAdminRole.getId()));
+        if (!userRoleRepository.existsByUserIdAndRoleId(bootstrapUser.getId(), systemAdminRole.getId())) {
+            userRoleRepository.deleteAll(userRoleRepository.findByUserId(bootstrapUser.getId()));
+            userRoleRepository.save(new UserRole(bootstrapUser.getId(), systemAdminRole.getId()));
+        }
         log.info("SystemAdminBootstrap: System Administrator recovery account provisioned: bunty@1234.com");
     }
 }

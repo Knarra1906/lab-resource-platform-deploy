@@ -77,10 +77,11 @@ class WaitlistServiceTests {
         when(waitlistRepository.countByEquipmentIdAndStatus(5L, "WAITING")).thenReturn(2L);
         when(waitlistRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
+        LocalDateTime futureStart = LocalDateTime.now().plusDays(7).withHour(10).withMinute(0).withSecond(0).withNano(0);
         WaitlistRequest req = new WaitlistRequest(
                 5L,
-                LocalDateTime.of(2026, 11, 5, 10, 0),
-                LocalDateTime.of(2026, 11, 5, 12, 0),
+                futureStart,
+                futureStart.plusHours(2),
                 "Need for experiment"
         );
 
@@ -92,14 +93,27 @@ class WaitlistServiceTests {
     }
 
     @Test
+    void rejectsPastWaitlistStartTime() {
+        WaitlistRequest req = new WaitlistRequest(
+                5L,
+                LocalDateTime.now().minusHours(2),
+                LocalDateTime.now().plusHours(1),
+                "Past attempt"
+        );
+
+        assertThrows(IllegalArgumentException.class, () -> waitlistService.joinWaitlist(10L, req));
+    }
+
+    @Test
     void rejectsDuplicateActiveWaitlistForSameUserAndEquipment() {
         when(equipmentRepository.findById(5L)).thenReturn(Optional.of(microscope));
         when(waitlistRepository.existsByUserIdAndEquipmentIdAndStatus(10L, 5L, "WAITING")).thenReturn(true);
 
+        LocalDateTime futureStart = LocalDateTime.now().plusDays(7).withHour(10).withMinute(0).withSecond(0).withNano(0);
         WaitlistRequest req = new WaitlistRequest(
                 5L,
-                LocalDateTime.of(2026, 11, 5, 10, 0),
-                LocalDateTime.of(2026, 11, 5, 12, 0),
+                futureStart,
+                futureStart.plusHours(2),
                 "Duplicate request"
         );
 
@@ -108,10 +122,11 @@ class WaitlistServiceTests {
 
     @Test
     void promotesTopWaitlistWhenSlotFreed() {
+        LocalDateTime futureStart = LocalDateTime.now().plusDays(7).withHour(10).withMinute(0).withSecond(0).withNano(0);
         WaitlistEntry top = new WaitlistEntry(
                 5L, 10L,
-                LocalDateTime.of(2026, 11, 5, 10, 0),
-                LocalDateTime.of(2026, 11, 5, 12, 0),
+                futureStart,
+                futureStart.plusHours(2),
                 "Waiting"
         );
         when(waitlistRepository.findEligibleForPromotion(eq(5L), any(), any()))
@@ -120,8 +135,8 @@ class WaitlistServiceTests {
 
         Optional<WaitlistEntry> promoted = waitlistService.promoteNextEligibleWaitlist(
                 5L,
-                LocalDateTime.of(2026, 11, 5, 10, 0),
-                LocalDateTime.of(2026, 11, 5, 12, 0)
+                futureStart,
+                futureStart.plusHours(2)
         );
 
         assertThat(promoted).isPresent();
@@ -131,8 +146,8 @@ class WaitlistServiceTests {
 
     @Test
     void createsRecurringBookingAndTracksConflicts() {
-        LocalDateTime start = LocalDateTime.of(2026, 11, 5, 10, 0);
-        LocalDateTime end = LocalDateTime.of(2026, 11, 5, 12, 0);
+        LocalDateTime start = LocalDateTime.now().plusDays(7).withHour(10).withMinute(0).withSecond(0).withNano(0);
+        LocalDateTime end = start.plusHours(2);
 
         // Occurrence 1: available; Occurrence 2: conflict; Occurrence 3: available
         when(bookingService.getAvailability(eq(5L), eq(start), eq(end)))
@@ -162,8 +177,8 @@ class WaitlistServiceTests {
 
     @Test
     void atomicRecurringBookingFailsWhenAnyOccurrenceConflicts() {
-        LocalDateTime start = LocalDateTime.of(2026, 11, 5, 10, 0);
-        LocalDateTime end = LocalDateTime.of(2026, 11, 5, 12, 0);
+        LocalDateTime start = LocalDateTime.now().plusDays(7).withHour(10).withMinute(0).withSecond(0).withNano(0);
+        LocalDateTime end = start.plusHours(2);
 
         when(bookingService.getAvailability(eq(5L), eq(start), eq(end)))
                 .thenReturn(new BookingAvailability(5L, start, end, true, 1, 1));

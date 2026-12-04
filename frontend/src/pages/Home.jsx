@@ -74,12 +74,12 @@ function AuthenticatedHome({ user }) {
   }, [isSystemAdmin, user?.institutionId])
 
   const subtitle = isSystemAdmin
-    ? 'Platform-wide access · Your session is authenticated and active.'
+    ? 'Platform-wide access'
     : institutionName
-      ? `Connected to ${institutionName} · Your session is authenticated and active.`
+      ? `Connected to ${institutionName}`
       : user?.institutionId
-        ? `Connected to Institution #${user.institutionId} · Your session is authenticated and active.`
-        : 'Your session is authenticated and active.'
+        ? `Connected to Institution #${user.institutionId}`
+        : 'Active workspace'
 
   return (
     <div className="home-page authenticated-home">

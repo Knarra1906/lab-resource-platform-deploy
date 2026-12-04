@@ -1,5 +1,6 @@
 package com.labresource.platform.institution.service;
 
+import com.labresource.platform.billing.repository.DepartmentBudgetRepository;
 import com.labresource.platform.equipment.repository.EquipmentRepository;
 import com.labresource.platform.institution.entity.Department;
 import com.labresource.platform.institution.repository.DepartmentRepository;
@@ -33,6 +34,9 @@ class DepartmentServiceTests {
 
     @Mock
     private EquipmentRepository equipmentRepository;
+
+    @Mock
+    private DepartmentBudgetRepository budgetRepository;
 
     @InjectMocks
     private DepartmentService departmentService;
@@ -111,13 +115,31 @@ class DepartmentServiceTests {
     }
 
     @Test
-    void deleteDepartmentSafelyClearsUserAndEquipmentReferences() {
+    void deleteDepartmentSucceedsWhenNoUsersEquipmentOrBudgetsAssigned() {
         when(departmentRepository.findById(101L)).thenReturn(Optional.of(department));
+        when(userRepository.countByDepartmentId(101L)).thenReturn(0L);
+        when(equipmentRepository.countByDepartmentId(101L)).thenReturn(0L);
+        when(budgetRepository.countByDepartmentId(101L)).thenReturn(0L);
 
         departmentService.deleteDepartment(101L);
 
-        verify(userRepository).clearDepartmentId(101L);
-        verify(equipmentRepository).clearDepartmentId(101L);
         verify(departmentRepository).delete(department);
+    }
+
+    @Test
+    void deleteDepartmentRejectsWhenUsersEquipmentOrBudgetsRemainAssigned() {
+        when(departmentRepository.findById(101L)).thenReturn(Optional.of(department));
+        when(userRepository.countByDepartmentId(101L)).thenReturn(2L);
+        when(equipmentRepository.countByDepartmentId(101L)).thenReturn(1L);
+        when(budgetRepository.countByDepartmentId(101L)).thenReturn(1L);
+
+        IllegalStateException ex = assertThrows(IllegalStateException.class,
+                () -> departmentService.deleteDepartment(101L));
+
+        assertTrue(ex.getMessage().contains("Physics"));
+        assertTrue(ex.getMessage().contains("2 users"));
+        assertTrue(ex.getMessage().contains("1 equipment item"));
+        assertTrue(ex.getMessage().contains("1 department budget"));
+        verify(departmentRepository, never()).delete(any());
     }
 }

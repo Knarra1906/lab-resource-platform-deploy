@@ -92,16 +92,18 @@ public class BillingAnalyticsService {
         Map<Long, List<UsageCharge>> chargesByEquip = charges.stream()
                 .collect(Collectors.groupingBy(UsageCharge::getEquipmentId));
 
-        // Fetch maintenance costs for equipment
+        // Fetch maintenance costs for equipment safely (without poisoning the read-only transaction)
         Map<Long, BigDecimal> maintenanceCostMap = new HashMap<>();
-        try {
-            List<Object[]> costRows = workOrderRepository.sumCompletedCostByEquipmentIdsAndPeriod(equipIds, startDt, endDt);
+        List<Object[]> costRows = workOrderRepository.sumCompletedCostByEquipmentIdsAndPeriod(equipIds, startDt, endDt);
+        if (costRows != null) {
             for (Object[] row : costRows) {
-                if (row[0] != null && row[1] != null) {
-                    maintenanceCostMap.put((Long) row[0], ((BigDecimal) row[1]).setScale(2, RoundingMode.HALF_UP));
+                if (row != null && row.length >= 2 && row[0] instanceof Number idNum && row[1] != null) {
+                    BigDecimal costVal = row[1] instanceof BigDecimal bd
+                            ? bd
+                            : new BigDecimal(row[1].toString());
+                    maintenanceCostMap.put(idNum.longValue(), costVal.setScale(2, RoundingMode.HALF_UP));
                 }
             }
-        } catch (Exception ignored) {
         }
 
         Map<Long, Department> deptMap = departmentRepository.findByInstitutionId(institutionId).stream()
@@ -159,6 +161,45 @@ public class BillingAnalyticsService {
           .toList();
     }
 
+    @Transactional(readOnly = true)
+    public DepartmentAllocationResponse getDepartmentAllocationsForDepartment(
+            Long institutionId,
+            Long departmentId,
+            LocalDate startDate,
+            LocalDate endDate) {
+        if (institutionId == null || departmentId == null) {
+            return DepartmentAllocationResponse.builder()
+                    .allocations(List.of())
+                    .unallocated(null)
+                    .grandTotalCost(BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP))
+                    .build();
+        }
+        DepartmentAllocationResponse full = getDepartmentAllocations(institutionId, startDate, endDate);
+        List<DepartmentAllocationDTO> deptOnly = full.getAllocations().stream()
+                .filter(a -> Objects.equals(a.getDepartmentId(), departmentId))
+                .map(a -> DepartmentAllocationDTO.builder()
+                        .departmentId(a.getDepartmentId())
+                        .departmentName(a.getDepartmentName())
+                        .internalCost(a.getInternalCost())
+                        .externalCost(a.getExternalCost())
+                        .totalCost(a.getTotalCost())
+                        .percentageShare(a.getTotalCost().compareTo(BigDecimal.ZERO) > 0
+                                ? BigDecimal.valueOf(100).setScale(2, RoundingMode.HALF_UP)
+                                : BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP))
+                        .chargeCount(a.getChargeCount())
+                        .build())
+                .toList();
+        BigDecimal deptTotal = deptOnly.stream()
+                .map(DepartmentAllocationDTO::getTotalCost)
+                .reduce(BigDecimal.ZERO, BigDecimal::add)
+                .setScale(2, RoundingMode.HALF_UP);
+        return DepartmentAllocationResponse.builder()
+                .allocations(deptOnly)
+                .unallocated(null)
+                .grandTotalCost(deptTotal)
+                .build();
+    }
+
     /**
      * Department Allocation API:
      * Return internal cost, external cost, total cost, and percentage share,
@@ -199,8 +240,15 @@ public class BillingAnalyticsService {
                 .reduce(BigDecimal.ZERO, BigDecimal::add)
                 .setScale(2, RoundingMode.HALF_UP);
 
+        Set<Long> knownDeptIds = departments.stream()
+                .map(Department::getId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+
         Map<Long, List<UsageCharge>> byDept = charges.stream()
-                .filter(c -> c.getDepartmentId() != null)
+                .filter(c -> c.getDepartmentId() != null
+                        && knownDeptIds.contains(c.getDepartmentId())
+                        && c.getChargeType() != ChargeType.UNASSIGNED)
                 .collect(Collectors.groupingBy(UsageCharge::getDepartmentId));
 
         List<DepartmentAllocationDTO> allocations = departments.stream().map(dept -> {
@@ -236,9 +284,11 @@ public class BillingAnalyticsService {
         }).sorted(Comparator.comparing(DepartmentAllocationDTO::getTotalCost, Comparator.reverseOrder()))
           .toList();
 
-        // Unallocated charges (departmentId == null)
+        // Unallocated charges: charges without a matching department or tagged UNASSIGNED
         List<UsageCharge> unallocatedList = charges.stream()
-                .filter(c -> c.getDepartmentId() == null)
+                .filter(c -> c.getDepartmentId() == null
+                        || !knownDeptIds.contains(c.getDepartmentId())
+                        || c.getChargeType() == ChargeType.UNASSIGNED)
                 .toList();
 
         BigDecimal unallocatedInternal = unallocatedList.stream()

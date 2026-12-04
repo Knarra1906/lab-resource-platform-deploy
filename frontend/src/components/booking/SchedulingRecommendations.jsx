@@ -234,14 +234,14 @@ export default function SchedulingRecommendations({
           </span>
           <button
             type="button"
-            className="btn btn-warning"
+            className="btn"
             style={{
               padding: '6px 16px',
               fontSize: '13px',
               fontWeight: 600,
-              background: '#f59e0b',
-              color: '#fff',
-              border: 'none',
+              background: 'var(--status-pending-bg)',
+              color: 'var(--status-pending)',
+              border: '1px solid var(--status-pending-border)',
               borderRadius: '6px',
             }}
             onClick={onJoinWaitlist}

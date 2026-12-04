@@ -29,21 +29,21 @@ export default function PeakUsageChart({ peakData, loading }) {
 
       {/* KPI highlight row */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '14px', marginBottom: '20px' }}>
-        <div style={{ padding: '12px', background: 'rgba(255,255,255,0.03)', borderRadius: '8px', border: '1px solid var(--border)' }}>
+        <div style={{ padding: '12px', background: 'var(--surface-secondary)', borderRadius: '8px', border: '1px solid var(--border)' }}>
           <span className="muted-text" style={{ fontSize: '0.78rem' }}>Busiest Day</span>
           <h3 style={{ margin: '4px 0 0', color: 'var(--primary)' }}>{peakData.busiestDayOfWeek || 'None'}</h3>
         </div>
-        <div style={{ padding: '12px', background: 'rgba(255,255,255,0.03)', borderRadius: '8px', border: '1px solid var(--border)' }}>
+        <div style={{ padding: '12px', background: 'var(--surface-secondary)', borderRadius: '8px', border: '1px solid var(--border)' }}>
           <span className="muted-text" style={{ fontSize: '0.78rem' }}>Peak Hour</span>
           <h3 style={{ margin: '4px 0 0', color: 'var(--text)' }}>{String(peakData.busiestHourOfDay ?? 0).padStart(2, '0')}:00</h3>
         </div>
-        <div style={{ padding: '12px', background: 'rgba(255,255,255,0.03)', borderRadius: '8px', border: '1px solid var(--border)' }}>
+        <div style={{ padding: '12px', background: 'var(--surface-secondary)', borderRadius: '8px', border: '1px solid var(--border)' }}>
           <span className="muted-text" style={{ fontSize: '0.78rem' }}>Max Concurrency</span>
           <h3 style={{ margin: '4px 0 0', color: 'var(--text)' }}>{peakData.maxPeakConcurrency ?? 0} units</h3>
         </div>
-        <div style={{ padding: '12px', background: 'rgba(255,255,255,0.03)', borderRadius: '8px', border: '1px solid var(--border)' }}>
+        <div style={{ padding: '12px', background: 'var(--surface-secondary)', borderRadius: '8px', border: '1px solid var(--border)' }}>
           <span className="muted-text" style={{ fontSize: '0.78rem' }}>Capacity Saturation</span>
-          <h3 style={{ margin: '4px 0 0', color: peakData.capacitySaturationRate > 80 ? 'var(--danger, #f43f5e)' : 'var(--text)' }}>
+          <h3 style={{ margin: '4px 0 0', color: peakData.capacitySaturationRate > 80 ? 'var(--status-danger)' : 'var(--text)' }}>
             {peakData.capacitySaturationRate ?? 0}%
           </h3>
         </div>

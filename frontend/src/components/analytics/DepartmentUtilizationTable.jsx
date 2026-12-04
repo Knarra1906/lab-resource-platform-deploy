@@ -45,13 +45,13 @@ export default function DepartmentUtilizationTable({ departments, loading }) {
                   <td>{dept.exclusiveUsageHours}h / {dept.sharedUsageHours}h</td>
                   <td>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                      <div style={{ flex: 1, height: '6px', borderRadius: '3px', background: 'rgba(255,255,255,0.08)', minWidth: '60px' }}>
+                      <div style={{ flex: 1, height: '6px', borderRadius: '3px', background: 'var(--surface-secondary)', border: '1px solid var(--border)', minWidth: '60px' }}>
                         <div
                           style={{
                             height: '100%',
                             borderRadius: '3px',
                             width: `${Math.min(100, rate)}%`,
-                            backgroundColor: rate > 75 ? '#f59e0b' : '#38bdf8',
+                            backgroundColor: rate > 75 ? 'var(--status-pending)' : 'var(--primary)',
                           }}
                         />
                       </div>

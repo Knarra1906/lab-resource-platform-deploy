@@ -450,8 +450,17 @@ public class SharingWorkflowService {
         User u = actor(email);
         List<SharingRequest> res = List.of();
         if ("mine".equals(view)) res = requests.findByRequesterIdOrderByCreatedAtDesc(u.getId());
-        else if (role(u, "DEPARTMENT_HEAD")) {
-            res = requests.findByRequesterInstitutionIdAndStatusOrderByCreatedAtDesc(u.getInstitutionId(), "PENDING");
+        else if (role(u, "DEPARTMENT_HEAD") && !sys(u) && !role(u, "INSTITUTION_ADMIN")) {
+            if (u.getDepartmentId() == null) {
+                res = List.of();
+            } else {
+                Set<Long> deptUserIds = users.findByDepartmentId(u.getDepartmentId()).stream()
+                        .map(User::getId).collect(java.util.stream.Collectors.toSet());
+                res = requests.findByRequesterInstitutionIdAndStatusOrderByCreatedAtDesc(u.getInstitutionId(), "PENDING")
+                        .stream()
+                        .filter(r -> deptUserIds.contains(r.getRequesterId()))
+                        .toList();
+            }
         } else if (!sys(u) && !role(u, "INSTITUTION_ADMIN")) {
             throw new SecurityException("Administrator role required");
         } else if ("outgoing".equals(view)) {
@@ -471,12 +480,29 @@ public class SharingWorkflowService {
         Page<SharingRequest> result = Page.empty(pageable);
         if ("mine".equals(view)) {
             result = requests.findByRequesterIdOrderByCreatedAtDesc(u.getId(), pageable);
-        } else if (role(u, "DEPARTMENT_HEAD")) {
-            result = requests.findByRequesterInstitutionIdAndStatusOrderByCreatedAtDesc(u.getInstitutionId(), "PENDING", pageable);
+        } else if (role(u, "DEPARTMENT_HEAD") && !sys(u) && !role(u, "INSTITUTION_ADMIN")) {
+            if (u.getDepartmentId() == null) {
+                result = Page.empty(pageable);
+            } else {
+                Set<Long> deptUserIds = users.findByDepartmentId(u.getDepartmentId()).stream()
+                        .map(User::getId).collect(java.util.stream.Collectors.toSet());
+                List<SharingRequest> filtered = requests
+                        .findByRequesterInstitutionIdAndStatusOrderByCreatedAtDesc(u.getInstitutionId(), "PENDING")
+                        .stream()
+                        .filter(r -> deptUserIds.contains(r.getRequesterId()))
+                        .toList();
+                int start = (int) pageable.getOffset();
+                int end = Math.min(start + pageable.getPageSize(), filtered.size());
+                List<SharingRequest> slice = start >= filtered.size() ? List.of() : filtered.subList(start, end);
+                result = new org.springframework.data.domain.PageImpl<>(slice, pageable, filtered.size());
+            }
+        } else if (!sys(u) && !role(u, "INSTITUTION_ADMIN")) {
         } else if (!sys(u) && !role(u, "INSTITUTION_ADMIN")) {
             throw new SecurityException("Administrator role required");
-        } else if ("outgoing".equals(view)) {
-            result = requests.findByRequesterInstitutionIdAndStatusOrderByCreatedAtDesc(u.getInstitutionId(), "PENDING", pageable);
+        } else if ("outgoing".equals(view) || "department".equals(view)) {
+            result = sys(u)
+                    ? requests.findByStatusOrderByCreatedAtDesc("PENDING", pageable)
+                    : requests.findByRequesterInstitutionIdAndStatusOrderByCreatedAtDesc(u.getInstitutionId(), "PENDING", pageable);
         } else if ("incoming".equals(view)) {
             result = sys(u)
                     ? requests.findByStatusOrderByCreatedAtDesc("FORWARDED", pageable)

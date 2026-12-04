@@ -13,9 +13,12 @@ import {
   validateEquipmentForm,
 } from '../access/equipmentWorkflow.js'
 import {
+  canSubmitMaintenanceRequest,
+  canViewWorkOrders,
   validateMaintenanceRequest,
   buildMaintenanceRequestPayload,
 } from '../access/maintenanceWorkflow.js'
+import ConfirmDialog from '../components/ConfirmDialog.jsx'
 
 const blankEquipment = (institutionId = '') => ({
   name: '', assetTag: '', category: '', description: '', institutionId: institutionId ?? '',
@@ -68,6 +71,7 @@ export default function Equipment() {
   const [equipmentErrors, setEquipmentErrors] = useState([])
   const [equipmentSubmitting, setEquipmentSubmitting] = useState(false)
   const [deletingId, setDeletingId] = useState(null)
+  const [confirmRetireItem, setConfirmRetireItem] = useState(null)
   const [selectedId, setSelectedId] = useState(null)
   const [calibrations, setCalibrations] = useState([])
   const [certifications, setCertifications] = useState([])
@@ -206,53 +210,68 @@ export default function Equipment() {
     if (!equipmentId) return
     const requestId = ++recordsRequestId.current
     setRecordsLoading(true)
+    setHistoryLoading(true)
+    setDowntimeLoading(true)
     setRecordsError('')
     const isSysAdmin = Array.isArray(user?.roles) && user.roles.includes('SYSTEM_ADMIN')
+    const canViewDowntime = Array.isArray(user?.roles) && user.roles.some((r) => ['LAB_MANAGER', 'INSTITUTION_ADMIN'].includes(r))
+    const canViewWoHistory = canViewWorkOrders(user?.roles)
 
     const requests = [
       api.get(`/api/equipment/${equipmentId}/calibrations`),
       api.get(`/api/equipment/${equipmentId}/certifications`),
+      canViewWoHistory ? api.get(`/api/maintenance/work-orders/equipment/${equipmentId}/history`) : null,
+      canViewDowntime ? api.get(`/api/maintenance/downtime/summary?equipmentId=${equipmentId}`) : null,
     ]
-    if (!isSysAdmin) {
-      requests.push(api.get(`/api/maintenance/work-orders/equipment/${equipmentId}/history`))
-      requests.push(api.get(`/api/maintenance/downtime/summary?equipmentId=${equipmentId}`))
-    }
 
-    const results = await Promise.allSettled(requests)
+    const results = await Promise.allSettled(
+      requests.map((req) => req || Promise.resolve(null)),
+    )
     if (requestId !== recordsRequestId.current) return
-    const calibrationResult = results[0]
-    const certificationResult = results[1]
-    const historyResult = !isSysAdmin ? results[2] : null
-    const downtimeResult = !isSysAdmin ? results[3] : null
+    const [calibrationResult, certificationResult, historyResult, downtimeResult] = results
 
     const errors = []
     if (calibrationResult.status === 'fulfilled') {
-      setCalibrations(Array.isArray(calibrationResult.value.data) ? calibrationResult.value.data : [])
+      setCalibrations(Array.isArray(calibrationResult.value?.data) ? calibrationResult.value.data : [])
     } else {
       setCalibrations([])
       errors.push(`Calibration: ${errorMessage(calibrationResult.reason, 'Unable to load calibration history.')}`)
     }
     if (certificationResult.status === 'fulfilled') {
-      setCertifications(Array.isArray(certificationResult.value.data) ? certificationResult.value.data : [])
+      setCertifications(Array.isArray(certificationResult.value?.data) ? certificationResult.value.data : [])
     } else {
       setCertifications([])
       errors.push(`Certification: ${errorMessage(certificationResult.reason, 'Unable to load certification history.')}`)
     }
 
-    if (historyResult && historyResult.status === 'fulfilled') {
-      setServiceHistory(historyResult.value.data?.content || historyResult.value.data || [])
+    if (!isSysAdmin) {
+      if (historyResult.status === 'fulfilled') {
+        setServiceHistory(historyResult.value?.data?.content || historyResult.value?.data || [])
+      } else {
+        setServiceHistory([])
+        if (historyResult.reason?.response?.status !== 403) {
+          errors.push(`Service History: ${errorMessage(historyResult.reason, 'Unable to load service history.')}`)
+        }
+      }
     } else {
       setServiceHistory([])
     }
 
-    if (downtimeResult && downtimeResult.status === 'fulfilled') {
-      setDowntimeSummary(downtimeResult.value.data)
+    if (canViewDowntime) {
+      if (downtimeResult.status === 'fulfilled') {
+        setDowntimeSummary(downtimeResult.value?.data ?? null)
+      } else {
+        setDowntimeSummary(null)
+        errors.push(`Downtime: ${errorMessage(downtimeResult.reason, 'Unable to load downtime analytics.')}`)
+      }
     } else {
       setDowntimeSummary(null)
     }
 
     setRecordsError(errors.join(' '))
     setRecordsLoading(false)
+    setHistoryLoading(false)
+    setDowntimeLoading(false)
   }, [user?.roles])
 
   const availableStatuses = useMemo(() => [...new Set(
@@ -334,9 +353,14 @@ export default function Equipment() {
     }
   }
 
-  async function deleteEquipment(item) {
+  function deleteEquipment(item) {
     if (deleteLock.current || deletingId != null) return
-    if (!window.confirm(`Retire ${item.name || `equipment #${item.id}`}? Its booking and maintenance history will be preserved.`)) return
+    setConfirmRetireItem(item)
+  }
+
+  async function executeRetireEquipment(item) {
+    if (!item || deleteLock.current || deletingId != null) return
+    setConfirmRetireItem(null)
     deleteLock.current = true
     setDeletingId(item.id)
     setError('')
@@ -504,7 +528,10 @@ export default function Equipment() {
           })
         }
       })
-      .catch(() => {
+      .catch((err) => {
+        if (err?.response?.status && err.response.status !== 404) {
+          setSharingError(errorMessage(err, 'Unable to load sharing listing.'))
+        }
         setSharingListing({
           feePerHour: '',
           externalSharePercentage: 20,
@@ -675,7 +702,7 @@ export default function Equipment() {
                           Book equipment
                         </Link>
                       )}
-                      {!user?.roles?.includes('SYSTEM_ADMIN') && (
+                      {canSubmitMaintenanceRequest(user?.roles) && (
                         <button
                           type="button"
                           className="secondary-button"
@@ -782,6 +809,7 @@ export default function Equipment() {
           {recordsTab === 'history' && (
             <div style={{ marginTop: '10px' }}>
               <h3 style={{ margin: '0 0 10px', fontSize: '1.05rem', fontWeight: 700 }}>Past Service & Maintenance History</h3>
+              {recordsError && <div className="module-alert" role="alert">{recordsError}</div>}
               {historyLoading ? (
                 <p>Loading service history…</p>
               ) : serviceHistory.length === 0 ? (
@@ -822,7 +850,10 @@ export default function Equipment() {
           {recordsTab === 'downtime' && (
             <div style={{ marginTop: '10px' }}>
               <h3 style={{ margin: '0 0 10px', fontSize: '1.05rem', fontWeight: 700 }}>Downtime & Operational Reliability</h3>
-              {downtimeLoading ? (
+              {recordsError && <div className="module-alert" role="alert">{recordsError}</div>}
+              {!user?.roles?.some((r) => ['LAB_MANAGER', 'INSTITUTION_ADMIN'].includes(r)) ? (
+                <p style={{ color: 'var(--text-muted)' }}>Downtime analytics are restricted to Lab Managers and Institution Administrators.</p>
+              ) : downtimeLoading ? (
                 <p>Loading downtime analytics…</p>
               ) : !downtimeSummary ? (
                 <p style={{ color: 'var(--text-muted)' }}>No downtime recorded for this equipment.</p>
@@ -830,19 +861,19 @@ export default function Equipment() {
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '14px' }}>
                   <div style={{ background: 'var(--surface-muted, #f8fafc)', padding: '14px', borderRadius: '8px', border: '1px solid var(--border)' }}>
                     <span style={{ fontSize: '12px', color: 'var(--text-muted)', fontWeight: 600 }}>Total Raw Downtime</span>
-                    <div style={{ fontSize: '1.5rem', fontWeight: 800, marginTop: '4px' }}>{downtimeSummary.totalRawDowntimeHours} <small style={{ fontSize: '12px' }}>hrs</small></div>
+                    <div style={{ fontSize: '1.5rem', fontWeight: 800, marginTop: '4px' }}>{downtimeSummary.totalRawDowntimeHours ?? 0} <small style={{ fontSize: '12px' }}>hrs</small></div>
                   </div>
                   <div style={{ background: 'var(--surface-muted, #f8fafc)', padding: '14px', borderRadius: '8px', border: '1px solid var(--border)' }}>
                     <span style={{ fontSize: '12px', color: 'var(--color-danger, #ef4444)', fontWeight: 600 }}>Operating Hours Lost</span>
-                    <div style={{ fontSize: '1.5rem', fontWeight: 800, marginTop: '4px', color: 'var(--color-danger, #ef4444)' }}>{downtimeSummary.totalOperatingDowntimeHours} <small style={{ fontSize: '12px' }}>hrs</small></div>
+                    <div style={{ fontSize: '1.5rem', fontWeight: 800, marginTop: '4px', color: 'var(--color-danger, #ef4444)' }}>{downtimeSummary.totalOperatingDowntimeHours ?? 0} <small style={{ fontSize: '12px' }}>hrs</small></div>
                   </div>
                   <div style={{ background: 'var(--surface-muted, #f8fafc)', padding: '14px', borderRadius: '8px', border: '1px solid var(--border)' }}>
                     <span style={{ fontSize: '12px', color: 'var(--text-muted)', fontWeight: 600 }}>Maintenance Incidents</span>
-                    <div style={{ fontSize: '1.5rem', fontWeight: 800, marginTop: '4px' }}>{downtimeSummary.totalWorkOrders}</div>
+                    <div style={{ fontSize: '1.5rem', fontWeight: 800, marginTop: '4px' }}>{downtimeSummary.totalWorkOrders ?? 0}</div>
                   </div>
                   <div style={{ background: 'var(--surface-muted, #f8fafc)', padding: '14px', borderRadius: '8px', border: '1px solid var(--border)' }}>
                     <span style={{ fontSize: '12px', color: 'var(--text-muted)', fontWeight: 600 }}>Facility Impact</span>
-                    <div style={{ fontSize: '1.5rem', fontWeight: 800, marginTop: '4px' }}>{downtimeSummary.openHoursLostPercentage}%</div>
+                    <div style={{ fontSize: '1.5rem', fontWeight: 800, marginTop: '4px' }}>{downtimeSummary.percentageOpenHoursLost ?? downtimeSummary.openHoursLostPercentage ?? 0}%</div>
                   </div>
                 </div>
               )}
@@ -1012,6 +1043,15 @@ export default function Equipment() {
       )}
 
       <p className="module-footnote">Signed-in account institution: {currentInstitutionName}. The backend enforces institution access for each request.</p>
+      <ConfirmDialog
+        open={Boolean(confirmRetireItem)}
+        title="Retire Equipment"
+        message={`Retire ${confirmRetireItem?.name || `equipment #${confirmRetireItem?.id}`}? Its booking and maintenance history will be preserved.`}
+        confirmText="Retire"
+        variant="danger"
+        onCancel={() => setConfirmRetireItem(null)}
+        onConfirm={() => executeRetireEquipment(confirmRetireItem)}
+      />
     </div>
   )
 }

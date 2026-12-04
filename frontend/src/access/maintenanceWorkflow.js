@@ -23,7 +23,7 @@ export const CALIBRATION_COMPLETE_ROLES = Object.freeze([
 export const WORK_ORDER_STATUSES = Object.freeze([
   'OPEN', 'ASSIGNED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED',
 ])
-export const WORK_ORDER_TYPES = Object.freeze(['CORRECTIVE', 'PREVENTIVE'])
+export const WORK_ORDER_TYPES = Object.freeze(['CORRECTIVE', 'PREVENTIVE', 'CALIBRATION'])
 export const SCHEDULE_STATUSES = Object.freeze(['OK', 'DUE_SOON', 'OVERDUE', 'INACTIVE'])
 
 export function isSystemAdminForbidden(roles) {
@@ -52,7 +52,7 @@ export function canViewWorkOrders(roles) {
 }
 
 export function canSubmitMaintenanceRequest(roles) {
-  return hasValidRoles(roles) && !isSystemAdminForbidden(roles)
+  return hasValidRoles(roles) && !isSystemAdminForbidden(roles) && !roles.includes('INSTITUTION_ADMIN')
 }
 
 export function canReviewMaintenanceRequests(roles) {

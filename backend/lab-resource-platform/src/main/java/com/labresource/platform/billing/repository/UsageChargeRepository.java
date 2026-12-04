@@ -54,6 +54,16 @@ public interface UsageChargeRepository extends JpaRepository<UsageCharge, Long>,
             @Param("start") LocalDateTime start,
             @Param("end") LocalDateTime end);
 
+    @Query("SELECT COALESCE(SUM(c.amount), 0) FROM UsageCharge c " +
+           "WHERE c.departmentId = :deptId AND c.chargeType = :chargeType " +
+           "AND c.status != 'CANCELLED' " +
+           "AND c.createdAt >= :start AND c.createdAt <= :end")
+    BigDecimal sumDepartmentSpendByType(
+            @Param("deptId") Long departmentId,
+            @Param("chargeType") ChargeType chargeType,
+            @Param("start") LocalDateTime start,
+            @Param("end") LocalDateTime end);
+
     // Total amount of pending un-invoiced charges for an institution
     @Query("SELECT COALESCE(SUM(c.amount), 0) FROM UsageCharge c " +
            "WHERE c.institutionId = :instId AND c.status = 'PENDING' AND c.invoiceId IS NULL")

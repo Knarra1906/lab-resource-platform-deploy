@@ -126,6 +126,46 @@ class BookingAuthorizationTests {
     }
 
     @Test
+    @WithMockUser(
+            username = "hod@example.com",
+            roles = "DEPARTMENT_HEAD"
+    )
+    void departmentHeadCanCreateAndCancelOwnBooking() {
+        BookingCreateRequest request = new BookingCreateRequest();
+        request.setEquipmentId(8L);
+        Booking created = new Booking();
+        created.setId(77L);
+        created.setUserId(5L);
+        created.setStatus("PENDING");
+
+        when(bookingService.createBooking(
+                org.mockito.ArgumentMatchers.any(Booking.class), eq("hod@example.com")
+        )).thenReturn(created);
+        when(resourceAccess.canAccessEquipment(eq(8L), any())).thenReturn(true);
+
+        var createResponse = bookingController.createBooking(
+                request,
+                org.springframework.security.core.context.SecurityContextHolder
+                        .getContext().getAuthentication()
+        );
+        assertEquals(HttpStatus.CREATED, createResponse.getStatusCode());
+
+        Booking cancelled = new Booking();
+        cancelled.setId(77L);
+        cancelled.setUserId(5L);
+        cancelled.setStatus("CANCELLED");
+
+        when(resourceAccess.ownsBooking(77L,
+                org.springframework.security.core.context.SecurityContextHolder
+                        .getContext().getAuthentication())).thenReturn(true);
+        when(bookingService.cancelBooking(77L)).thenReturn(cancelled);
+
+        var cancelResponse = bookingController.cancelBooking(77L);
+        assertEquals(HttpStatus.OK, cancelResponse.getStatusCode());
+        verify(bookingService).cancelBooking(77L);
+    }
+
+    @Test
     @WithMockUser(username = "manager@example.com", roles = "LAB_MANAGER")
     void managerCanReadInstitutionScopedBookingList() {
         when(bookingService.getAllBookings()).thenReturn(java.util.List.of());

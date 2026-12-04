@@ -78,6 +78,16 @@ public class CalibrationRecordService {
                 .findByEquipment_IdOrderByCalibrationDateDesc(equipmentId);
     }
 
+    @Transactional(readOnly = true)
+    public CalibrationRecord getById(Long id) {
+        CalibrationRecord record = calibrationRecordRepository.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Calibration record not found with ID: " + id));
+        if (record.getEquipment() != null) {
+            record.getEquipment().getId();
+        }
+        return record;
+    }
+
     @Transactional
     public CalibrationRecord create(Long equipmentId, CalibrationRecord record) {
         Equipment equipment = requireEquipment(equipmentId);
@@ -197,7 +207,7 @@ public class CalibrationRecordService {
         LocalDate dueSoonCutoff = today.plusDays(30);
 
         long total = records.size();
-        long passed = records.stream().filter(r -> "PASS".equalsIgnoreCase(r.getResult())).count();
+        long passed = records.stream().filter(r -> "PASS".equalsIgnoreCase(r.getResult()) || "PASSED".equalsIgnoreCase(r.getResult())).count();
         long failed = records.stream().filter(r -> "FAIL".equalsIgnoreCase(r.getResult())).count();
         long conditional = records.stream().filter(r -> "CONDITIONAL".equalsIgnoreCase(r.getResult())).count();
         long scheduled = records.stream().filter(r -> "SCHEDULED".equalsIgnoreCase(r.getStatus())).count();

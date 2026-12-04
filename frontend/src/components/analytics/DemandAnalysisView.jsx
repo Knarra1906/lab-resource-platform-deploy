@@ -49,40 +49,40 @@ export default function DemandAnalysisView({ demandData, loading }) {
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '14px', marginBottom: '20px' }}>
-        <div style={{ padding: '12px', background: 'rgba(255,255,255,0.03)', borderRadius: '8px', border: '1px solid var(--border)' }}>
+        <div style={{ padding: '12px', background: 'var(--surface-secondary)', borderRadius: '8px', border: '1px solid var(--border)' }}>
           <span className="muted-text" style={{ fontSize: '0.78rem' }}>Booking Rate</span>
-          <h3 style={{ margin: '4px 0 0', color: isHighDemand ? '#ef4444' : 'var(--text)' }}>
+          <h3 style={{ margin: '4px 0 0', color: isHighDemand ? 'var(--status-danger)' : 'var(--text)' }}>
             {demandData.bookingRate != null ? `${demandData.bookingRate}%` : '—'}
           </h3>
           <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>of operating hours</span>
         </div>
-        <div style={{ padding: '12px', background: 'rgba(255,255,255,0.03)', borderRadius: '8px', border: '1px solid var(--border)' }}>
+        <div style={{ padding: '12px', background: 'var(--surface-secondary)', borderRadius: '8px', border: '1px solid var(--border)' }}>
           <span className="muted-text" style={{ fontSize: '0.78rem' }}>Fulfillment Rate</span>
-          <h3 style={{ margin: '4px 0 0', color: '#34d399' }}>{demandData.fulfillmentRate}%</h3>
+          <h3 style={{ margin: '4px 0 0', color: 'var(--status-active)' }}>{demandData.fulfillmentRate}%</h3>
           <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{demandData.fulfilledBookings} fulfilled</span>
         </div>
-        <div style={{ padding: '12px', background: 'rgba(255,255,255,0.03)', borderRadius: '8px', border: '1px solid var(--border)' }}>
+        <div style={{ padding: '12px', background: 'var(--surface-secondary)', borderRadius: '8px', border: '1px solid var(--border)' }}>
           <span className="muted-text" style={{ fontSize: '0.78rem' }}>Rejection Rate</span>
-          <h3 style={{ margin: '4px 0 0', color: demandData.rejectionRate > 20 ? '#f87171' : 'var(--text)' }}>
+          <h3 style={{ margin: '4px 0 0', color: demandData.rejectionRate > 20 ? 'var(--status-danger)' : 'var(--text)' }}>
             {demandData.rejectionRate}%
           </h3>
           <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{demandData.rejectedBookings} rejected</span>
         </div>
-        <div style={{ padding: '12px', background: 'rgba(255,255,255,0.03)', borderRadius: '8px', border: '1px solid var(--border)' }}>
+        <div style={{ padding: '12px', background: 'var(--surface-secondary)', borderRadius: '8px', border: '1px solid var(--border)' }}>
           <span className="muted-text" style={{ fontSize: '0.78rem' }}>Cancellation Rate</span>
-          <h3 style={{ margin: '4px 0 0', color: cancelledPct > 15 ? '#fbbf24' : 'var(--text)' }}>
+          <h3 style={{ margin: '4px 0 0', color: cancelledPct > 15 ? 'var(--status-pending)' : 'var(--text)' }}>
             {cancelledPct}%
           </h3>
           <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Cancelled bookings</span>
         </div>
-        <div style={{ padding: '12px', background: 'rgba(255,255,255,0.03)', borderRadius: '8px', border: '1px solid var(--border)' }}>
+        <div style={{ padding: '12px', background: 'var(--surface-secondary)', borderRadius: '8px', border: '1px solid var(--border)' }}>
           <span className="muted-text" style={{ fontSize: '0.78rem' }}>Unmet Demand</span>
-          <h3 style={{ margin: '4px 0 0', color: demandData.unmetDemandHours > 0 ? '#fbbf24' : 'var(--text)' }}>
+          <h3 style={{ margin: '4px 0 0', color: demandData.unmetDemandHours > 0 ? 'var(--status-pending)' : 'var(--text)' }}>
             {demandData.unmetDemandHours} hrs
           </h3>
           <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Lost capacity</span>
         </div>
-        <div style={{ padding: '12px', background: 'rgba(255,255,255,0.03)', borderRadius: '8px', border: '1px solid var(--border)' }}>
+        <div style={{ padding: '12px', background: 'var(--surface-secondary)', borderRadius: '8px', border: '1px solid var(--border)' }}>
           <span className="muted-text" style={{ fontSize: '0.78rem' }}>Peak Contention</span>
           <h3 style={{ margin: '4px 0 0', color: 'var(--primary)' }}>{demandData.peakContentionRatio}x</h3>
           <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Demand vs Units</span>
@@ -95,7 +95,7 @@ export default function DemandAnalysisView({ demandData, loading }) {
           <span>Demand Fulfillment Distribution</span>
           <span className="muted-text">{demandData.totalRequests} Total Requests</span>
         </div>
-        <div style={{ display: 'flex', height: '14px', borderRadius: '7px', overflow: 'hidden', background: 'rgba(255,255,255,0.08)' }}>
+        <div style={{ display: 'flex', height: '14px', borderRadius: '7px', overflow: 'hidden', background: 'var(--surface-secondary)', border: '1px solid var(--border)' }}>
           {fulfilledPct > 0 && <div style={{ width: `${fulfilledPct}%`, backgroundColor: '#10b981' }} title={`Fulfilled: ${fulfilledPct}%`} />}
           {rejectedPct > 0 && <div style={{ width: `${rejectedPct}%`, backgroundColor: '#ef4444' }} title={`Rejected: ${rejectedPct}%`} />}
           {noShowPct > 0 && <div style={{ width: `${noShowPct}%`, backgroundColor: '#f59e0b' }} title={`No-Show: ${noShowPct}%`} />}

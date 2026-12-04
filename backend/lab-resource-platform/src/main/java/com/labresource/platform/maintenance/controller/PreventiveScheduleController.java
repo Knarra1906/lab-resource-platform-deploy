@@ -50,7 +50,7 @@ public class PreventiveScheduleController {
         }
 
         Sort sortObj = parseSort(sort, "nextDueDate");
-        Pageable pageable = PageRequest.of(Math.max(0, page), Math.max(1, size), sortObj);
+        Pageable pageable = PageRequest.of(Math.max(0, page), Math.min(100, Math.max(1, size)), sortObj);
         return ResponseEntity.ok(scheduleService.getSchedules(equipmentId, active, pageable, authentication.getName()));
     }
 
@@ -163,6 +163,9 @@ public class PreventiveScheduleController {
         }
         String[] parts = sortParam.split(",");
         String property = parts[0].trim();
+        if (!java.util.Set.of("id", "title", "repeatPeriodDays", "nextDueDate", "active", "createdAt", "updatedAt").contains(property)) {
+            property = defaultProperty;
+        }
         Sort.Direction direction = parts.length > 1 && parts[1].trim().equalsIgnoreCase("desc")
                 ? Sort.Direction.DESC
                 : Sort.Direction.ASC;

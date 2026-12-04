@@ -43,7 +43,14 @@ public class MaintenanceRequestController {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Authentication required");
         }
 
-        Long equipmentId = body.get("equipmentId") != null ? Long.valueOf(body.get("equipmentId").toString()) : null;
+        Long equipmentId = null;
+        if (body.get("equipmentId") != null && !body.get("equipmentId").toString().isBlank()) {
+            try {
+                equipmentId = Long.valueOf(body.get("equipmentId").toString().trim());
+            } catch (NumberFormatException ex) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid equipmentId format.");
+            }
+        }
         String title = body.get("title") != null ? body.get("title").toString() : null;
         String description = body.get("description") != null ? body.get("description").toString() : null;
         String priority = body.get("priority") != null ? body.get("priority").toString() : "MEDIUM";
@@ -67,7 +74,7 @@ public class MaintenanceRequestController {
         }
 
         Sort sortObj = parseSort(sort, "createdAt");
-        Pageable pageable = PageRequest.of(Math.max(0, page), Math.max(1, size), sortObj);
+        Pageable pageable = PageRequest.of(Math.max(0, page), Math.min(100, Math.max(1, size)), sortObj);
         return ResponseEntity.ok(requestService.getMyRequests(authentication.getName(), status, equipmentId, priority, pageable));
     }
 
@@ -86,7 +93,7 @@ public class MaintenanceRequestController {
         }
 
         Sort sortObj = parseSort(sort, "createdAt");
-        Pageable pageable = PageRequest.of(Math.max(0, page), Math.max(1, size), sortObj);
+        Pageable pageable = PageRequest.of(Math.max(0, page), Math.min(100, Math.max(1, size)), sortObj);
         return ResponseEntity.ok(requestService.getQueue(authentication.getName(), status, equipmentId, priority, pageable));
     }
 
@@ -137,6 +144,9 @@ public class MaintenanceRequestController {
         }
         String[] parts = sortParam.split(",");
         String property = parts[0].trim();
+        if (!java.util.Set.of("id", "createdAt", "status", "priority", "title", "reviewedAt").contains(property)) {
+            property = defaultProperty;
+        }
         Sort.Direction direction = parts.length > 1 && parts[1].trim().equalsIgnoreCase("asc")
                 ? Sort.Direction.ASC
                 : Sort.Direction.DESC;

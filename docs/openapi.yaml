@@ -1,0 +1,163 @@
+openapi: 3.0.3
+info:
+  title: Intelligent Laboratory Equipment Sharing & Resource Utilization Platform API
+  version: 1.0.0
+  description: >
+    REST API contract for multi-institution laboratory equipment discovery, booking capacity management,
+    inter-institution sharing, maintenance & calibration tracking, usage charges, budgets, invoices,
+    analytics, notifications, and report exports.
+servers:
+  - url: http://localhost:8080
+    description: Local development server
+security:
+  - bearerAuth: []
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+paths:
+  /api/health:
+    get:
+      summary: Service health check
+      security: []
+      responses:
+        '200':
+          description: Service is healthy
+  /api/auth/login:
+    post:
+      summary: Authenticate user and issue JWT token
+      security: []
+      responses:
+        '200':
+          description: Authenticated user payload and JWT token
+        '401':
+          description: Invalid credentials
+        '403':
+          description: Institution membership pending or rejected
+  /api/auth/me:
+    get:
+      summary: Retrieve current authenticated user profile
+      responses:
+        '200':
+          description: Current user details
+  /api/institutions:
+    get:
+      summary: List approved institutions (or all for SYSTEM_ADMIN)
+      security: []
+      responses:
+        '200':
+          description: List of institutions
+  /api/departments:
+    get:
+      summary: List departments scoped to user institution
+      responses:
+        '200':
+          description: List of departments
+  /api/equipment:
+    get:
+      summary: Search and filter laboratory equipment
+      responses:
+        '200':
+          description: Paginated or filtered equipment catalog
+    post:
+      summary: Create new equipment record (LAB_MANAGER / INSTITUTION_ADMIN / SYSTEM_ADMIN)
+      responses:
+        '201':
+          description: Equipment created
+  /api/bookings:
+    get:
+      summary: List bookings scoped by role and institution/user
+      responses:
+        '200':
+          description: Booking list
+    post:
+      summary: Create equipment reservation with peak-concurrency capacity validation
+      responses:
+        '201':
+          description: Booking created
+  /api/sharing/listings:
+    get:
+      summary: Browse shareable inter-institution equipment listings
+      responses:
+        '200':
+          description: Active sharing listings
+  /api/maintenance/work-orders:
+    get:
+      summary: List maintenance work orders (staff roles)
+      responses:
+        '200':
+          description: Work order list
+  /api/calibration:
+    get:
+      summary: List equipment calibration records
+      responses:
+        '200':
+          description: Calibration records
+  /api/billing/costs/equipment:
+    get:
+      summary: Equipment usage and maintenance cost overview
+      responses:
+        '200':
+          description: Equipment cost summary list
+  /api/billing/charges:
+    get:
+      summary: Institutional usage charges ledger
+      responses:
+        '200':
+          description: Paginated usage charges
+  /api/billing/budgets:
+    get:
+      summary: Department budget allocations and utilization status
+      responses:
+        '200':
+          description: Budget overview list
+  /api/billing/invoices/issued:
+    get:
+      summary: List outgoing issued invoices
+      responses:
+        '200':
+          description: Paginated issued invoices
+  /api/billing/invoices/received:
+    get:
+      summary: List incoming received invoices
+      responses:
+        '200':
+          description: Paginated received invoices
+  /api/reports/{type}:
+    get:
+      summary: Generate interactive report preview
+      parameters:
+        - name: type
+          in: path
+          required: true
+          schema:
+            type: string
+            enum: [UTILIZATION, DEPARTMENT_USAGE, MAINTENANCE_DOWNTIME, INTER_INSTITUTION_SHARING, PROCUREMENT_COST]
+      responses:
+        '200':
+          description: Structured report preview with columns, rows, totals, and chart series
+  /api/reports/{type}/export:
+    get:
+      summary: Export report as PDF or XLSX spreadsheet
+      parameters:
+        - name: type
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: format
+          in: query
+          schema:
+            type: string
+            enum: [pdf, xlsx]
+      responses:
+        '200':
+          description: Binary PDF or XLSX attachment
+  /api/admin/demo-seed:
+    post:
+      summary: Reset and populate presentation demo seed dataset (SYSTEM_ADMIN only)
+      responses:
+        '200':
+          description: Demo seed summary

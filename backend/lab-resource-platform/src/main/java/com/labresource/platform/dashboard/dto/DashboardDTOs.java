@@ -95,8 +95,14 @@ public final class DashboardDTOs {
     public record UtilizationTargetDTO(
             double averageUtilization,
             double targetUtilization,
-            double gap
-    ) {}
+            double gap,
+            double bookedHours,
+            double totalAvailableHours
+    ) {
+        public UtilizationTargetDTO(double averageUtilization, double targetUtilization, double gap) {
+            this(averageUtilization, targetUtilization, gap, 0.0, 0.0);
+        }
+    }
 
     public record HighDemandEquipmentDTO(
             Long equipmentId,
@@ -104,8 +110,19 @@ public final class DashboardDTOs {
             String category,
             long bookingCount,
             double utilizationRate,
-            long waitlistCount
-    ) {}
+            long waitlistCount,
+            double hoursUsed
+    ) {
+        public HighDemandEquipmentDTO(
+                Long equipmentId,
+                String equipmentName,
+                String category,
+                long bookingCount,
+                double utilizationRate,
+                long waitlistCount) {
+            this(equipmentId, equipmentName, category, bookingCount, utilizationRate, waitlistCount, 0.0);
+        }
+    }
 
     public record MaintenanceEquipmentDTO(
             Long equipmentId,
@@ -130,18 +147,41 @@ public final class DashboardDTOs {
             int reportingDays,
             String scope,
             Long departmentId,
+            String departmentName,
             UtilizationTargetDTO utilizationAgainstTarget,
             List<Map<String, Object>> utilizationHeatmap,
             double bookingAdoptionPercentage,
             double noShowRate,
             List<HighDemandEquipmentDTO> highDemandEquipment,
             Map<String, Long> openWorkOrdersByStatus,
+            Map<String, Long> openWorkOrdersBySeverity,
             List<MaintenanceEquipmentDTO> equipmentUnderMaintenance,
             List<PreventiveScheduleAlertDTO> preventiveSchedulesDueSoon,
             Map<String, Long> calibrationOverviewCounts,
             List<BookingSummaryDTO> pendingBookingApprovals,
             List<Map<String, Object>> departmentSharingRequests
-    ) {}
+    ) {
+        public ManagerDashboardResponse(
+                int reportingDays,
+                String scope,
+                Long departmentId,
+                UtilizationTargetDTO utilizationAgainstTarget,
+                List<Map<String, Object>> utilizationHeatmap,
+                double bookingAdoptionPercentage,
+                double noShowRate,
+                List<HighDemandEquipmentDTO> highDemandEquipment,
+                Map<String, Long> openWorkOrdersByStatus,
+                List<MaintenanceEquipmentDTO> equipmentUnderMaintenance,
+                List<PreventiveScheduleAlertDTO> preventiveSchedulesDueSoon,
+                Map<String, Long> calibrationOverviewCounts,
+                List<BookingSummaryDTO> pendingBookingApprovals,
+                List<Map<String, Object>> departmentSharingRequests) {
+            this(reportingDays, scope, departmentId, null, utilizationAgainstTarget, utilizationHeatmap,
+                    bookingAdoptionPercentage, noShowRate, highDemandEquipment, openWorkOrdersByStatus,
+                    Map.of(), equipmentUnderMaintenance, preventiveSchedulesDueSoon, calibrationOverviewCounts,
+                    pendingBookingApprovals, departmentSharingRequests);
+        }
+    }
 
     public record MonthlyTrendDTO(
             String month,
@@ -248,11 +288,27 @@ public final class DashboardDTOs {
     public record SystemMonitoringResponse(
             long totalUsers,
             long totalEquipment,
+            long activeEquipmentCount,
             long totalBookings,
             long equipmentUnderMaintenanceCount,
             long failedNotificationsLast7Days,
             long pendingDepartmentHeadCount,
+            List<InstitutionUserDTO> pendingDepartmentHeads,
             LocalDate lastUtilizationSnapshotDate,
             List<InstitutionUserDTO> users
-    ) {}
+    ) {
+        public SystemMonitoringResponse(
+                long totalUsers,
+                long totalEquipment,
+                long totalBookings,
+                long equipmentUnderMaintenanceCount,
+                long failedNotificationsLast7Days,
+                long pendingDepartmentHeadCount,
+                LocalDate lastUtilizationSnapshotDate,
+                List<InstitutionUserDTO> users) {
+            this(totalUsers, totalEquipment, totalEquipment, totalBookings, equipmentUnderMaintenanceCount,
+                    failedNotificationsLast7Days, pendingDepartmentHeadCount, List.of(),
+                    lastUtilizationSnapshotDate, users);
+        }
+    }
 }

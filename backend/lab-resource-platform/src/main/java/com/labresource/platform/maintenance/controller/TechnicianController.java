@@ -48,6 +48,7 @@ public class TechnicianController {
     @GetMapping({"/api/technicians/my-tasks", "/api/my-tasks"})
     @PreAuthorize("@resourceAccess.hasAnyRole(authentication, 'LAB_TECHNICIAN', 'LAB_MANAGER', 'INSTITUTION_ADMIN')")
     public ResponseEntity<TechnicianTasksResponse> getMyTasks(
+            @RequestParam(required = false) Long technicianId,
             @RequestParam(required = false) String status,
             @RequestParam(required = false) String priority,
             @RequestParam(required = false) String workOrderType,
@@ -58,10 +59,10 @@ public class TechnicianController {
             Authentication authentication) {
 
         Sort sortObj = parseSort(sort);
-        Pageable pageable = PageRequest.of(Math.max(0, page), Math.max(1, size), sortObj);
+        Pageable pageable = PageRequest.of(Math.max(0, page), Math.min(100, Math.max(1, size)), sortObj);
 
         TechnicianTasksResponse response = workOrderService.getTechnicianTasks(
-                null, status, priority, workOrderType, taskGroup, pageable, authentication.getName()
+                technicianId, status, priority, workOrderType, taskGroup, pageable, authentication.getName()
         );
         return ResponseEntity.ok(response);
     }
@@ -72,6 +73,9 @@ public class TechnicianController {
         }
         String[] parts = sort.split(",");
         String property = parts[0].trim();
+        if (!java.util.Set.of("scheduledDate", "priority", "createdAt", "updatedAt", "status", "workOrderNumber", "id").contains(property)) {
+            property = "scheduledDate";
+        }
         Sort.Direction direction = parts.length > 1 && "desc".equalsIgnoreCase(parts[1].trim())
                 ? Sort.Direction.DESC
                 : Sort.Direction.ASC;

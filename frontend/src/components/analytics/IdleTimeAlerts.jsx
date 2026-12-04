@@ -33,8 +33,8 @@ export default function IdleTimeAlerts({ idleReports, loading }) {
         {idleReports.map((report) => {
           const isCritical = report.alertLevel === 'CRITICAL'
           const isWarning = report.alertLevel === 'WARNING'
-          const badgeBg = isCritical ? 'rgba(239, 68, 68, 0.15)' : isWarning ? 'rgba(245, 158, 11, 0.15)' : 'rgba(16, 185, 129, 0.15)'
-          const badgeColor = isCritical ? '#f87171' : isWarning ? '#fbbf24' : '#34d399'
+          const badgeBg = isCritical ? 'var(--status-danger-bg)' : isWarning ? 'var(--status-pending-bg)' : 'var(--status-active-bg)'
+          const badgeColor = isCritical ? 'var(--status-danger)' : isWarning ? 'var(--status-pending)' : 'var(--status-active)'
 
           return (
             <div
@@ -45,7 +45,7 @@ export default function IdleTimeAlerts({ idleReports, loading }) {
                 alignItems: 'center',
                 padding: '12px 16px',
                 borderRadius: '8px',
-                background: 'rgba(255,255,255,0.02)',
+                background: 'var(--surface-secondary)',
                 border: '1px solid var(--border)',
                 flexWrap: 'wrap',
                 gap: '10px',

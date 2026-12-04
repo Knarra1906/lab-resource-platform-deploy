@@ -5,9 +5,12 @@ import com.labresource.platform.billing.model.BudgetOverviewItem;
 import com.labresource.platform.billing.model.CreateBudgetRequest;
 import com.labresource.platform.billing.service.BudgetService;
 import com.labresource.platform.common.security.ResourceAccessPolicy;
+import com.labresource.platform.institution.entity.Department;
 import com.labresource.platform.institution.entity.Institution;
+import com.labresource.platform.institution.repository.DepartmentRepository;
 import com.labresource.platform.institution.repository.InstitutionRepository;
 import com.labresource.platform.user.entity.User;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -27,6 +30,10 @@ public class BudgetController {
     private final ResourceAccessPolicy resourceAccess;
     private final InstitutionRepository institutionRepository;
 
+    @Autowired(required = false)
+    private DepartmentRepository departmentRepository;
+
+    @Autowired
     public BudgetController(
             BudgetService budgetService,
             ResourceAccessPolicy resourceAccess,
@@ -56,6 +63,16 @@ public class BudgetController {
             @RequestParam(required = false) Integer fiscalYear,
             Authentication authentication) {
 
+        boolean isPureDeptHead = resourceAccess.hasAnyRole(authentication, "DEPARTMENT_HEAD")
+                && !resourceAccess.hasAnyRole(authentication, "INSTITUTION_ADMIN", "LAB_MANAGER", "SYSTEM_ADMIN");
+        if (isPureDeptHead) {
+            User user = resourceAccess.currentUser(authentication).orElse(null);
+            if (user == null || user.getDepartmentId() == null) {
+                return ResponseEntity.ok(List.of());
+            }
+            return ResponseEntity.ok(List.of(budgetService.getDepartmentBudget(user.getDepartmentId(), fiscalYear)));
+        }
+
         Long scopedInstId = resolveInstitutionId(institutionId, authentication);
         return ResponseEntity.ok(budgetService.getBudgetsOverview(scopedInstId, fiscalYear));
     }
@@ -68,9 +85,17 @@ public class BudgetController {
             Authentication authentication) {
 
         User user = resourceAccess.currentUser(authentication).orElse(null);
-        if (resourceAccess.hasAnyRole(authentication, "DEPARTMENT_HEAD")) {
+        boolean isPureDeptHead = resourceAccess.hasAnyRole(authentication, "DEPARTMENT_HEAD")
+                && !resourceAccess.hasAnyRole(authentication, "INSTITUTION_ADMIN", "LAB_MANAGER", "SYSTEM_ADMIN");
+        if (isPureDeptHead) {
             if (user == null || user.getDepartmentId() == null || !user.getDepartmentId().equals(departmentId)) {
                 throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Department heads can only view their own department budget.");
+            }
+        } else if (!resourceAccess.isSystemAdmin(authentication) && departmentRepository != null) {
+            Department dept = departmentRepository.findById(departmentId)
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Department not found."));
+            if (user == null || user.getInstitutionId() == null || !user.getInstitutionId().equals(dept.getInstitutionId())) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Department does not belong to your institution.");
             }
         }
         return ResponseEntity.ok(budgetService.getDepartmentBudget(departmentId, fiscalYear));

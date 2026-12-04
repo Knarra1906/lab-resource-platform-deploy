@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react'
 import api, { API_BASE_URL } from '../api/axiosInstance'
+import { useAuth } from '../context/AuthContext'
 import { validateDocumentUpload } from '../access/maintenanceWorkflow.js'
+import ConfirmDialog from './ConfirmDialog'
 
 export default function DocumentUploadModal({
   isOpen,
@@ -11,6 +13,10 @@ export default function DocumentUploadModal({
   title = 'Document Attachments',
   onSuccess,
 }) {
+  const { user } = useAuth()
+  const canDeleteDocument = user?.roles?.some((role) =>
+    ['LAB_MANAGER', 'INSTITUTION_ADMIN', 'SYSTEM_ADMIN'].includes(role)
+  )
   const [file, setFile] = useState(null)
   const [uploading, setUploading] = useState(false)
   const [uploadProgress, setUploadProgress] = useState(0)
@@ -18,6 +24,7 @@ export default function DocumentUploadModal({
   const [successMsg, setSuccessMsg] = useState('')
   const [documents, setDocuments] = useState([])
   const [loadingDocs, setLoadingDocs] = useState(false)
+  const [confirmDeleteDocId, setConfirmDeleteDocId] = useState(null)
   const [viewingId, setViewingId] = useState(null)
 
   useEffect(() => {
@@ -38,12 +45,15 @@ export default function DocumentUploadModal({
     setLoadingDocs(true)
     try {
       let docs = []
+      let fetchErr = null
       if (entityId) {
         try {
           const res = await api.get(`/api/documents/entity/${encodeURIComponent(entityType)}/${encodeURIComponent(entityId)}`)
           docs = Array.isArray(res.data) ? res.data : []
-        } catch {
-          // Fall back to initialDocumentId if entity documents query yields no results
+        } catch (err) {
+          if (err?.response?.status !== 404) {
+            fetchErr = err
+          }
         }
       }
       if (docs.length === 0 && initialDocumentId) {
@@ -51,10 +61,16 @@ export default function DocumentUploadModal({
           const singleRes = await api.get(`/api/documents/${encodeURIComponent(initialDocumentId)}`)
           if (singleRes.data && singleRes.data.id) {
             docs = [singleRes.data]
+            fetchErr = null
           }
-        } catch {
-          // Ignore fallback fetch error
+        } catch (err) {
+          if (err?.response?.status !== 404) {
+            fetchErr = fetchErr || err
+          }
         }
+      }
+      if (fetchErr && docs.length === 0) {
+        setError(fetchErr?.response?.data?.message || 'Unable to load attached documents.')
       }
       setDocuments(docs)
     } catch (err) {
@@ -159,8 +175,12 @@ export default function DocumentUploadModal({
     }
   }
 
-  async function handleDelete(docId) {
-    if (!window.confirm('Are you sure you want to delete this document?')) return
+  function handleDelete(docId) {
+    setConfirmDeleteDocId(docId)
+  }
+
+  async function executeDelete(docId) {
+    setConfirmDeleteDocId(null)
     try {
       await api.delete(`/api/documents/${docId}`)
       setDocuments((prev) => prev.filter((d) => d.id !== docId))
@@ -313,14 +333,16 @@ export default function DocumentUploadModal({
                     >
                       {viewingId === doc.id ? 'Loading…' : '👁️ View (10m Link)'}
                     </button>
-                    <button
-                      type="button"
-                      className="px-2 py-1 text-xs font-medium rounded text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition"
-                      onClick={() => handleDelete(doc.id)}
-                      title="Delete document"
-                    >
-                      🗑️
-                    </button>
+                    {canDeleteDocument && (
+                      <button
+                        type="button"
+                        className="px-2 py-1 text-xs font-medium rounded text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition"
+                        onClick={() => handleDelete(doc.id)}
+                        title="Delete document"
+                      >
+                        🗑️
+                      </button>
+                    )}
                   </div>
                 </li>
               ))}
@@ -328,6 +350,15 @@ export default function DocumentUploadModal({
           )}
         </div>
       </div>
+      <ConfirmDialog
+        open={confirmDeleteDocId != null}
+        title="Delete Document"
+        message="Are you sure you want to delete this document? This action cannot be undone."
+        confirmText="Delete"
+        variant="danger"
+        onCancel={() => setConfirmDeleteDocId(null)}
+        onConfirm={() => executeDelete(confirmDeleteDocId)}
+      />
     </div>
   )
 }

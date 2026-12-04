@@ -221,6 +221,55 @@ class ReportServiceAndBuildersTests {
     }
 
     @Test
+    void pdfExportService_generatesPrintableInvoicePdfWithNonZeroTax() {
+        com.labresource.platform.billing.model.InvoiceDTO invoiceDTO = com.labresource.platform.billing.model.InvoiceDTO.builder()
+                .id(1002L)
+                .invoiceNumber("INV-2026-0043")
+                .institutionId(1L)
+                .institutionName("MIT Central Labs")
+                .recipientInstitutionId(2L)
+                .recipientInstitutionName("Stanford Nanofab")
+                .invoiceType(InvoiceType.INTER_INSTITUTION)
+                .status(InvoiceStatus.ISSUED)
+                .periodStart(LocalDate.of(2026, 11, 1))
+                .periodEnd(LocalDate.of(2026, 11, 30))
+                .dueDate(LocalDate.of(2026, 12, 15))
+                .subtotal(BigDecimal.valueOf(12500.0))
+                .taxRate(BigDecimal.valueOf(18))
+                .taxAmount(BigDecimal.valueOf(2250.0))
+                .totalAmount(BigDecimal.valueOf(14750.0))
+                .issuedAt(LocalDateTime.now())
+                .createdAt(LocalDateTime.now())
+                .build();
+
+        InvoiceItemDTO item = InvoiceItemDTO.builder()
+                .id(2L)
+                .invoiceId(1002L)
+                .chargeId(51L)
+                .equipmentId(10L)
+                .equipmentName("NMR Spectrometer 4h usage")
+                .usageMinutes(240L)
+                .hourlyRate(BigDecimal.valueOf(3125.0))
+                .amount(BigDecimal.valueOf(12500.0))
+                .createdAt(LocalDateTime.now())
+                .build();
+
+        InvoiceDetailDTO invoice = InvoiceDetailDTO.builder()
+                .invoice(invoiceDTO)
+                .items(List.of(item))
+                .charges(List.of())
+                .build();
+
+        byte[] pdfBytes = pdfExportService.generateInvoicePdf(invoice);
+        assertNotNull(pdfBytes);
+        assertTrue(pdfBytes.length > 100);
+        assertEquals('%', (char) pdfBytes[0]);
+        assertEquals('P', (char) pdfBytes[1]);
+        assertEquals('D', (char) pdfBytes[2]);
+        assertEquals('F', (char) pdfBytes[3]);
+    }
+
+    @Test
     void excelExportService_generatesValidXlsxZipBytes() {
         ReportResult mockReport = new ReportResult(
                 "UTILIZATION",
@@ -244,5 +293,60 @@ class ReportServiceAndBuildersTests {
         assertEquals('K', (char) xlsxBytes[1]);
         assertEquals(3, xlsxBytes[2]);
         assertEquals(4, xlsxBytes[3]);
+    }
+
+    @Test
+    void reportBuilder_splitsInternalAndExternalDepartmentSpendAndResolvesSharingAndProcurementSafely() {
+        Department dept = new Department();
+        dept.setId(5L);
+        dept.setName("Material Characterization Center");
+        dept.setInstitutionId(1L);
+
+        when(departmentRepository.findByInstitutionId(1L)).thenReturn(List.of(dept));
+        when(userRepository.findByDepartmentId(5L)).thenReturn(List.of());
+        when(equipmentRepository.findByDepartmentId(5L)).thenReturn(List.of());
+        when(usageChargeRepository.sumDepartmentSpend(eq(5L), any(), any())).thenReturn(BigDecimal.valueOf(500));
+        when(usageChargeRepository.sumDepartmentSpendByType(eq(5L), eq(com.labresource.platform.billing.model.ChargeType.INTERNAL), any(), any()))
+                .thenReturn(BigDecimal.valueOf(350));
+        when(usageChargeRepository.sumDepartmentSpendByType(eq(5L), eq(com.labresource.platform.billing.model.ChargeType.EXTERNAL), any(), any()))
+                .thenReturn(BigDecimal.valueOf(150));
+        when(departmentBudgetRepository.findByDepartmentIdAndFiscalYear(eq(5L), anyInt())).thenReturn(Optional.empty());
+
+        ReportResult deptResult = reportBuilder.build(
+                ReportType.DEPARTMENT_USAGE,
+                1L,
+                null,
+                LocalDate.of(2026, 11, 1),
+                LocalDate.of(2026, 11, 30),
+                null
+        );
+        assertEquals(1, deptResult.rows().size());
+        assertEquals(BigDecimal.valueOf(350), deptResult.rows().get(0).get("internalSpend"));
+        assertEquals(BigDecimal.valueOf(150), deptResult.rows().get(0).get("externalSpend"));
+        assertEquals(BigDecimal.valueOf(500), ReportResult.resolveTotalValue(deptResult.totals(), "totalSpend"));
+
+        Equipment eq = new Equipment();
+        eq.setId(10L);
+        eq.setName("Fourier Transform Infrared Spectrometer");
+        eq.setInstitutionId(1L);
+        eq.setPurchaseCost(BigDecimal.valueOf(10000));
+        eq.setPurchaseDate(LocalDate.of(2025, 1, 1));
+        when(equipmentRepository.findByInstitutionId(1L)).thenReturn(List.of(eq));
+        when(workOrderRepository.sumCompletedCostByEquipmentIdsAndPeriod(eq(List.of(10L)), isNull(), isNull()))
+                .thenReturn(Collections.singletonList(new Object[]{10, 1200.0}));
+        when(usageChargeRepository.sumChargesByEquipmentIds(eq(List.of(10L))))
+                .thenReturn(Collections.singletonList(new Object[]{10L, BigDecimal.valueOf(4000)}));
+
+        ReportResult roiResult = reportBuilder.build(
+                ReportType.PROCUREMENT_COST,
+                1L,
+                null,
+                null,
+                null,
+                null
+        );
+        assertEquals(1, roiResult.rows().size());
+        assertEquals(BigDecimal.valueOf(1200.0), roiResult.rows().get(0).get("maintenanceCost"));
+        assertNotNull(ReportResult.resolveTotalValue(roiResult.totals(), "roiPercentage"));
     }
 }

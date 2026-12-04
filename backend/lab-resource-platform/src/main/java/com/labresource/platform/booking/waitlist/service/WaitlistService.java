@@ -77,8 +77,17 @@ public class WaitlistService {
         if (!request.getRequestedEndTime().isAfter(request.getRequestedStartTime())) {
             throw new IllegalArgumentException("End time must be after start time.");
         }
+        if (request.getRequestedStartTime().isBefore(LocalDateTime.now())) {
+            throw new IllegalArgumentException("Waitlist start time cannot be in the past.");
+        }
+        if (request.getNotes() != null && request.getNotes().length() > 500) {
+            throw new IllegalArgumentException("Waitlist notes must be 500 characters or fewer.");
+        }
         Equipment equipment = equipmentRepository.findByIdForBooking(request.getEquipmentId())
                 .orElseThrow(() -> new IllegalArgumentException("Equipment not found: " + request.getEquipmentId()));
+        if ("RETIRED".equalsIgnoreCase(equipment.getStatus()) || "OUT_OF_SERVICE".equalsIgnoreCase(equipment.getStatus())) {
+            throw new IllegalArgumentException("Cannot join waitlist for equipment that is retired or out of service.");
+        }
 
         if (waitlistRepository.existsByUserIdAndEquipmentIdAndStatus(userId, equipment.getId(), "WAITING")) {
             throw new IllegalArgumentException("You are already on the active waitlist for this equipment.");

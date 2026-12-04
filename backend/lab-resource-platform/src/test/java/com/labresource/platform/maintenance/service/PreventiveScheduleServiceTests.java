@@ -140,6 +140,9 @@ class PreventiveScheduleServiceTests {
 
         when(scheduleRepository.findDueSchedules(any(LocalDate.class))).thenReturn(List.of(dueSched));
         when(workOrderRepository.existsByScheduleIdAndStatusIn(eq(444L), any())).thenReturn(false);
+        when(equipmentRepository.findById(100L)).thenReturn(Optional.of(testEquipment));
+        mockManager();
+        when(userRepository.findByInstitutionIdAndMembershipStatus(1L, "APPROVED")).thenReturn(List.of(managerUser));
         when(workOrderService.generateNextWorkOrderNumber()).thenReturn("WO-2026-000009");
         when(workOrderRepository.save(any(WorkOrder.class))).thenAnswer(inv -> {
             WorkOrder wo = inv.getArgument(0);
@@ -155,6 +158,6 @@ class PreventiveScheduleServiceTests {
                 "PREVENTIVE".equals(wo.getWorkOrderType()) &&
                 "OPEN".equals(wo.getStatus())
         ));
-        verify(workOrderService).recordServiceLog(eq(555L), eq(0L), eq("STATUS_CHANGE"), isNull(), eq("OPEN"), anyString());
+        verify(workOrderService).recordServiceLog(eq(555L), eq(10L), eq("STATUS_CHANGE"), isNull(), eq("OPEN"), anyString());
     }
 }

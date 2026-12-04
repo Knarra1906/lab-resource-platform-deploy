@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react'
 import api from '../api/axiosInstance'
 import { useAuth } from '../context/AuthContext'
 import { formatAmount } from '../access/sharedFormatting.js'
+import { formatApiErrorMessage } from '../api/responseError.js'
 import {
   canManageBudgets,
   getBudgetStatusBadge,
@@ -14,6 +15,9 @@ export default function Budgets() {
   const roles = user?.roles || []
   const canEdit = canManageBudgets(roles)
   const isSysAdmin = roles.includes('SYSTEM_ADMIN')
+  const isPureDeptHead =
+    roles.includes('DEPARTMENT_HEAD') &&
+    !roles.some((r) => ['INSTITUTION_ADMIN', 'LAB_MANAGER', 'SYSTEM_ADMIN'].includes(r))
 
   const currentYear = new Date().getFullYear()
   const [fiscalYear, setFiscalYear] = useState(currentYear)
@@ -28,31 +32,52 @@ export default function Budgets() {
 
   // Set Budget Modal State
   const [modalOpen, setModalOpen] = useState(false)
+  const [editingBudgetId, setEditingBudgetId] = useState(null)
   const [modalDeptId, setModalDeptId] = useState('')
   const [modalYear, setModalYear] = useState(currentYear)
   const [modalAmount, setModalAmount] = useState('')
   const [modalSubmitting, setModalSubmitting] = useState(false)
+  const [modalError, setModalError] = useState('')
   const [formErrors, setFormErrors] = useState({})
 
   const yearOptions = getFiscalYearOptions()
 
   // Load institutions if SYSTEM_ADMIN
   useEffect(() => {
-    if (isSysAdmin) {
-      api.get('/api/institutions')
-        .then((res) => setInstitutions(Array.isArray(res.data) ? res.data : []))
-        .catch(() => setInstitutions([]))
-    }
+    if (!isSysAdmin) return
+    let active = true
+    api.get('/api/institutions')
+      .then((res) => {
+        if (!active) return
+        const list = Array.isArray(res.data) ? res.data : []
+        setInstitutions(list)
+        if (list.length > 0) {
+          setInstitutionId((prev) => prev || String(list[0].id))
+        } else {
+          setLoading(false)
+        }
+      })
+      .catch((err) => {
+        if (active) {
+          setInstitutions([])
+          setError(formatApiErrorMessage(err, 'Unable to load institutions.'))
+          setLoading(false)
+        }
+      })
+    return () => { active = false }
   }, [isSysAdmin])
 
-  // Load departments
+  // Load departments (only needed for edit modal roles)
   useEffect(() => {
-    api.get('/api/departments')
+    if (isPureDeptHead || !canEdit) return
+    if (isSysAdmin && !institutionId) return
+    api.get('/api/departments', { params: institutionId ? { institutionId } : undefined })
       .then((res) => setDepartments(Array.isArray(res.data) ? res.data : []))
       .catch(() => setDepartments([]))
-  }, [])
+  }, [isSysAdmin, institutionId, isPureDeptHead, canEdit])
 
   const fetchBudgets = useCallback(async () => {
+    if (isSysAdmin && !institutionId) return
     setLoading(true)
     setError('')
     try {
@@ -63,20 +88,30 @@ export default function Budgets() {
       setBudgets(Array.isArray(res.data) ? res.data : [])
     } catch (err) {
       console.error('Failed to load department budgets', err)
-      setError('Unable to load department budgets.')
+      setError(formatApiErrorMessage(err, 'Unable to load department budgets.'))
     } finally {
       setLoading(false)
     }
-  }, [fiscalYear, institutionId])
+  }, [fiscalYear, institutionId, isSysAdmin])
 
   useEffect(() => {
     fetchBudgets()
   }, [fetchBudgets])
 
-  const handleOpenModal = (deptId = '', existingAmount = '') => {
-    setModalDeptId(deptId ? String(deptId) : (departments[0]?.id ? String(departments[0].id) : ''))
+  const handleOpenModal = (deptId = '', existingAmount = '', budgetId = null) => {
+    const resolvedDeptId = deptId ? String(deptId) : (departments[0]?.id ? String(departments[0].id) : '')
+    const matchingExisting = budgets.find(
+      (b) => String(b.departmentId) === resolvedDeptId && Number(b.fiscalYear) === Number(fiscalYear)
+    )
+    setEditingBudgetId(budgetId ?? matchingExisting?.budgetId ?? null)
+    setModalDeptId(resolvedDeptId)
     setModalYear(fiscalYear)
-    setModalAmount(existingAmount ? String(existingAmount) : '')
+    setModalAmount(
+      existingAmount != null && existingAmount !== ''
+        ? String(existingAmount)
+        : (matchingExisting?.allocatedAmount != null ? String(matchingExisting.allocatedAmount) : '')
+    )
+    setModalError('')
     setFormErrors({})
     setModalOpen(true)
   }
@@ -95,20 +130,34 @@ export default function Budgets() {
     }
 
     setModalSubmitting(true)
+    setModalError('')
     setError('')
     try {
-      await api.post('/api/billing/budgets', {
-        departmentId: Number(modalDeptId),
-        fiscalYear: Number(modalYear),
-        budgetAmount: Number(modalAmount),
-      })
+      const params = institutionId ? { institutionId } : undefined
+      if (editingBudgetId) {
+        await api.put(
+          `/api/billing/budgets/${editingBudgetId}`,
+          { allocatedAmount: Number(modalAmount) },
+          { params }
+        )
+      } else {
+        await api.post(
+          '/api/billing/budgets',
+          {
+            departmentId: Number(modalDeptId),
+            fiscalYear: Number(modalYear),
+            allocatedAmount: Number(modalAmount),
+          },
+          { params }
+        )
+      }
       setNotice('Department budget saved successfully.')
       setModalOpen(false)
       fetchBudgets()
       setTimeout(() => setNotice(''), 4000)
     } catch (err) {
       console.error('Failed to save budget', err)
-      setError(err?.response?.data?.message || 'Failed to save department budget.')
+      setModalError(err?.response?.data?.message || 'Failed to save department budget.')
     } finally {
       setModalSubmitting(false)
     }
@@ -127,9 +176,8 @@ export default function Budgets() {
           {canEdit && (
             <button
               type="button"
-              className="button-primary"
+              className="button button-primary"
               onClick={() => handleOpenModal()}
-              style={{ display: 'flex', alignItems: 'center', gap: 8 }}
             >
               ➕ Set / Update Budget
             </button>
@@ -188,7 +236,7 @@ export default function Budgets() {
               className="input-select"
               style={{ width: '100%', padding: '6px 10px', borderRadius: 6, border: '1px solid var(--border-color, #cbd5e1)' }}
             >
-              <option value="">All My Institutions</option>
+              {institutions.length === 0 && <option value="">Loading institutions…</option>}
               {institutions.map((inst) => (
                 <option key={inst.id} value={inst.id}>{inst.name}</option>
               ))}
@@ -227,8 +275,12 @@ export default function Budgets() {
               <tbody>
                 {budgets.map((b) => {
                   const statusBadge = getBudgetStatusBadge(b.status)
-                  const usedPct = Number(b.usagePercentage || 0)
-                  const hasBudget = b.budgetAmount != null
+                  const budgetId = b.budgetId ?? b.id ?? null
+                  const allocatedAmount = b.allocatedAmount ?? b.budgetAmount
+                  const spentAmount = b.spentAmount ?? b.currentSpend ?? 0
+                  const remainingAmount = b.remainingAmount ?? b.remainingBudget ?? 0
+                  const usedPct = Number(b.utilizationPercentage ?? b.usagePercentage ?? 0)
+                  const hasBudget = b.status !== 'NO_BUDGET' && (budgetId != null || Number(allocatedAmount || 0) > 0)
 
                   return (
                     <tr key={b.departmentId} style={{ borderBottom: '1px solid var(--border-color, #e2e8f0)' }}>
@@ -239,13 +291,13 @@ export default function Budgets() {
                         FY {b.fiscalYear}
                       </td>
                       <td style={{ padding: '12px 16px', textAlign: 'right', fontWeight: 600, whiteSpace: 'nowrap' }}>
-                        {hasBudget ? formatAmount(b.budgetAmount) : '—'}
+                        {hasBudget ? formatAmount(allocatedAmount) : '—'}
                       </td>
                       <td style={{ padding: '12px 16px', textAlign: 'right', fontSize: '0.9rem', whiteSpace: 'nowrap' }}>
-                        {formatAmount(b.currentSpend)}
+                        {formatAmount(spentAmount)}
                       </td>
-                      <td style={{ padding: '12px 16px', textAlign: 'right', fontSize: '0.9rem', color: Number(b.remainingBudget || 0) < 0 ? '#dc2626' : 'inherit', fontWeight: Number(b.remainingBudget || 0) < 0 ? 600 : 'normal', whiteSpace: 'nowrap' }}>
-                        {hasBudget ? formatAmount(b.remainingBudget) : '—'}
+                      <td style={{ padding: '12px 16px', textAlign: 'right', fontSize: '0.9rem', color: Number(remainingAmount) < 0 ? '#dc2626' : 'inherit', fontWeight: Number(remainingAmount) < 0 ? 600 : 'normal', whiteSpace: 'nowrap' }}>
+                        {hasBudget ? formatAmount(remainingAmount) : '—'}
                       </td>
                       <td style={{ padding: '12px 16px', minWidth: 130 }}>
                         {hasBudget ? (
@@ -284,8 +336,8 @@ export default function Budgets() {
                           <button
                             type="button"
                             className="button-secondary"
-                            onClick={() => handleOpenModal(b.departmentId, b.budgetAmount)}
-                            style={{ padding: '4px 10px', fontSize: '0.8rem' }}
+                            onClick={() => handleOpenModal(b.departmentId, hasBudget ? allocatedAmount : '', budgetId)}
+                            style={{ padding: '4px 10px', fontSize: '0.8rem', borderRadius: 6 }}
                           >
                             {hasBudget ? 'Edit' : 'Set'}
                           </button>
@@ -326,8 +378,14 @@ export default function Budgets() {
             boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1)',
           }}>
             <h2 style={{ fontSize: '1.25rem', fontWeight: 700, margin: '0 0 16px 0' }}>
-              Set Department Budget
+              {editingBudgetId ? 'Edit Department Budget' : 'Set Department Budget'}
             </h2>
+
+            {modalError && (
+              <div className="module-alert" style={{ marginBottom: 12 }} role="alert">
+                {modalError}
+              </div>
+            )}
 
             <form onSubmit={handleSaveBudget}>
               <div style={{ marginBottom: 16 }}>
@@ -337,6 +395,7 @@ export default function Budgets() {
                 <select
                   value={modalDeptId}
                   onChange={(e) => setModalDeptId(e.target.value)}
+                  disabled={Boolean(editingBudgetId)}
                   className="input-select"
                   style={{ width: '100%', padding: '8px 10px', borderRadius: 6, border: '1px solid var(--border-color, #cbd5e1)' }}
                 >
@@ -356,6 +415,7 @@ export default function Budgets() {
                 <select
                   value={modalYear}
                   onChange={(e) => setModalYear(Number(e.target.value))}
+                  disabled={Boolean(editingBudgetId)}
                   className="input-select"
                   style={{ width: '100%', padding: '8px 10px', borderRadius: 6, border: '1px solid var(--border-color, #cbd5e1)' }}
                 >

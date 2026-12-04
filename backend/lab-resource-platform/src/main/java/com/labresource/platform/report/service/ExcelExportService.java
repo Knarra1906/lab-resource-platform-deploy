@@ -9,6 +9,8 @@ import java.io.IOException;
 import java.io.OutputStreamWriter;
 import java.io.PrintWriter;
 import java.nio.charset.StandardCharsets;
+import java.util.Collections;
+import java.util.List;
 import java.util.Map;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
@@ -105,10 +107,13 @@ public class ExcelExportService {
             // Blank separator row
             rowIdx++;
 
+            List<ReportColumn> cols = report.columns() != null ? report.columns() : Collections.emptyList();
+            List<Map<String, Object>> dataRows = report.rows() != null ? report.rows() : Collections.emptyList();
+
             // Header row
             pw.println("    <row r=\"" + rowIdx + "\">");
-            for (int colIdx = 0; colIdx < report.columns().size(); colIdx++) {
-                ReportColumn col = report.columns().get(colIdx);
+            for (int colIdx = 0; colIdx < cols.size(); colIdx++) {
+                ReportColumn col = cols.get(colIdx);
                 String cellRef = getColumnRef(colIdx) + rowIdx;
                 pw.println("      <c r=\"" + cellRef + "\" s=\"1\" t=\"inlineStr\"><is><t>" + escapeXml(col.label()) + "</t></is></c>");
             }
@@ -116,12 +121,12 @@ public class ExcelExportService {
             rowIdx++;
 
             // Data rows
-            for (Map<String, Object> dataRow : report.rows()) {
+            for (Map<String, Object> dataRow : dataRows) {
                 pw.println("    <row r=\"" + rowIdx + "\">");
-                for (int colIdx = 0; colIdx < report.columns().size(); colIdx++) {
-                    ReportColumn col = report.columns().get(colIdx);
+                for (int colIdx = 0; colIdx < cols.size(); colIdx++) {
+                    ReportColumn col = cols.get(colIdx);
                     String cellRef = getColumnRef(colIdx) + rowIdx;
-                    Object val = dataRow.get(col.key());
+                    Object val = dataRow != null ? dataRow.get(col.key()) : null;
                     writeCellXml(pw, cellRef, val, col.type(), false);
                 }
                 pw.println("    </row>");
@@ -131,10 +136,10 @@ public class ExcelExportService {
             // Totals row
             if (report.totals() != null && !report.totals().isEmpty()) {
                 pw.println("    <row r=\"" + rowIdx + "\">");
-                for (int colIdx = 0; colIdx < report.columns().size(); colIdx++) {
-                    ReportColumn col = report.columns().get(colIdx);
+                for (int colIdx = 0; colIdx < cols.size(); colIdx++) {
+                    ReportColumn col = cols.get(colIdx);
                     String cellRef = getColumnRef(colIdx) + rowIdx;
-                    Object val = report.totals().get(col.key());
+                    Object val = ReportResult.resolveTotalValue(report.totals(), col.key());
                     if (val == null && colIdx == 0) {
                         val = "TOTAL";
                     }
@@ -169,6 +174,11 @@ public class ExcelExportService {
         }
 
         if (isNumeric(type) && val instanceof Number num) {
+            double d = num.doubleValue();
+            if (!Double.isFinite(d)) {
+                pw.println("      <c r=\"" + cellRef + "\"" + sAttr + " t=\"inlineStr\"><is><t>-</t></is></c>");
+                return;
+            }
             pw.println("      <c r=\"" + cellRef + "\"" + sAttr + "><v>" + num + "</v></c>");
         } else {
             String strVal = escapeXml(String.valueOf(val));
@@ -192,7 +202,8 @@ public class ExcelExportService {
 
     private String escapeXml(String text) {
         if (text == null) return "";
-        return text.replace("&", "&amp;")
+        String cleaned = text.replaceAll("[\\x00-\\x08\\x0B\\x0C\\x0E-\\x1F]", "");
+        return cleaned.replace("&", "&amp;")
                 .replace("<", "&lt;")
                 .replace(">", "&gt;")
                 .replace("\"", "&quot;")

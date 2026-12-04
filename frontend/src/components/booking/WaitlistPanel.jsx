@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useCallback } from 'react'
 import api from '../../api/axiosInstance'
 import { BOOKING_REFRESH_EVENT } from '../../access/bookingWorkflow'
+import ConfirmDialog from '../ConfirmDialog'
 
-export default function WaitlistPanel({ equipmentList = [], onWaitlistConverted }) {
+export default function WaitlistPanel({ equipmentList = [], onWaitlistConverted, onWaitlistChanged }) {
   const [waitlistEntries, setWaitlistEntries] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -22,6 +23,7 @@ export default function WaitlistPanel({ equipmentList = [], onWaitlistConverted 
   // Claim modal state
   const [claimingEntry, setClaimingEntry] = useState(null)
   const [claimPurpose, setClaimPurpose] = useState('')
+  const [pendingConfirm, setPendingConfirm] = useState(null)
 
   const loadWaitlist = useCallback(async () => {
     setLoading(true)
@@ -83,10 +85,11 @@ export default function WaitlistPanel({ equipmentList = [], onWaitlistConverted 
     }
   }
 
-  const handleDecline = async (entryId) => {
-    if (!window.confirm('Are you sure you want to decline this offered slot? It will be immediately offered to the next researcher in line.')) {
-      return
-    }
+  const handleDecline = (entryId) => {
+    setPendingConfirm({ action: 'decline', entryId })
+  }
+
+  const executeDecline = async (entryId) => {
     setProcessingId(entryId)
     setError('')
     setSuccess('')
@@ -94,6 +97,7 @@ export default function WaitlistPanel({ equipmentList = [], onWaitlistConverted 
       await api.post(`/api/waitlist/${entryId}/decline`)
       setSuccess('Waitlist offer declined. Slot released to next researcher in queue.')
       await loadWaitlist()
+      onWaitlistChanged?.()
       window.dispatchEvent(new Event(BOOKING_REFRESH_EVENT))
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to decline waitlist offer.')
@@ -102,8 +106,11 @@ export default function WaitlistPanel({ equipmentList = [], onWaitlistConverted 
     }
   }
 
-  const handleCancel = async (entryId) => {
-    if (!window.confirm('Are you sure you want to cancel this waitlist entry?')) return
+  const handleCancel = (entryId) => {
+    setPendingConfirm({ action: 'cancel', entryId })
+  }
+
+  const executeCancel = async (entryId) => {
     setProcessingId(entryId)
     setError('')
     setSuccess('')
@@ -111,6 +118,7 @@ export default function WaitlistPanel({ equipmentList = [], onWaitlistConverted 
       await api.delete(`/api/waitlist/${entryId}`)
       setSuccess('Waitlist entry cancelled.')
       await loadWaitlist()
+      onWaitlistChanged?.()
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to cancel waitlist entry.')
     } finally {
@@ -122,6 +130,10 @@ export default function WaitlistPanel({ equipmentList = [], onWaitlistConverted 
     e.preventDefault()
     if (!joinForm.equipmentId || !joinForm.startTime || !joinForm.endTime) {
       setError('Please select equipment and start/end times.')
+      return
+    }
+    if (joinForm.endTime <= joinForm.startTime) {
+      setError('Requested end time must be after start time.')
       return
     }
     setSubmittingJoin(true)
@@ -138,6 +150,7 @@ export default function WaitlistPanel({ equipmentList = [], onWaitlistConverted 
       setShowJoinForm(false)
       setJoinForm({ equipmentId: '', startTime: '', endTime: '', notes: '' })
       await loadWaitlist()
+      onWaitlistChanged?.()
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to join waitlist.')
     } finally {
@@ -158,12 +171,12 @@ export default function WaitlistPanel({ equipmentList = [], onWaitlistConverted 
 
     const diffMs = expiryTime.getTime() - Date.now()
     if (diffMs <= 0) {
-      return <span style={{ color: '#ef4444', fontWeight: 700, fontSize: '11px' }}>⚠️ Hold Expired</span>
+      return <span style={{ color: 'var(--status-danger)', fontWeight: 700, fontSize: '11px' }}>⚠️ Hold Expired</span>
     }
     const mins = Math.floor(diffMs / (1000 * 60))
     const secs = Math.floor((diffMs % (1000 * 60)) / 1000)
     return (
-      <div style={{ marginTop: '4px', fontSize: '11px', color: '#047857', fontWeight: 600 }}>
+      <div style={{ marginTop: '4px', fontSize: '11px', color: 'var(--status-active)', fontWeight: 600 }}>
         ⏱️ 60-Min Hold: <strong>{mins}m {secs}s remaining</strong>
       </div>
     )
@@ -174,7 +187,7 @@ export default function WaitlistPanel({ equipmentList = [], onWaitlistConverted 
     if (s === 'OFFERED') {
       return (
         <div>
-          <span style={{ background: '#10b981', color: '#fff', padding: '4px 8px', borderRadius: '4px', fontSize: '11px', fontWeight: 700 }}>
+          <span style={{ background: 'var(--status-active-bg)', color: 'var(--status-active)', border: '1px solid var(--status-active-border)', padding: '4px 8px', borderRadius: '4px', fontSize: '11px', fontWeight: 700, display: 'inline-block' }}>
             🎉 OFFERED — Ready to Claim
           </span>
           {getHoldCountdown(w)}
@@ -183,34 +196,34 @@ export default function WaitlistPanel({ equipmentList = [], onWaitlistConverted 
     }
     if (s === 'WAITING') {
       return (
-        <span style={{ background: '#3b82f6', color: '#fff', padding: '4px 8px', borderRadius: '4px', fontSize: '11px', fontWeight: 700 }}>
+        <span style={{ background: 'var(--accent-ocean-light)', color: 'var(--accent-ocean)', border: '1px solid var(--border)', padding: '4px 8px', borderRadius: '4px', fontSize: '11px', fontWeight: 700, display: 'inline-block' }}>
           ⏳ In Queue (#{w.priority || 1})
         </span>
       )
     }
     if (s === 'CONVERTED') {
       return (
-        <span style={{ background: '#6b7280', color: '#fff', padding: '4px 8px', borderRadius: '4px', fontSize: '11px', fontWeight: 700 }}>
+        <span style={{ background: 'var(--surface-secondary)', color: 'var(--text)', border: '1px solid var(--border)', padding: '4px 8px', borderRadius: '4px', fontSize: '11px', fontWeight: 700, display: 'inline-block' }}>
           ✓ Converted to Booking
         </span>
       )
     }
     if (s === 'DECLINED') {
       return (
-        <span style={{ background: '#9ca3af', color: '#fff', padding: '4px 8px', borderRadius: '4px', fontSize: '11px', fontWeight: 700 }}>
+        <span style={{ background: 'var(--surface-secondary)', color: 'var(--text-muted)', border: '1px solid var(--border)', padding: '4px 8px', borderRadius: '4px', fontSize: '11px', fontWeight: 700, display: 'inline-block' }}>
           ✕ Declined
         </span>
       )
     }
     if (s === 'EXPIRED') {
       return (
-        <span style={{ background: '#f87171', color: '#fff', padding: '4px 8px', borderRadius: '4px', fontSize: '11px', fontWeight: 700 }}>
+        <span style={{ background: 'var(--status-danger-bg)', color: 'var(--status-danger)', border: '1px solid var(--status-danger-border)', padding: '4px 8px', borderRadius: '4px', fontSize: '11px', fontWeight: 700, display: 'inline-block' }}>
           ⌛ Expired
         </span>
       )
     }
     return (
-      <span style={{ background: '#9ca3af', color: '#fff', padding: '4px 8px', borderRadius: '4px', fontSize: '11px', fontWeight: 700 }}>
+      <span style={{ background: 'var(--surface-secondary)', color: 'var(--text)', border: '1px solid var(--border)', padding: '4px 8px', borderRadius: '4px', fontSize: '11px', fontWeight: 700, display: 'inline-block' }}>
         {s}
       </span>
     )
@@ -445,9 +458,6 @@ export default function WaitlistPanel({ equipmentList = [], onWaitlistConverted 
                             style={{
                               padding: '6px 14px',
                               fontSize: '12px',
-                              background: '#10b981',
-                              borderColor: '#10b981',
-                              color: '#fff',
                               fontWeight: 700,
                             }}
                             disabled={processingId === w.id}
@@ -485,6 +495,24 @@ export default function WaitlistPanel({ equipmentList = [], onWaitlistConverted 
           </table>
         </div>
       )}
+      <ConfirmDialog
+        open={Boolean(pendingConfirm)}
+        title={pendingConfirm?.action === 'decline' ? 'Decline Offered Slot' : 'Cancel Waitlist Entry'}
+        message={
+          pendingConfirm?.action === 'decline'
+            ? 'Are you sure you want to decline this offered slot? It will be immediately offered to the next researcher in line.'
+            : 'Are you sure you want to cancel this waitlist entry?'
+        }
+        confirmText={pendingConfirm?.action === 'decline' ? 'Decline Offer' : 'Cancel Entry'}
+        variant="danger"
+        onCancel={() => setPendingConfirm(null)}
+        onConfirm={() => {
+          const current = pendingConfirm
+          setPendingConfirm(null)
+          if (current?.action === 'decline') executeDecline(current.entryId)
+          else if (current?.action === 'cancel') executeCancel(current.entryId)
+        }}
+      />
     </div>
   )
 }

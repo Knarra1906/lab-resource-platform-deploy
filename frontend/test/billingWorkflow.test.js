@@ -25,9 +25,13 @@ test('billing role access controls match security specifications', () => {
   assert.equal(canViewCharges(['RESEARCHER_STUDENT']), false)
   assert.equal(canViewCharges(['LAB_TECHNICIAN']), false)
 
-  // canViewMyCharges: all authenticated roles
+  // canViewMyCharges: researchers, technicians, managers, department heads, institution admins (not pure SYSTEM_ADMIN)
   assert.equal(canViewMyCharges(['RESEARCHER_STUDENT']), true)
+  assert.equal(canViewMyCharges(['EXTERNAL_RESEARCHER']), true)
   assert.equal(canViewMyCharges(['LAB_TECHNICIAN']), true)
+  assert.equal(canViewMyCharges(['INSTITUTION_ADMIN']), true)
+  assert.equal(canViewMyCharges(['SYSTEM_ADMIN']), false)
+  assert.equal(canViewMyCharges(['SYSTEM_ADMIN', 'LAB_MANAGER']), false)
   assert.equal(canViewMyCharges([]), false)
   assert.equal(canViewMyCharges(null), false)
 
@@ -101,6 +105,7 @@ test('getChargeStatusBadge and getChargeTypeBadge return human-readable badges',
   assert.equal(getChargeStatusBadge('PENDING').label, 'Pending')
   assert.equal(getChargeStatusBadge('INVOICED').label, 'Invoiced')
   assert.equal(getChargeStatusBadge('PAID').label, 'Paid')
+  assert.equal(getChargeStatusBadge('CANCELLED').label, 'Cancelled')
   assert.equal(getChargeStatusBadge('WAIVED').label, 'Waived')
 
   assert.equal(getChargeTypeBadge('INTERNAL').label, 'Internal')

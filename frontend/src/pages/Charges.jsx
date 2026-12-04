@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react'
 import api from '../api/axiosInstance'
 import { useAuth } from '../context/AuthContext'
 import { formatAmount, formatSharedTime } from '../access/sharedFormatting.js'
+import { formatApiErrorMessage } from '../api/responseError.js'
 import {
   CHARGE_TYPES,
   CHARGE_STATUSES,
@@ -49,8 +50,8 @@ export default function Charges() {
       }
       if (chargeType) params.chargeType = chargeType
       if (status) params.status = status
-      if (fromDate) params.from = fromDate
-      if (toDate) params.to = toDate
+      if (fromDate) params.startDate = fromDate
+      if (toDate) params.endDate = toDate
       if (institutionId) params.institutionId = institutionId
 
       const res = await api.get('/api/billing/charges', { params })
@@ -61,7 +62,7 @@ export default function Charges() {
       setTotalAmount(data?.totalAmount || 0)
     } catch (err) {
       console.error('Failed to load institutional charges', err)
-      setError('Unable to load institutional charges. Please try again.')
+      setError(formatApiErrorMessage(err, 'Unable to load institutional charges. Please try again.'))
     } finally {
       setLoading(false)
     }
@@ -71,30 +72,38 @@ export default function Charges() {
     fetchCharges()
   }, [fetchCharges])
 
+  const escapeCsvCell = (value) => {
+    const str = value == null ? '' : String(value)
+    const safe = /^[=+\-@\t\r]/.test(str) ? `'${str}` : str
+    return `"${safe.replaceAll('"', '""')}"`
+  }
+
   const handleExportCSV = () => {
     if (!charges.length) return
     const headers = ['Charge ID', 'Equipment', 'Asset Tag', 'Booking ID', 'User ID', 'Type', 'Status', 'Duration (mins)', 'Hourly Rate', 'Amount', 'Created At']
     const rows = charges.map((c) => [
-      c.id,
-      `"${c.equipmentName || ''}"`,
-      `"${c.assetTag || ''}"`,
-      c.bookingId,
-      c.userId,
-      c.chargeType,
-      c.status,
-      c.usageMinutes,
-      c.hourlyRate != null ? c.hourlyRate : c.hourlyRateSnapshot,
-      c.amount != null ? c.amount : c.calculatedAmount,
-      `"${c.createdAt || ''}"`,
+      escapeCsvCell(c.id),
+      escapeCsvCell(c.equipmentName || ''),
+      escapeCsvCell(c.assetTag || ''),
+      escapeCsvCell(c.bookingId),
+      escapeCsvCell(c.userId),
+      escapeCsvCell(c.chargeType),
+      escapeCsvCell(c.status),
+      escapeCsvCell(c.usageMinutes),
+      escapeCsvCell(c.hourlyRate != null ? c.hourlyRate : c.hourlyRateSnapshot),
+      escapeCsvCell(c.amount != null ? c.amount : c.calculatedAmount),
+      escapeCsvCell(c.createdAt || ''),
     ])
-    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map((e) => e.join(','))].join('\n')
-    const encodedUri = encodeURI(csvContent)
+    const csvBody = [headers.map(escapeCsvCell).join(','), ...rows.map((e) => e.join(','))].join('\n')
+    const blob = new Blob([csvBody], { type: 'text/csv;charset=utf-8;' })
+    const url = URL.createObjectURL(blob)
     const link = document.createElement('a')
-    link.setAttribute('href', encodedUri)
-    link.setAttribute('download', `charges_export_${new Date().toISOString().slice(0, 10)}.csv`)
+    link.href = url
+    link.download = `charges_export_${new Date().toISOString().slice(0, 10)}.csv`
     document.body.appendChild(link)
     link.click()
     document.body.removeChild(link)
+    URL.revokeObjectURL(url)
   }
 
   return (
@@ -110,10 +119,9 @@ export default function Charges() {
           <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
             <button
               type="button"
-              className="button-secondary"
+              className="button button-secondary"
               onClick={handleExportCSV}
               disabled={charges.length === 0}
-              style={{ display: 'flex', alignItems: 'center', gap: 6 }}
             >
               📥 Export CSV
             </button>
@@ -159,7 +167,7 @@ export default function Charges() {
               className="input-select"
               style={{ width: '100%', padding: '6px 10px', borderRadius: 6, border: '1px solid var(--border-color, #cbd5e1)' }}
             >
-              <option value="">All My Institutions</option>
+              <option value="">All Institutions</option>
               {institutions.map((inst) => (
                 <option key={inst.id} value={inst.id}>{inst.name}</option>
               ))}

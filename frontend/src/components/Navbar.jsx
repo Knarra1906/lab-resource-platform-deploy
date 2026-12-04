@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from 'react'
+import { useEffect, useState, useCallback, useRef } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { useTheme } from '../context/ThemeContext'
@@ -11,6 +11,7 @@ import {
 } from '../access/notificationWorkflow.js'
 import NotificationBellDropdown from './NotificationBellDropdown'
 import {
+  canViewMyCharges,
   canViewCostOverview,
   canViewCharges,
   canViewBudgets,
@@ -180,6 +181,7 @@ export default function Navbar() {
         setRecentNotifications((prev) =>
           prev.map((n) => (n.id === item.id ? { ...n, isRead: true, read: true } : n))
         )
+        window.dispatchEvent(new CustomEvent('lab-notifications-updated'))
       } catch {
         // Ignore patch failure
       }
@@ -188,6 +190,11 @@ export default function Navbar() {
     closeDrawer()
     navigate(getNotificationRoute(item))
   }
+
+  const dropdownOpenRef = useRef(dropdownOpen)
+  useEffect(() => {
+    dropdownOpenRef.current = dropdownOpen
+  }, [dropdownOpen])
 
   // Real-time unread count via WebSocket and polling fallback
   useEffect(() => {
@@ -219,7 +226,7 @@ export default function Navbar() {
 
     const handleNotificationsUpdated = () => {
       fetchUnreadCount()
-      if (dropdownOpen) {
+      if (dropdownOpenRef.current) {
         fetchRecentNotifications()
       }
     }
@@ -230,7 +237,7 @@ export default function Navbar() {
       window.clearInterval(pollTimer)
       window.removeEventListener('lab-notifications-updated', handleNotificationsUpdated)
     }
-  }, [isAuthenticated, user?.id, fetchUnreadCount, dropdownOpen, fetchRecentNotifications])
+  }, [isAuthenticated, user?.id, fetchUnreadCount, fetchRecentNotifications])
 
   const navLinkClass = ({ isActive }) =>
     `navbar-link${isActive ? ' navbar-link-active' : ''}`
@@ -487,12 +494,14 @@ export default function Navbar() {
 
               {!collapsedSections.billing && (
                 <div className="navbar-links">
-                  <NavLink to="/my-usage-cost" className={navLinkClass} onClick={closeDrawer}>
-                    <span className="sidebar-link-icon" aria-hidden="true">
-                      {ROUTE_ICONS['/my-usage-cost']}
-                    </span>
-                    <span className="sidebar-link-text">My Usage Costs</span>
-                  </NavLink>
+                  {canViewMyCharges(user?.roles) && (
+                    <NavLink to="/my-usage-cost" className={navLinkClass} onClick={closeDrawer}>
+                      <span className="sidebar-link-icon" aria-hidden="true">
+                        {ROUTE_ICONS['/my-usage-cost']}
+                      </span>
+                      <span className="sidebar-link-text">My Usage Costs</span>
+                    </NavLink>
+                  )}
 
                   {canViewCostOverview(user?.roles) && (
                     <NavLink to="/cost-overview" className={navLinkClass} onClick={closeDrawer}>

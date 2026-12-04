@@ -85,6 +85,10 @@ test('getNotificationRoute maps reference types and notification types to platfo
   assert.equal(getNotificationRoute({ referenceType: 'EQUIPMENT' }), '/equipment')
   assert.equal(getNotificationRoute({ referenceType: 'SHARING_REQUEST' }), '/sharing')
   assert.equal(getNotificationRoute({ referenceType: 'SHARING_AGREEMENT' }), '/sharing')
+  assert.equal(getNotificationRoute({ referenceType: 'INVOICE' }), '/invoices')
+  assert.equal(getNotificationRoute({ referenceType: 'USAGE_CHARGE' }), '/invoices')
+  assert.equal(getNotificationRoute({ referenceType: 'USER' }), '/profile')
+  assert.equal(getNotificationRoute({ referenceType: 'MEMBERSHIP' }), '/profile')
 
   // Fallbacks
   assert.equal(getNotificationRoute({ notificationType: 'BOOKING_REMINDER' }), '/bookings')
@@ -92,6 +96,7 @@ test('getNotificationRoute maps reference types and notification types to platfo
   assert.equal(getNotificationRoute({ notificationType: 'PREVENTIVE_MAINTENANCE_CREATED' }), '/maintenance')
   assert.equal(getNotificationRoute({ notificationType: 'IDLE_EQUIPMENT_ALERT' }), '/equipment')
   assert.equal(getNotificationRoute({ notificationType: 'SHARING_REQUEST_APPROVED' }), '/sharing')
+  assert.equal(getNotificationRoute({ notificationType: 'INVOICE_ISSUED' }), '/invoices')
   assert.equal(getNotificationRoute(null), '/notifications')
 })
 

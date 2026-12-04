@@ -42,6 +42,7 @@ public class InstitutionController {
     }
 
     @GetMapping("/{id}")
+    @PreAuthorize("isAuthenticated() and (@resourceAccess.isSystemAdmin(authentication) or @resourceAccess.canAccessInstitution(#id, authentication))")
     public Institution getInstitutionById(@PathVariable Long id) {
         return institutionService.getInstitutionById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Institution not found"));
@@ -136,6 +137,10 @@ public class InstitutionController {
 
     @GetMapping("/{institutionId}/departments/public")
     public List<Department> getDepartmentsByInstitutionPublic(@PathVariable Long institutionId) {
+        var inst = institutionService.getInstitutionById(institutionId);
+        if (inst.isEmpty() || !"APPROVED".equalsIgnoreCase(inst.get().getStatus())) {
+            return List.of();
+        }
         return departmentRepository.findByInstitutionId(institutionId);
     }
 }

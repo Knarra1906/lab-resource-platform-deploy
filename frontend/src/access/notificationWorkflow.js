@@ -94,6 +94,12 @@ export function getNotificationRoute(notification) {
   if (refType === 'SHARING_REQUEST' || refType === 'SHARING_AGREEMENT') {
     return '/sharing'
   }
+  if (refType === 'INVOICE' || refType === 'USAGE_CHARGE') {
+    return '/invoices'
+  }
+  if (refType === 'USER' || refType === 'MEMBERSHIP') {
+    return '/profile'
+  }
 
   // Fallback by notification type
   const type = notification.notificationType
@@ -111,6 +117,9 @@ export function getNotificationRoute(notification) {
   }
   if (type?.startsWith('SHARING')) {
     return '/sharing'
+  }
+  if (type?.startsWith('INVOICE')) {
+    return '/invoices'
   }
 
   return '/notifications'

@@ -52,6 +52,9 @@ public class UsageChargeService {
     private final SharingAgreementRepository sharingAgreementRepository;
     private final SharingFeeService sharingFeeService;
 
+    @Autowired(required = false)
+    private com.labresource.platform.billing.repository.InvoiceRepository invoiceRepository;
+
     @Autowired
     public UsageChargeService(
             UsageChargeRepository usageChargeRepository,
@@ -103,6 +106,11 @@ public class UsageChargeService {
 
         if (usageChargeRepository.existsByBookingId(booking.getId())) {
             return usageChargeRepository.findByBookingId(booking.getId()).orElse(null);
+        }
+
+        if (booking.getEquipmentId() == null || booking.getUserId() == null) {
+            log.warn("Cannot create usage charge: Missing equipmentId or userId for booking {}", booking.getId());
+            return null;
         }
 
         Equipment equipment = equipmentRepository.findById(booking.getEquipmentId()).orElse(null);
@@ -223,7 +231,9 @@ public class UsageChargeService {
 
         Specification<UsageCharge> spec = (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
-            predicates.add(cb.equal(root.get("institutionId"), institutionId));
+            if (institutionId != null) {
+                predicates.add(cb.equal(root.get("institutionId"), institutionId));
+            }
             if (departmentId != null) {
                 predicates.add(cb.equal(root.get("departmentId"), departmentId));
             }
@@ -282,6 +292,22 @@ public class UsageChargeService {
         Map<Long, Department> deptMap = departmentRepository.findAllById(deptIds).stream()
                 .collect(Collectors.toMap(Department::getId, d -> d));
 
+        Map<Long, String> invoiceNumMap = Collections.emptyMap();
+        if (invoiceRepository != null) {
+            Set<Long> invoiceIds = charges.stream()
+                    .map(UsageCharge::getInvoiceId)
+                    .filter(Objects::nonNull)
+                    .collect(Collectors.toSet());
+            if (!invoiceIds.isEmpty()) {
+                invoiceNumMap = invoiceRepository.findAllById(invoiceIds).stream()
+                        .collect(Collectors.toMap(
+                                com.labresource.platform.billing.entity.Invoice::getId,
+                                com.labresource.platform.billing.entity.Invoice::getInvoiceNumber,
+                                (a, b) -> a));
+            }
+        }
+        final Map<Long, String> finalInvoiceNumMap = invoiceNumMap;
+
         return charges.stream().map(c -> {
             Equipment eq = equipMap.get(c.getEquipmentId());
             User u = userMap.get(c.getUserId());
@@ -314,6 +340,7 @@ public class UsageChargeService {
                     .amount(c.getAmount())
                     .status(c.getStatus())
                     .invoiceId(c.getInvoiceId())
+                    .invoiceNumber(c.getInvoiceId() != null ? finalInvoiceNumMap.get(c.getInvoiceId()) : null)
                     .sharingAgreementId(c.getSharingAgreementId())
                     .createdAt(c.getCreatedAt())
                     .build();

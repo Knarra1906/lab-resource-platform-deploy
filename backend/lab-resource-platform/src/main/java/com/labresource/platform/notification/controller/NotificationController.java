@@ -47,8 +47,10 @@ public class NotificationController {
             @RequestParam(defaultValue = "15") int size,
             Authentication auth) {
         Long userId = getAuthUserId(auth);
+        int safePage = Math.max(0, page);
+        int safeSize = Math.min(100, Math.max(1, size));
         return notificationService.getNotifications(
-                userId, unread, type, PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt")));
+                userId, unread, type, PageRequest.of(safePage, safeSize, Sort.by(Sort.Direction.DESC, "createdAt")));
     }
 
     @GetMapping("/unread-count")

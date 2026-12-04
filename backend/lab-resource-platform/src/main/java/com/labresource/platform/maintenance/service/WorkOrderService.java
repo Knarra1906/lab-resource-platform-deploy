@@ -65,6 +65,9 @@ public class WorkOrderService {
     @Autowired(required = false)
     private com.labresource.platform.notification.service.NotificationService notificationService;
 
+    @Autowired(required = false)
+    private com.labresource.platform.institution.repository.DepartmentRepository departmentRepository;
+
     public void setNotificationService(com.labresource.platform.notification.service.NotificationService notificationService) {
         this.notificationService = notificationService;
     }
@@ -201,6 +204,9 @@ public class WorkOrderService {
         User user = getActor(userEmail);
         Set<String> roles = getUserRoles(user.getId());
         checkNotSystemAdmin(roles);
+        if (!roles.contains("LAB_MANAGER") && !roles.contains("LAB_TECHNICIAN") && !roles.contains("INSTITUTION_ADMIN")) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only maintenance staff can preview work order downtime.");
+        }
 
         if (!roles.contains("LAB_MANAGER")) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only Lab Managers can create work orders.");
@@ -223,7 +229,9 @@ public class WorkOrderService {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Equipment must belong to your institution.");
         }
 
-        String normType = "PREVENTIVE".equalsIgnoreCase(workOrderType) ? "PREVENTIVE" : "CORRECTIVE";
+        String normType = "PREVENTIVE".equalsIgnoreCase(workOrderType)
+                ? "PREVENTIVE"
+                : "CALIBRATION".equalsIgnoreCase(workOrderType) ? "CALIBRATION" : "CORRECTIVE";
         String normPriority = priority == null || priority.trim().isBlank() ? "MEDIUM" : priority.trim().toUpperCase();
         if (!List.of("LOW", "MEDIUM", "HIGH", "CRITICAL").contains(normPriority)) {
             normPriority = "MEDIUM";
@@ -313,6 +321,9 @@ public class WorkOrderService {
         User user = getActor(userEmail);
         Set<String> roles = getUserRoles(user.getId());
         checkNotSystemAdmin(roles);
+        if (!roles.contains("LAB_MANAGER") && !roles.contains("LAB_TECHNICIAN") && !roles.contains("INSTITUTION_ADMIN")) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only maintenance staff can preview work order downtime.");
+        }
 
         boolean isTech = roles.contains("LAB_TECHNICIAN");
         boolean isManager = roles.contains("LAB_MANAGER");
@@ -357,6 +368,9 @@ public class WorkOrderService {
         User user = getActor(userEmail);
         Set<String> roles = getUserRoles(user.getId());
         checkNotSystemAdmin(roles);
+        if (!roles.contains("LAB_MANAGER") && !roles.contains("LAB_TECHNICIAN") && !roles.contains("INSTITUTION_ADMIN")) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only maintenance staff can preview work order downtime.");
+        }
 
         WorkOrder wo = workOrderRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Work order not found"));
@@ -389,6 +403,9 @@ public class WorkOrderService {
         User user = getActor(userEmail);
         Set<String> roles = getUserRoles(user.getId());
         checkNotSystemAdmin(roles);
+        if (!roles.contains("LAB_MANAGER") && !roles.contains("LAB_TECHNICIAN") && !roles.contains("INSTITUTION_ADMIN")) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only maintenance staff can preview work order downtime.");
+        }
 
         if (!roles.contains("LAB_MANAGER")) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only Lab Managers can assign work orders.");
@@ -404,7 +421,7 @@ public class WorkOrderService {
         Equipment eq = equipmentRepository.findById(wo.getEquipmentId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Equipment not found"));
 
-        if (!Objects.equals(user.getInstitutionId(), eq.getInstitutionId())) {
+        if (user.getInstitutionId() == null || !Objects.equals(user.getInstitutionId(), eq.getInstitutionId())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Equipment does not belong to your institution.");
         }
 
@@ -465,6 +482,9 @@ public class WorkOrderService {
         User user = getActor(userEmail);
         Set<String> roles = getUserRoles(user.getId());
         checkNotSystemAdmin(roles);
+        if (!roles.contains("LAB_MANAGER") && !roles.contains("LAB_TECHNICIAN") && !roles.contains("INSTITUTION_ADMIN")) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only maintenance staff can preview work order downtime.");
+        }
 
         WorkOrder wo = workOrderRepository.findById(workOrderId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Work order not found"));
@@ -523,9 +543,14 @@ public class WorkOrderService {
         User user = getActor(userEmail);
         Set<String> roles = getUserRoles(user.getId());
         checkNotSystemAdmin(roles);
+        if (!roles.contains("LAB_MANAGER") && !roles.contains("LAB_TECHNICIAN") && !roles.contains("INSTITUTION_ADMIN")) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only maintenance staff can preview work order downtime.");
+        }
 
         WorkOrder wo = workOrderRepository.findById(workOrderId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Work order not found"));
+
+        verifyEquipmentInstitutionAccess(user, wo.getEquipmentId());
 
         boolean isManager = roles.contains("LAB_MANAGER");
         boolean isAssignedTech = roles.contains("LAB_TECHNICIAN") && Objects.equals(wo.getAssignedTo(), user.getId());
@@ -586,6 +611,9 @@ public class WorkOrderService {
         User user = getActor(userEmail);
         Set<String> roles = getUserRoles(user.getId());
         checkNotSystemAdmin(roles);
+        if (!roles.contains("LAB_MANAGER") && !roles.contains("LAB_TECHNICIAN") && !roles.contains("INSTITUTION_ADMIN")) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only maintenance staff can preview work order downtime.");
+        }
 
         if (!roles.contains("LAB_MANAGER")) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only Lab Managers can extend work order completion times.");
@@ -593,6 +621,8 @@ public class WorkOrderService {
 
         WorkOrder wo = workOrderRepository.findById(workOrderId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Work order not found"));
+
+        verifyEquipmentInstitutionAccess(user, wo.getEquipmentId());
 
         if (!"IN_PROGRESS".equals(wo.getStatus())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Only IN_PROGRESS work orders can be extended.");
@@ -639,9 +669,14 @@ public class WorkOrderService {
         User user = getActor(userEmail);
         Set<String> roles = getUserRoles(user.getId());
         checkNotSystemAdmin(roles);
+        if (!roles.contains("LAB_MANAGER") && !roles.contains("LAB_TECHNICIAN") && !roles.contains("INSTITUTION_ADMIN")) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only maintenance staff can preview work order downtime.");
+        }
 
         WorkOrder wo = workOrderRepository.findById(workOrderId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Work order not found"));
+
+        verifyEquipmentInstitutionAccess(user, wo.getEquipmentId());
 
         boolean isManager = roles.contains("LAB_MANAGER");
         boolean isAssignedTech = roles.contains("LAB_TECHNICIAN") && Objects.equals(wo.getAssignedTo(), user.getId());
@@ -665,7 +700,10 @@ public class WorkOrderService {
         wo.setResolutionNotes(resolutionNotes);
 
         BigDecimal cost = request != null ? request.getCost() : null;
-        if (cost != null && cost.signum() >= 0) {
+        if (cost != null) {
+            if (cost.signum() < 0) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Maintenance cost must be zero or positive.");
+            }
             wo.setCost(cost);
         }
 
@@ -726,19 +764,23 @@ public class WorkOrderService {
 
             if (request != null && request.getDocumentId() != null) {
                 cal.setCertificateDocumentId(request.getDocumentId());
-                storedDocumentRepository.findById(request.getDocumentId()).ifPresent(doc -> {
-                    doc.setEntityType("CALIBRATION_CERTIFICATE");
-                    doc.setEntityId(cal.getId());
-                    cal.setCertificateReference(doc.getFileReference());
-                    storedDocumentRepository.save(doc);
-                });
+                storedDocumentRepository.findById(request.getDocumentId())
+                        .ifPresent(doc -> cal.setCertificateReference(doc.getFileReference()));
             }
 
             CalibrationRecord savedCal = calibrationRecordRepository.save(cal);
+            if (request != null && request.getDocumentId() != null) {
+                storedDocumentRepository.findById(request.getDocumentId()).ifPresent(doc -> {
+                    doc.setEntityType("CALIBRATION_CERTIFICATE");
+                    doc.setEntityId(savedCal.getId());
+                    storedDocumentRepository.save(doc);
+                });
+            }
             wo.setCalibrationRecordId(savedCal.getId());
         }
 
-        if (request != null && request.getReportDocumentId() != null) {
+        if (request != null && request.getReportDocumentId() != null
+                && !Objects.equals(request.getReportDocumentId(), request.getDocumentId())) {
             wo.setReportDocumentId(request.getReportDocumentId());
             storedDocumentRepository.findById(request.getReportDocumentId()).ifPresent(doc -> {
                 doc.setEntityType("MAINTENANCE_REPORT");
@@ -746,6 +788,8 @@ public class WorkOrderService {
                 wo.setReportReference(doc.getFileReference());
                 storedDocumentRepository.save(doc);
             });
+        } else if (request != null && request.getReportDocumentId() != null) {
+            wo.setReportDocumentId(request.getReportDocumentId());
         }
 
         WorkOrder saved = workOrderRepository.save(wo);
@@ -793,6 +837,9 @@ public class WorkOrderService {
         User user = getActor(userEmail);
         Set<String> roles = getUserRoles(user.getId());
         checkNotSystemAdmin(roles);
+        if (!roles.contains("LAB_MANAGER") && !roles.contains("LAB_TECHNICIAN") && !roles.contains("INSTITUTION_ADMIN")) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only maintenance staff can preview work order downtime.");
+        }
 
         if (!roles.contains("LAB_MANAGER")) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only Lab Managers can cancel work orders.");
@@ -804,6 +851,8 @@ public class WorkOrderService {
 
         WorkOrder wo = workOrderRepository.findById(workOrderId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Work order not found"));
+
+        verifyEquipmentInstitutionAccess(user, wo.getEquipmentId());
 
         if (List.of("COMPLETED", "CANCELLED").contains(wo.getStatus())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Work order is already " + wo.getStatus());
@@ -922,15 +971,20 @@ public class WorkOrderService {
         User user = getActor(userEmail);
         Set<String> roles = getUserRoles(user.getId());
         checkNotSystemAdmin(roles);
+        if (!roles.contains("LAB_MANAGER") && !roles.contains("LAB_TECHNICIAN") && !roles.contains("INSTITUTION_ADMIN")) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only maintenance staff can preview work order downtime.");
+        }
 
         WorkOrder wo = workOrderRepository.findById(workOrderId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Work order not found"));
 
-        boolean isTech = roles.contains("LAB_TECHNICIAN");
+        verifyEquipmentInstitutionAccess(user, wo.getEquipmentId());
+
         boolean isManager = roles.contains("LAB_MANAGER");
         boolean isAdmin = roles.contains("INSTITUTION_ADMIN");
+        boolean isAssignedTech = roles.contains("LAB_TECHNICIAN") && Objects.equals(wo.getAssignedTo(), user.getId());
 
-        if (isTech && !isManager && !isAdmin && !Objects.equals(wo.getAssignedTo(), user.getId())) {
+        if (!isManager && !isAdmin && !isAssignedTech) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Access denied to service logs.");
         }
 
@@ -949,9 +1003,14 @@ public class WorkOrderService {
         User user = getActor(userEmail);
         Set<String> roles = getUserRoles(user.getId());
         checkNotSystemAdmin(roles);
+        if (!roles.contains("LAB_MANAGER") && !roles.contains("LAB_TECHNICIAN") && !roles.contains("INSTITUTION_ADMIN")) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only maintenance staff can preview work order downtime.");
+        }
 
         WorkOrder wo = workOrderRepository.findById(workOrderId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Work order not found"));
+
+        verifyEquipmentInstitutionAccess(user, wo.getEquipmentId());
 
         boolean isManager = roles.contains("LAB_MANAGER");
         boolean isAssignedTech = roles.contains("LAB_TECHNICIAN") && Objects.equals(wo.getAssignedTo(), user.getId());
@@ -976,6 +1035,19 @@ public class WorkOrderService {
         Set<String> roles = getUserRoles(user.getId());
         checkNotSystemAdmin(roles);
 
+        verifyEquipmentInstitutionAccess(user, equipmentId);
+        Equipment eq = equipmentRepository.findById(equipmentId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Equipment not found"));
+        boolean isStaff = roles.contains("LAB_TECHNICIAN") || roles.contains("LAB_MANAGER") || roles.contains("INSTITUTION_ADMIN");
+        boolean isPureDeptHead = roles.contains("DEPARTMENT_HEAD") && !isStaff;
+        if (isPureDeptHead) {
+            if (user.getDepartmentId() == null || !Objects.equals(user.getDepartmentId(), eq.getDepartmentId())) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Department Heads can only view maintenance history for their own department.");
+            }
+        } else if (!isStaff) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Maintenance history is restricted to maintenance staff and department heads.");
+        }
+
         Page<WorkOrder> page = workOrderRepository.findCompletedByEquipmentId(equipmentId, pageable);
         page.getContent().forEach(this::enrichWorkOrder);
         return page;
@@ -986,7 +1058,10 @@ public class WorkOrderService {
         Set<String> roles = getUserRoles(actor.getId());
         checkNotSystemAdmin(roles);
 
-        Long effectiveInstitutionId = institutionId != null ? institutionId : actor.getInstitutionId();
+        Long effectiveInstitutionId = actor.getInstitutionId();
+        if (effectiveInstitutionId == null) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "User is not assigned to an institution.");
+        }
         Role techRole = roleRepository.findByName("LAB_TECHNICIAN").orElse(null);
         if (techRole == null) return List.of();
 
@@ -1010,6 +1085,22 @@ public class WorkOrderService {
         Map<Long, TechnicianWorkloadProjection> projectionMap = workloadProjections.stream()
                 .collect(Collectors.toMap(TechnicianWorkloadProjection::getTechnicianId, p -> p, (a, b) -> a));
 
+        Map<Long, String> deptNameMap = Collections.emptyMap();
+        if (departmentRepository != null) {
+            Set<Long> deptIds = technicians.stream()
+                    .map(User::getDepartmentId)
+                    .filter(Objects::nonNull)
+                    .collect(Collectors.toSet());
+            if (!deptIds.isEmpty()) {
+                deptNameMap = departmentRepository.findAllById(deptIds).stream()
+                        .collect(Collectors.toMap(
+                                com.labresource.platform.institution.entity.Department::getId,
+                                com.labresource.platform.institution.entity.Department::getName,
+                                (a, b) -> a));
+            }
+        }
+        final Map<Long, String> finalDeptNameMap = deptNameMap;
+
         return technicians.stream().map(tech -> {
             TechnicianWorkloadProjection p = projectionMap.get(tech.getId());
             return TechnicianWorkloadDTO.builder()
@@ -1018,6 +1109,7 @@ public class WorkOrderService {
                     .email(tech.getEmail())
                     .institutionId(tech.getInstitutionId())
                     .departmentId(tech.getDepartmentId())
+                    .departmentName(tech.getDepartmentId() != null ? finalDeptNameMap.get(tech.getDepartmentId()) : null)
                     .totalTasks(p != null && p.getTotalTasks() != null ? p.getTotalTasks() : 0L)
                     .activeTasks(p != null && p.getActiveTasks() != null ? p.getActiveTasks() : 0L)
                     .inProgressTasks(p != null && p.getInProgressTasks() != null ? p.getInProgressTasks() : 0L)
@@ -1047,6 +1139,13 @@ public class WorkOrderService {
         boolean isManager = roles.contains("LAB_MANAGER") || roles.contains("INSTITUTION_ADMIN");
         if (!isSelf && !isManager) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Access denied to technician tasks.");
+        }
+        if (!isSelf) {
+            User targetTech = userRepository.findById(effectiveTechId)
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Technician not found"));
+            if (actor.getInstitutionId() == null || !Objects.equals(actor.getInstitutionId(), targetTech.getInstitutionId())) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Technician does not belong to your institution.");
+            }
         }
 
         Page<WorkOrder> page = workOrderRepository.findTechnicianTasks(effectiveTechId, status, workOrderType, priority, pageable);
@@ -1134,6 +1233,17 @@ public class WorkOrderService {
             }
         } else {
             wo.setTaskGroup("LATER");
+        }
+    }
+
+    private void verifyEquipmentInstitutionAccess(User actor, Long equipmentId) {
+        if (equipmentId == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Equipment ID is required.");
+        }
+        Equipment eq = equipmentRepository.findById(equipmentId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Equipment not found"));
+        if (actor.getInstitutionId() == null || !Objects.equals(actor.getInstitutionId(), eq.getInstitutionId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Work order equipment does not belong to your institution.");
         }
     }
 }

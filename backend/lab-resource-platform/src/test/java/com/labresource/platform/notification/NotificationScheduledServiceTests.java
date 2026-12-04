@@ -88,7 +88,7 @@ class NotificationScheduledServiceTests {
         eq.setId(5L);
         eq.setName("HPLC Analyzer");
 
-        when(bookingRepository.findOverlappingBookingsForMaintenance(isNull(), anyList(), any(), any()))
+        when(bookingRepository.findByStatusInAndStartTimeLessThanEqual(anyList(), any(LocalDateTime.class)))
                 .thenReturn(List.of(b));
         when(dedupRepository.existsByDedupKey("BOOKING_REMINDER:201")).thenReturn(false);
         when(equipmentRepository.findById(5L)).thenReturn(Optional.of(eq));

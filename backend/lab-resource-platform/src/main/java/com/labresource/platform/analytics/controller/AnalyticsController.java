@@ -4,16 +4,22 @@ import com.labresource.platform.analytics.dto.*;
 import com.labresource.platform.analytics.service.DailyUtilizationSnapshotService;
 import com.labresource.platform.analytics.service.UtilizationAnalyticsService;
 import com.labresource.platform.common.security.ResourceAccessPolicy;
+import com.labresource.platform.institution.entity.Department;
+import com.labresource.platform.institution.repository.DepartmentRepository;
+import com.labresource.platform.user.entity.User;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 @RestController
 @RequestMapping({"/api/analytics", "/api/utilization/analytics"})
@@ -24,6 +30,9 @@ public class AnalyticsController {
 
     @Autowired(required = false)
     private DailyUtilizationSnapshotService snapshotService;
+
+    @Autowired(required = false)
+    private DepartmentRepository departmentRepository;
 
     public AnalyticsController(
             UtilizationAnalyticsService analyticsService,
@@ -48,8 +57,9 @@ public class AnalyticsController {
             Authentication auth) {
 
         Long scopedInstitution = resourceAccess.scopedInstitutionId(institutionId, auth);
+        Long scopedDepartment = resolveScopedDepartment(departmentId, scopedInstitution, auth);
         return ResponseEntity.ok(analyticsService.getEquipmentUtilizationRates(
-                scopedInstitution, departmentId, start, end, operatingHoursPerDay, targetUtilizationRate));
+                scopedInstitution, scopedDepartment, start, end, operatingHoursPerDay, targetUtilizationRate));
     }
 
     @GetMapping("/utilization/departments")
@@ -63,12 +73,17 @@ public class AnalyticsController {
             Authentication auth) {
 
         Long scopedInstitution = resourceAccess.scopedInstitutionId(institutionId, auth);
-        return ResponseEntity.ok(analyticsService.getDepartmentUtilization(
-                scopedInstitution, start, end, operatingHoursPerDay, targetUtilizationRate));
+        List<DepartmentUtilizationSummaryDto> list = analyticsService.getDepartmentUtilization(
+                scopedInstitution, start, end, operatingHoursPerDay, targetUtilizationRate);
+        if (isPureDeptHead(auth)) {
+            Long deptId = resolveScopedDepartment(null, scopedInstitution, auth);
+            list = list.stream().filter(d -> Objects.equals(d.getDepartmentId(), deptId)).toList();
+        }
+        return ResponseEntity.ok(list);
     }
 
     @GetMapping("/utilization/institution")
-    @PreAuthorize("@resourceAccess.hasAnyRole(authentication, 'LAB_MANAGER', 'DEPARTMENT_HEAD', 'INSTITUTION_ADMIN', 'SYSTEM_ADMIN')")
+    @PreAuthorize("@resourceAccess.hasAnyRole(authentication, 'LAB_MANAGER', 'INSTITUTION_ADMIN', 'SYSTEM_ADMIN')")
     public ResponseEntity<InstitutionUtilizationSummaryDto> getInstitutionUtilization(
             @RequestParam(required = false) Long institutionId,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime start,
@@ -93,8 +108,9 @@ public class AnalyticsController {
             Authentication auth) {
 
         Long scopedInstitution = resourceAccess.scopedInstitutionId(institutionId, auth);
+        Long scopedDepartment = resolveScopedDepartment(departmentId, scopedInstitution, auth);
         return ResponseEntity.ok(analyticsService.getDemandAnalysis(
-                scopedInstitution, departmentId, equipmentId, start, end));
+                scopedInstitution, scopedDepartment, equipmentId, start, end));
     }
 
     @GetMapping("/idle-time")
@@ -109,9 +125,10 @@ public class AnalyticsController {
             Authentication auth) {
 
         Long scopedInstitution = resourceAccess.scopedInstitutionId(institutionId, auth);
+        Long scopedDepartment = resolveScopedDepartment(departmentId, scopedInstitution, auth);
         // Idle alerts mandatory rule: always evaluate last 7 completed calendar days ending yesterday; ignore dashboard filters.
         return ResponseEntity.ok(analyticsService.getIdleTimeReports(
-                scopedInstitution, departmentId, null, null, operatingHoursPerDay, thresholdPercent));
+                scopedInstitution, scopedDepartment, null, null, operatingHoursPerDay, thresholdPercent));
     }
 
     @GetMapping("/peak-usage")
@@ -125,8 +142,9 @@ public class AnalyticsController {
             Authentication auth) {
 
         Long scopedInstitution = resourceAccess.scopedInstitutionId(institutionId, auth);
+        Long scopedDepartment = resolveScopedDepartment(departmentId, scopedInstitution, auth);
         return ResponseEntity.ok(analyticsService.getPeakUsagePattern(
-                scopedInstitution, departmentId, equipmentId, start, end));
+                scopedInstitution, scopedDepartment, equipmentId, start, end));
     }
 
     @GetMapping("/heatmap")
@@ -140,8 +158,33 @@ public class AnalyticsController {
             Authentication auth) {
 
         Long scopedInstitution = resourceAccess.scopedInstitutionId(institutionId, auth);
+        Long scopedDepartment = resolveScopedDepartment(departmentId, scopedInstitution, auth);
         return ResponseEntity.ok(analyticsService.getHeatmapData(
-                scopedInstitution, departmentId, equipmentId, start, end));
+                scopedInstitution, scopedDepartment, equipmentId, start, end));
+    }
+
+    private boolean isPureDeptHead(Authentication auth) {
+        return auth != null
+                && resourceAccess.hasAnyRole(auth, "DEPARTMENT_HEAD")
+                && !resourceAccess.hasAnyRole(auth, "LAB_MANAGER", "INSTITUTION_ADMIN", "SYSTEM_ADMIN");
+    }
+
+    private Long resolveScopedDepartment(Long requestedDeptId, Long scopedInstId, Authentication auth) {
+        if (isPureDeptHead(auth)) {
+            User user = resourceAccess.currentUser(auth).orElse(null);
+            Long ownDeptId = user != null ? user.getDepartmentId() : null;
+            if (requestedDeptId != null && !Objects.equals(requestedDeptId, ownDeptId)) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Access denied to foreign department analytics.");
+            }
+            return ownDeptId != null ? ownDeptId : -1L;
+        }
+        if (requestedDeptId != null && auth != null && !resourceAccess.isSystemAdmin(auth) && departmentRepository != null && scopedInstId != null) {
+            Department dept = departmentRepository.findById(requestedDeptId).orElse(null);
+            if (dept != null && !Objects.equals(scopedInstId, dept.getInstitutionId())) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Department does not belong to your institution.");
+            }
+        }
+        return requestedDeptId;
     }
 
     @PostMapping("/snapshots/run")

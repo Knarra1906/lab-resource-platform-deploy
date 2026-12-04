@@ -179,6 +179,8 @@ public class SharingController {
             return ResponseEntity.ok(workflow.saveListing(equipmentId, input, auth.getName()));
         } catch (SecurityException e) {
             return ResponseEntity.status(403).body(Map.of("message", e.getMessage()));
+        } catch (java.time.format.DateTimeParseException e) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Invalid time format. Expected HH:mm."));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
         }
@@ -197,6 +199,8 @@ public class SharingController {
             return ResponseEntity.ok(workflow.setListingActive(equipmentId, true, auth.getName()));
         } catch (SecurityException e) {
             return ResponseEntity.status(403).body(Map.of("message", e.getMessage()));
+        } catch (java.time.format.DateTimeParseException e) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Invalid time format. Expected HH:mm."));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
         }
@@ -209,6 +213,8 @@ public class SharingController {
             return ResponseEntity.ok(workflow.setListingActive(equipmentId, false, auth.getName()));
         } catch (SecurityException e) {
             return ResponseEntity.status(403).body(Map.of("message", e.getMessage()));
+        } catch (java.time.format.DateTimeParseException e) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Invalid time format. Expected HH:mm."));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
         }
@@ -222,6 +228,8 @@ public class SharingController {
             return ResponseEntity.ok(workflow.setListingActive(equipmentId, active, auth.getName()));
         } catch (SecurityException e) {
             return ResponseEntity.status(403).body(Map.of("message", e.getMessage()));
+        } catch (java.time.format.DateTimeParseException e) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Invalid time format. Expected HH:mm."));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
         }
@@ -306,6 +314,8 @@ public class SharingController {
             return ResponseEntity.ok(workflow.decide(id, body.getOrDefault("action", ""), body.get("remarks"), start, end, auth.getName()));
         } catch (SecurityException e) {
             return ResponseEntity.status(403).body(Map.of("message", e.getMessage()));
+        } catch (java.time.format.DateTimeParseException e) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Invalid time format. Expected HH:mm."));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
         }
@@ -364,6 +374,8 @@ public class SharingController {
             return ResponseEntity.ok(workflow.revokeAgreement(id, body.get("reason"), auth.getName()));
         } catch (SecurityException e) {
             return ResponseEntity.status(403).body(Map.of("message", e.getMessage()));
+        } catch (java.time.format.DateTimeParseException e) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Invalid time format. Expected HH:mm."));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
         }
@@ -376,6 +388,8 @@ public class SharingController {
             return ResponseEntity.ok(workflow.revokeGrant(id, body.get("reason"), auth.getName()));
         } catch (SecurityException e) {
             return ResponseEntity.status(403).body(Map.of("message", e.getMessage()));
+        } catch (java.time.format.DateTimeParseException e) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Invalid time format. Expected HH:mm."));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
         }

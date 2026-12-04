@@ -1,7 +1,7 @@
 import { hasAnyRole, hasValidRoles } from './roleAccess.js'
 
 export const CHARGE_TYPES = Object.freeze(['INTERNAL', 'EXTERNAL', 'UNASSIGNED'])
-export const CHARGE_STATUSES = Object.freeze(['PENDING', 'INVOICED', 'PAID', 'WAIVED'])
+export const CHARGE_STATUSES = Object.freeze(['PENDING', 'INVOICED', 'PAID', 'CANCELLED'])
 export const INVOICE_TYPES = Object.freeze(['INTER_INSTITUTION', 'DEPARTMENT_CHARGEBACK'])
 export const INVOICE_STATUSES = Object.freeze(['DRAFT', 'ISSUED', 'PAID', 'CANCELLED'])
 export const BUDGET_STATUSES = Object.freeze(['OK', 'WARNING', 'EXCEEDED', 'NO_BUDGET'])
@@ -11,7 +11,9 @@ export function canViewCharges(roles) {
 }
 
 export function canViewMyCharges(roles) {
-  return hasValidRoles(roles)
+  if (!Array.isArray(roles) || roles.length === 0) return false
+  if (roles.includes('SYSTEM_ADMIN')) return false
+  return hasValidRoles(roles) || roles.includes('EXTERNAL_RESEARCHER')
 }
 
 export function canViewCostOverview(roles) {
@@ -83,6 +85,8 @@ export function getChargeStatusBadge(status) {
       return { label: 'Invoiced', className: 'status-badge-invoiced', color: 'var(--accent-ocean)', bg: 'var(--accent-ocean-light)' }
     case 'PAID':
       return { label: 'Paid', className: 'status-badge-paid', color: 'var(--status-active)', bg: 'var(--status-active-bg)' }
+    case 'CANCELLED':
+      return { label: 'Cancelled', className: 'status-badge-cancelled', color: 'var(--text-muted)', bg: 'var(--surface-secondary)' }
     case 'WAIVED':
       return { label: 'Waived', className: 'status-badge-waived', color: 'var(--text-muted)', bg: 'var(--surface-secondary)' }
     default:

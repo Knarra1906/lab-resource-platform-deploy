@@ -76,7 +76,8 @@ public class DashboardController {
             @RequestParam(defaultValue = "id,asc") String sort,
             Authentication authentication) {
         Long scopedInstId = resolveAndValidateInstitution(institutionId, authentication);
-        Pageable pageable = PageRequest.of(Math.max(0, page), Math.max(1, size), parseSort(sort));
+        int clampedSize = Math.min(100, Math.max(1, size));
+        Pageable pageable = PageRequest.of(Math.max(0, page), clampedSize, parseSort(sort));
         return ResponseEntity.ok(dashboardService.getEquipmentLifecycleAndRoi(scopedInstId, pageable));
     }
 
@@ -120,6 +121,9 @@ public class DashboardController {
         }
         String[] parts = sort.split(",");
         String prop = parts[0].trim();
+        if (!java.util.Set.of("id", "name", "category", "status", "purchaseDate", "purchaseCost", "hourlyRate", "createdAt").contains(prop)) {
+            prop = "id";
+        }
         Sort.Direction dir = parts.length > 1 && "desc".equalsIgnoreCase(parts[1].trim())
                 ? Sort.Direction.DESC
                 : Sort.Direction.ASC;

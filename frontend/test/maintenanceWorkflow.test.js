@@ -11,6 +11,7 @@ import {
   canCompleteCalibration,
   canCreateMaintenance,
   canScheduleCalibration,
+  canSubmitMaintenanceRequest,
   canViewWorkOrders,
   getCalibrationStatusBadge,
   getMaintenanceActionPlan,
@@ -144,4 +145,13 @@ test('canViewWorkOrders restricts work-orders tab access to technicians, manager
   assert.equal(canViewWorkOrders(roles.technician), true)
   assert.equal(canViewWorkOrders(roles.manager), true)
   assert.equal(canViewWorkOrders(roles.institution), true)
+})
+
+test('canSubmitMaintenanceRequest forbids SYSTEM_ADMIN and INSTITUTION_ADMIN', () => {
+  assert.equal(canSubmitMaintenanceRequest(roles.researcher), true)
+  assert.equal(canSubmitMaintenanceRequest(roles.technician), true)
+  assert.equal(canSubmitMaintenanceRequest(roles.manager), true)
+  assert.equal(canSubmitMaintenanceRequest(roles.head), true)
+  assert.equal(canSubmitMaintenanceRequest(roles.institution), false)
+  assert.equal(canSubmitMaintenanceRequest(roles.system), false)
 })

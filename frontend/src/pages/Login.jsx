@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
+import { API_BASE_URL } from '../api/axiosInstance'
 import { googleAuthorizationUrl, getOAuthCallbackResult, oauthFailureMessage } from '../access/oauthLogin.js'
 import { getLoginDestination } from '../access/homeAccess.js'
 import { validateLoginForm, mapLoginError } from '../access/loginValidation.js'
@@ -136,7 +137,7 @@ export default function Login() {
         </form>
 
         {googleOAuthEnabled && (
-          <a className="secondary-button google-login-button" href={googleAuthorizationUrl(import.meta.env.VITE_API_BASE_URL)}>
+          <a className="secondary-button google-login-button" href={googleAuthorizationUrl(API_BASE_URL)}>
             Continue with Google
           </a>
         )}

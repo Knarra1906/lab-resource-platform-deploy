@@ -128,7 +128,10 @@ public class UserController {
         User user = userService.findByEmail(authentication.getName())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
 
-        if (request.containsKey("departmentId")) {
+        boolean updateDepartment = request.containsKey("departmentId");
+        boolean updatePhone = request.containsKey("phoneNumber");
+
+        if (updateDepartment) {
             if (!resourceAccess.canAssignDepartment(user.getId(), authentication)) {
                 throw new ResponseStatusException(HttpStatus.FORBIDDEN,
                         "Department reassignment is restricted. Contact your institution administrator.");
@@ -136,10 +139,14 @@ public class UserController {
         }
 
         try {
-            Long departmentId = request.containsKey("departmentId") && request.get("departmentId") != null
+            Long departmentId = updateDepartment && request.get("departmentId") != null
+                    && !request.get("departmentId").toString().isBlank()
                     ? Long.valueOf(request.get("departmentId").toString())
                     : null;
-            User updated = userService.updateProfile(user.getId(), departmentId);
+            String phoneNumber = updatePhone && request.get("phoneNumber") != null
+                    ? request.get("phoneNumber").toString()
+                    : null;
+            User updated = userService.updateProfile(user.getId(), departmentId, updateDepartment, phoneNumber, updatePhone);
             return ResponseEntity.ok(userToMap(updated));
         } catch (IllegalArgumentException | IllegalStateException ex) {
             return ResponseEntity.badRequest().body(Map.of("message", ex.getMessage()));
@@ -172,10 +179,15 @@ public class UserController {
         }
 
         try {
-            Long departmentId = request.containsKey("departmentId") && request.get("departmentId") != null
+            boolean hasDepartment = request.containsKey("departmentId");
+            Long departmentId = hasDepartment && request.get("departmentId") != null && !request.get("departmentId").toString().isBlank()
                     ? Long.valueOf(request.get("departmentId").toString())
                     : null;
-            User updated = userService.updateProfile(id, departmentId);
+            boolean hasPhone = request.containsKey("phoneNumber");
+            String phoneNumber = hasPhone && request.get("phoneNumber") != null
+                    ? request.get("phoneNumber").toString()
+                    : null;
+            User updated = userService.updateProfile(id, departmentId, hasDepartment, phoneNumber, hasPhone);
             return ResponseEntity.ok(userToMap(updated));
         } catch (IllegalArgumentException | IllegalStateException ex) {
             return ResponseEntity.badRequest().body(Map.of("message", ex.getMessage()));
@@ -198,15 +210,15 @@ public class UserController {
             Authentication authentication) {
         try {
             User approved = userService.approveMembership(userId, authentication.getName());
-            return ResponseEntity.ok(Map.of(
-                    "id", approved.getId(),
-                    "email", approved.getEmail(),
-                    "fullName", approved.getFullName() != null ? approved.getFullName() : "",
-                    "institutionId", approved.getInstitutionId(),
-                    "requestedRole", approved.getRequestedRole() != null ? approved.getRequestedRole() : "",
-                    "membershipStatus", "APPROVED",
-                    "roles", userService.getRoleNames(approved.getId())
-            ));
+            java.util.Map<String, Object> body = new java.util.LinkedHashMap<>();
+            body.put("id", approved.getId());
+            body.put("email", approved.getEmail());
+            body.put("fullName", approved.getFullName() != null ? approved.getFullName() : "");
+            body.put("institutionId", approved.getInstitutionId());
+            body.put("requestedRole", approved.getRequestedRole() != null ? approved.getRequestedRole() : "");
+            body.put("membershipStatus", "APPROVED");
+            body.put("roles", userService.getRoleNames(approved.getId()));
+            return ResponseEntity.ok(body);
         } catch (IllegalArgumentException | IllegalStateException exception) {
             return ResponseEntity.badRequest()
                     .body(Map.of("message", exception.getMessage()));
@@ -222,13 +234,13 @@ public class UserController {
         try {
             String reason = body != null ? body.get("reason") : null;
             User rejected = userService.rejectMembership(userId, authentication.getName(), reason);
-            return ResponseEntity.ok(Map.of(
-                    "id", rejected.getId(),
-                    "email", rejected.getEmail(),
-                    "fullName", rejected.getFullName() != null ? rejected.getFullName() : "",
-                    "institutionId", rejected.getInstitutionId(),
-                    "membershipStatus", "REJECTED"
-            ));
+            java.util.Map<String, Object> resp = new java.util.LinkedHashMap<>();
+            resp.put("id", rejected.getId());
+            resp.put("email", rejected.getEmail());
+            resp.put("fullName", rejected.getFullName() != null ? rejected.getFullName() : "");
+            resp.put("institutionId", rejected.getInstitutionId());
+            resp.put("membershipStatus", "REJECTED");
+            return ResponseEntity.ok(resp);
         } catch (IllegalArgumentException | IllegalStateException exception) {
             return ResponseEntity.badRequest()
                     .body(Map.of("message", exception.getMessage()));

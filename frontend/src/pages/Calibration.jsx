@@ -48,6 +48,12 @@ export default function Calibration() {
   const [woPriority, setWoPriority] = useState('MEDIUM')
   const [woScheduledDate, setWoScheduledDate] = useState('')
   const [woSubmitting, setWoSubmitting] = useState(false)
+  const [woModalError, setWoModalError] = useState('')
+
+  function toLocalDateInput(date = new Date()) {
+    const pad = (n) => String(n).padStart(2, '0')
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+  }
 
   const fetchOverview = useCallback(async () => {
     if (isSysAdmin) return
@@ -114,21 +120,30 @@ export default function Calibration() {
   }
 
   function handleCreateWorkOrderClick(item) {
+    setWoModalError('')
     setCreatingWorkOrderFor(item)
     setWoPriority(item.calibrationState === 'EXPIRED' ? 'HIGH' : 'MEDIUM')
-    setWoScheduledDate(item.nextDueDate || new Date().toISOString().split('T')[0])
+    setWoScheduledDate(item.nextDueDate || toLocalDateInput())
   }
 
   async function handleConfirmCreateWorkOrder(e) {
     e.preventDefault()
     if (!creatingWorkOrderFor) return
 
+    const todayStr = toLocalDateInput()
+    if (woScheduledDate && woScheduledDate < todayStr) {
+      setWoModalError('Scheduled calibration date cannot be in the past.')
+      return
+    }
+
     setWoSubmitting(true)
+    setWoModalError('')
     setError('')
     try {
       await api.post('/api/maintenance/work-orders', {
         equipmentId: creatingWorkOrderFor.equipmentId,
         workOrderType: 'CALIBRATION',
+        type: 'CALIBRATION',
         priority: woPriority,
         title: `Calibration: ${creatingWorkOrderFor.equipmentName}`,
         description: `Scheduled calibration renewal for ${creatingWorkOrderFor.equipmentName} (${creatingWorkOrderFor.assetTag || ''}). Due date: ${creatingWorkOrderFor.nextDueDate || 'Immediate'}`,
@@ -140,7 +155,7 @@ export default function Calibration() {
       fetchReminders()
       fetchOverview()
     } catch (err) {
-      setError(err.response?.data?.message || 'Failed to create calibration work order.')
+      setWoModalError(err.response?.data?.message || 'Failed to create calibration work order.')
     } finally {
       setWoSubmitting(false)
     }
@@ -530,6 +545,11 @@ export default function Calibration() {
             <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">
               Schedule a calibration work order for <strong>{creatingWorkOrderFor.equipmentName}</strong> ({creatingWorkOrderFor.assetTag || 'No tag'}).
             </p>
+            {woModalError && (
+              <div className="module-alert mb-3" role="alert">
+                {woModalError}
+              </div>
+            )}
 
             <form onSubmit={handleConfirmCreateWorkOrder} className="space-y-4 text-sm">
               <div>

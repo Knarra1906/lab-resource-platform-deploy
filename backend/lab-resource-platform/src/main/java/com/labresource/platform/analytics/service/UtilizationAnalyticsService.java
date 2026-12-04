@@ -513,6 +513,7 @@ public class UtilizationAnalyticsService {
         for (Booking b : bookings) {
             LocalDateTime rawStart = toPlatformTime(b.getStartTime());
             LocalDateTime rawEnd = toPlatformTime(b.getEndTime());
+            if (rawStart == null || rawEnd == null) continue;
             LocalDateTime effectiveStart = rawStart.isBefore(window.start) ? window.start : rawStart;
             LocalDateTime effectiveEnd = rawEnd.isAfter(window.end) ? window.end : rawEnd;
             double durationHours = effectiveEnd.isAfter(effectiveStart)
@@ -834,7 +835,17 @@ public class UtilizationAnalyticsService {
             List<Utilization> matchingInHour = sessions.stream().filter(s -> {
                 LocalDateTime sStart = toPlatformTime(s.getStartTime());
                 LocalDateTime sEnd = s.getEndTime() != null ? toPlatformTime(s.getEndTime()) : LocalDateTime.now(platformZoneId);
-                return sStart != null && sEnd != null && sStart.getHour() <= hour && sEnd.getHour() >= hour;
+                if (sStart == null || sEnd == null || !sEnd.isAfter(sStart)) return false;
+                if (sStart.isBefore(window.start)) sStart = window.start;
+                if (sEnd.isAfter(window.end)) sEnd = window.end;
+                for (LocalDate d = sStart.toLocalDate(); !d.isAfter(sEnd.toLocalDate()); d = d.plusDays(1)) {
+                    LocalDateTime slotStart = d.atTime(hour, 0);
+                    LocalDateTime slotEnd = slotStart.plusHours(1);
+                    if (sStart.isBefore(slotEnd) && sEnd.isAfter(slotStart)) {
+                        return true;
+                    }
+                }
+                return false;
             }).toList();
             hourlyPeakConcurrency[h] = calculatePeakUtilizationConcurrency(matchingInHour);
         }
@@ -980,6 +991,8 @@ public class UtilizationAnalyticsService {
         }
 
         for (Booking b : bookings) {
+            String status = b.getStatus() != null ? b.getStatus().toUpperCase() : "";
+            if ("CANCELLED".equals(status) || "REJECTED".equals(status)) continue;
             LocalDateTime bStart = toPlatformTime(b.getStartTime());
             LocalDateTime bEnd = toPlatformTime(b.getEndTime());
             if (bStart == null || bEnd == null) continue;

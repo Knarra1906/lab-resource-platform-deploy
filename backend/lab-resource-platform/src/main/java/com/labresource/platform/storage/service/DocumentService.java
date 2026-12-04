@@ -199,9 +199,14 @@ public class DocumentService {
         boolean isPngMime = "image/png".equals(contentType);
         boolean isJpegMime = "image/jpeg".equals(contentType) || "image/jpg".equals(contentType);
 
-        if (!((isPdfExt || isPdfMime) || (isPngExt || isPngMime) || (isJpegExt || isJpegMime))) {
+        boolean validPdf = isPdfExt && (isPdfMime || contentType.isBlank());
+        boolean validPng = isPngExt && (isPngMime || contentType.isBlank());
+        boolean validJpeg = isJpegExt && (isJpegMime || contentType.isBlank());
+
+        if (!(validPdf || validPng || validJpeg)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Allowed file types are PDF, PNG, and JPEG. Received: " + (contentType.isBlank() ? filename : contentType));
+                    "Allowed file types are PDF, PNG, and JPEG with matching extension and content type. Received: "
+                            + (contentType.isBlank() ? filename : contentType));
         }
 
         // Verify magic byte content signature

@@ -13,6 +13,8 @@ import com.labresource.platform.auth.dto.PasswordResetRequest;
 import com.labresource.platform.auth.dto.PasswordResetConfirmRequest;
 import com.labresource.platform.auth.service.PasswordResetService;
 import com.labresource.platform.auth.service.PasswordResetDeliveryService;
+import com.labresource.platform.institution.repository.InstitutionRepository;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import java.util.HashMap;
 
@@ -27,6 +29,9 @@ public class AuthController {
 
     @Value("${app.password-reset.expose-token:false}")
     private boolean exposeResetToken;
+
+    @Autowired(required = false)
+    private InstitutionRepository institutionRepository;
 
     public AuthController(
             UserService userService,
@@ -55,6 +60,12 @@ public class AuthController {
                         "message", "Your institution membership request was rejected by the administrator."
                 ));
             }
+            if ("DEACTIVATED".equalsIgnoreCase(user.getMembershipStatus())) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of(
+                        "code", "MEMBERSHIP_DEACTIVATED",
+                        "message", "Your account has been deactivated by an administrator."
+                ));
+            }
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of(
                     "code", "MEMBERSHIP_PENDING",
                     "message", "Your institution membership is awaiting administrator approval."
@@ -62,6 +73,17 @@ public class AuthController {
         }
 
         var roles = userService.getRoleNames(user.getId());
+        if (institutionRepository != null && user.getInstitutionId() != null && !roles.contains("SYSTEM_ADMIN")) {
+            var instOpt = institutionRepository.findById(user.getInstitutionId());
+            if (instOpt.isPresent() && !"APPROVED".equalsIgnoreCase(instOpt.get().getStatus())) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of(
+                        "code", "INSTITUTION_NOT_APPROVED",
+                        "message", "Your institution is currently "
+                                + String.valueOf(instOpt.get().getStatus()).toLowerCase()
+                                + " and sign-in is disabled."
+                ));
+            }
+        }
         String token = jwtService.generateToken(user);
 
         Map<String, Object> response = new HashMap<>();

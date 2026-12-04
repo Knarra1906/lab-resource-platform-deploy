@@ -21,6 +21,7 @@ import { buildBookingPayload } from '../access/bookingDateTime.js'
 import SchedulingRecommendations from '../components/booking/SchedulingRecommendations.jsx'
 import PendingApprovalsQueue from '../components/booking/PendingApprovalsQueue.jsx'
 import WaitlistPanel from '../components/booking/WaitlistPanel.jsx'
+import ConfirmDialog from '../components/ConfirmDialog.jsx'
 
 const initialForm = {
   equipmentId: '',
@@ -78,6 +79,7 @@ export default function Bookings() {
   const [auditLogs, setAuditLogs] = useState([])
   const [auditLoading, setAuditLoading] = useState(false)
   const [auditError, setAuditError] = useState('')
+  const [confirmAction, setConfirmAction] = useState(null)
   const actionLock = useRef(false)
 
   useEffect(() => {
@@ -103,8 +105,11 @@ export default function Bookings() {
   const [recommendationsLoading, setRecommendationsLoading] = useState(false)
 
   const selectedEquipment = useMemo(
-    () => equipment.find((item) => String(item.id) === String(form.equipmentId)) || null,
-    [equipment, form.equipmentId]
+    () => equipment.find((item) => String(item.id) === String(form.equipmentId))
+      || (externalAgreement?.equipment && String(externalAgreement.equipment.id) === String(form.equipmentId)
+        ? externalAgreement.equipment
+        : null),
+    [equipment, form.equipmentId, externalAgreement]
   )
   const selectedEquipmentCapacity = useMemo(
     () => getEquipmentCapacity(selectedEquipment),
@@ -151,10 +156,14 @@ export default function Bookings() {
         setPendingCount(Array.isArray(pendingResp.data) ? pendingResp.data.length : 0)
       } catch {}
     }
-    try {
-      const waitlistResp = await api.get('/api/waitlist/my')
-      setWaitlistCount(Array.isArray(waitlistResp.data) ? waitlistResp.data.length : 0)
-    } catch {}
+    if (canRequestBooking(user?.roles)) {
+      try {
+        const waitlistResp = await api.get('/api/waitlist/my')
+        setWaitlistCount(Array.isArray(waitlistResp.data) ? waitlistResp.data.length : 0)
+      } catch {}
+    } else {
+      setWaitlistCount(0)
+    }
   }, [user?.roles])
 
   const handleSelectRecommendedSlot = (startIso, endIso) => {
@@ -231,10 +240,7 @@ export default function Bookings() {
     }
   }
 
-  async function handleCancelSeries(booking) {
-    if (!window.confirm(`Are you sure you want to cancel the entire recurring series for booking #${booking.id}?`)) {
-      return
-    }
+  async function executeCancelSeries(booking) {
     setActionInProgress(`${booking.id}:cancel-series`)
     setActionError('')
     try {
@@ -244,10 +250,14 @@ export default function Bookings() {
       setSuccess(res.data?.message || 'Recurring series cancelled.')
       await loadData()
     } catch (err) {
-      setActionError(err.response?.data?.message || 'Failed to cancel recurring series.')
+      setActionError(err.response?.data?.message || err.response?.data?.error || 'Failed to cancel recurring series.')
     } finally {
       setActionInProgress(null)
     }
+  }
+
+  function handleCancelSeries(booking) {
+    setConfirmAction({ booking, action: 'cancel-series' })
   }
 
   async function viewAudit(bookingId) {
@@ -351,6 +361,7 @@ export default function Bookings() {
 
     if (!user?.id) {
       setError('Your user ID is unavailable. Please sign in again.')
+      return
     }
 
     if (
@@ -363,11 +374,13 @@ export default function Bookings() {
       return
     }
 
-    const selectedEquipment = equipment.find(
+    const selectedItem = equipment.find(
       (item) => String(item.id) === form.equipmentId,
-    )
+    ) || (externalAgreement?.equipment && String(externalAgreement.equipment.id) === String(form.equipmentId)
+      ? externalAgreement.equipment
+      : null)
 
-    if (!selectedEquipment) {
+    if (!selectedItem) {
       setError('Select a valid equipment item.')
       return
     }
@@ -412,9 +425,9 @@ export default function Bookings() {
     }
 
     if (
-      selectedEquipment.status &&
+      selectedItem.status &&
       !['AVAILABLE', 'BOOKED'].includes(
-        String(selectedEquipment.status).toUpperCase(),
+        String(selectedItem.status).toUpperCase(),
       )
     ) {
       setError(
@@ -490,6 +503,14 @@ export default function Bookings() {
     } finally {
       setSubmitting(false)
     }
+  }
+
+  function requestBookingAction(booking, action) {
+    if (['cancel', 'approve', 'reject', 'no-show'].includes(action)) {
+      setConfirmAction({ booking, action })
+      return
+    }
+    void handleBookingAction(booking, action)
   }
 
   async function handleBookingAction(booking, action) {
@@ -611,16 +632,18 @@ export default function Bookings() {
           </button>
         )}
 
-        <button
-          type="button"
-          className={`booking-tab-btn btn ${activeTab === 'waitlist' ? 'booking-tab-btn-active btn-primary' : 'btn-secondary'}`}
-          onClick={() => setActiveTab('waitlist')}
-        >
-          📋 My Waitlist {waitlistCount > 0 ? `(${waitlistCount})` : ''}
-        </button>
+        {canRequestBooking(user?.roles) && (
+          <button
+            type="button"
+            className={`booking-tab-btn btn ${activeTab === 'waitlist' ? 'booking-tab-btn-active btn-primary' : 'btn-secondary'}`}
+            onClick={() => setActiveTab('waitlist')}
+          >
+            📋 My Waitlist {waitlistCount > 0 ? `(${waitlistCount})` : ''}
+          </button>
+        )}
       </div>
 
-      {activeTab === 'approvals' && (
+      {activeTab === 'approvals' && canApproveBookings(user?.roles) && (
         <PendingApprovalsQueue
           equipmentList={equipment}
           onBookingProcessed={() => {
@@ -630,13 +653,14 @@ export default function Bookings() {
         />
       )}
 
-      {activeTab === 'waitlist' && (
+      {activeTab === 'waitlist' && canRequestBooking(user?.roles) && (
         <WaitlistPanel
           equipmentList={equipment}
           onWaitlistConverted={() => {
             loadData()
             loadCounts()
           }}
+          onWaitlistChanged={loadCounts}
         />
       )}
 
@@ -695,6 +719,12 @@ export default function Bookings() {
                 disabled={submitting || loading || Boolean(externalAgreement)}
               >
                 <option value="">Select equipment</option>
+                {externalAgreement?.equipment
+                  && !equipment.some((item) => String(item.id) === String(externalAgreement.equipment.id)) && (
+                  <option value={externalAgreement.equipment.id}>
+                    {externalAgreement.equipment.name || `Equipment #${externalAgreement.equipment.id}`} (Shared Agreement)
+                  </option>
+                )}
 
                 {equipment.map((item) => {
                   const status = String(
@@ -729,16 +759,20 @@ export default function Bookings() {
                       {selectedEquipmentCapacity.label}
                     </span>
                   </div>
-                  {slotAvailability && (
+                  {slotAvailability && (() => {
+                    const slotCap = slotAvailability.capacity ?? slotAvailability.totalUnits ?? 0
+                    const slotFree = slotAvailability.remainingUnits ?? 0
+                    return (
                     <div style={{ marginTop: '8px', paddingTop: '6px', borderTop: '1px solid var(--border)', fontSize: '12.5px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '6px' }}>
                       <span style={{ fontWeight: 600 }}>Selected Slot Availability:</span>
                       <span style={{ color: slotAvailability.available ? 'var(--status-active, #15803d)' : 'var(--status-danger, #be123c)', fontWeight: 600 }}>
                         {slotAvailability.available
-                          ? `✓ Available (${slotAvailability.remainingUnits} of ${slotAvailability.totalUnits} unit${slotAvailability.totalUnits === 1 ? '' : 's'} free)`
-                          : `✕ Conflict: 0 of ${slotAvailability.totalUnits} unit${slotAvailability.totalUnits === 1 ? '' : 's'} free`}
+                          ? `✓ Available (${slotFree} of ${slotCap} unit${slotCap === 1 ? '' : 's'} free)`
+                          : `✕ Conflict: 0 of ${slotCap} unit${slotCap === 1 ? '' : 's'} free`}
                       </span>
                     </div>
-                  )}
+                    )
+                  })()}
                 </div>
               )}
             </div>
@@ -1071,16 +1105,16 @@ export default function Bookings() {
                       <td>
                         {actions.includes('cancel') && (
                           <>
-                            <button type="button" className="secondary-button" disabled={Boolean(actionInProgress)} onClick={() => handleBookingAction(booking, 'cancel')}>
+                            <button type="button" className="secondary-button" disabled={Boolean(actionInProgress)} onClick={() => requestBookingAction(booking, 'cancel')}>
                               {pendingAction && actionInProgress.endsWith(':cancel') ? 'Cancelling…' : 'Cancel'}
                             </button>
-                            {booking.purpose?.includes('Recurring') && (
+                            {(booking.purpose?.includes('[SERIES:') || booking.purpose?.includes('Recurring')) && (
                               <>
                                 {' '}
                                 <button
                                   type="button"
                                   className="secondary-button"
-                                  style={{ color: '#ef4444' }}
+                                  style={{ color: 'var(--status-danger)' }}
                                   disabled={Boolean(actionInProgress)}
                                   onClick={() => handleCancelSeries(booking)}
                                 >
@@ -1091,27 +1125,27 @@ export default function Bookings() {
                           </>
                         )}
                         {actions.includes('check-in') && (
-                          <button type="button" className="secondary-button" disabled={Boolean(actionInProgress) || !checkIn.eligible} title={checkIn.reason || undefined} onClick={() => handleBookingAction(booking, 'check-in')}>
+                          <button type="button" className="secondary-button" disabled={Boolean(actionInProgress) || !checkIn.eligible} title={checkIn.reason || undefined} onClick={() => requestBookingAction(booking, 'check-in')}>
                             {pendingAction && actionInProgress.endsWith(':check-in') ? 'Checking in…' : 'Check In'}
                           </button>
                         )}
                         {actions.includes('check-out') && (
-                          <button type="button" className="secondary-button" disabled={Boolean(actionInProgress)} onClick={() => handleBookingAction(booking, 'check-out')}>
+                          <button type="button" className="secondary-button" disabled={Boolean(actionInProgress)} onClick={() => requestBookingAction(booking, 'check-out')}>
                             {pendingAction && actionInProgress.endsWith(':check-out') ? 'Checking out…' : 'Check Out'}
                           </button>
                         )}
                         {actions.includes('approve') && (
                           <>
-                            <button type="button" className="secondary-button" disabled={Boolean(actionInProgress)} onClick={() => handleBookingAction(booking, 'approve')}>
+                            <button type="button" className="secondary-button" disabled={Boolean(actionInProgress)} onClick={() => requestBookingAction(booking, 'approve')}>
                               {pendingAction && actionInProgress.endsWith(':approve') ? 'Approving…' : 'Approve'}
                             </button>{' '}
-                            <button type="button" className="secondary-button" disabled={Boolean(actionInProgress)} onClick={() => handleBookingAction(booking, 'reject')}>
+                            <button type="button" className="secondary-button" disabled={Boolean(actionInProgress)} onClick={() => requestBookingAction(booking, 'reject')}>
                               {pendingAction && actionInProgress.endsWith(':reject') ? 'Rejecting…' : 'Reject'}
                             </button>
                           </>
                         )}
                         {actions.includes('no-show') && (
-                          <button type="button" className="secondary-button" disabled={Boolean(actionInProgress)} onClick={() => handleBookingAction(booking, 'no-show')}>
+                          <button type="button" className="secondary-button" disabled={Boolean(actionInProgress)} onClick={() => requestBookingAction(booking, 'no-show')}>
                             {pendingAction && actionInProgress.endsWith(':no-show') ? 'Updating…' : 'Mark no show'}
                           </button>
                         )}
@@ -1175,6 +1209,35 @@ export default function Bookings() {
         </section>
       )}
         </>
+      )}
+
+      {confirmAction && (
+        <ConfirmDialog
+          open={Boolean(confirmAction)}
+          title={
+            confirmAction.action === 'cancel-series'
+              ? 'Cancel Recurring Series'
+              : `Confirm ${confirmAction.action === 'no-show' ? 'No Show' : confirmAction.action.replaceAll('-', ' ').replace(/\b\w/g, (c) => c.toUpperCase())}`
+          }
+          message={
+            confirmAction.action === 'cancel-series'
+              ? `Are you sure you want to cancel the entire recurring series for booking #${confirmAction.booking.id}?`
+              : `Are you sure you want to ${confirmAction.action.replaceAll('-', ' ')} booking #${confirmAction.booking.id}?`
+          }
+          confirmText={actionInProgress ? 'Processing…' : 'Confirm'}
+          cancelText="Back"
+          variant={confirmAction.action === 'approve' ? 'primary' : 'danger'}
+          onCancel={() => !actionInProgress && setConfirmAction(null)}
+          onConfirm={async () => {
+            const { booking, action } = confirmAction
+            setConfirmAction(null)
+            if (action === 'cancel-series') {
+              await executeCancelSeries(booking)
+            } else {
+              await handleBookingAction(booking, action)
+            }
+          }}
+        />
       )}
     </div>
   )

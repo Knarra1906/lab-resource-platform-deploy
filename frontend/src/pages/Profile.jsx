@@ -32,6 +32,12 @@ export default function Profile() {
   const [deptMessage, setDeptMessage] = useState('')
   const [deptError, setDeptError] = useState('')
 
+  const [savedPhoneNumber, setSavedPhoneNumber] = useState(user?.phoneNumber || '')
+  const [phoneInput, setPhoneInput] = useState(user?.phoneNumber || '')
+  const [updatingPhone, setUpdatingPhone] = useState(false)
+  const [phoneMessage, setPhoneMessage] = useState('')
+  const [phoneError, setPhoneError] = useState('')
+
   useEffect(() => {
     let active = true
     if (user?.institutionId) {
@@ -53,11 +59,38 @@ export default function Profile() {
           const fetchedId = data.departmentId != null ? String(data.departmentId) : ''
           setSavedDepartmentId(fetchedId)
           setSelectedDepartmentId(fetchedId)
+          const fetchedPhone = data.phoneNumber || ''
+          setSavedPhoneNumber(fetchedPhone)
+          setPhoneInput(fetchedPhone)
         }
       })
       .catch(() => {})
     return () => { active = false }
   }, [user?.institutionId])
+
+  async function handlePhoneUpdate(e) {
+    e.preventDefault()
+    if (updatingPhone) return
+    const trimmed = phoneInput.trim()
+    if (trimmed.length > 30) {
+      setPhoneError('Phone number must be 30 characters or fewer.')
+      return
+    }
+    setUpdatingPhone(true)
+    setPhoneMessage('')
+    setPhoneError('')
+    try {
+      const { data } = await api.patch('/api/users/me', { phoneNumber: trimmed || null })
+      const confirmedPhone = data?.phoneNumber || ''
+      setSavedPhoneNumber(confirmedPhone)
+      setPhoneInput(confirmedPhone)
+      setPhoneMessage(confirmedPhone ? 'Phone number saved successfully.' : 'Phone number cleared.')
+    } catch (err) {
+      setPhoneError(err.response?.data?.message || 'Failed to update phone number.')
+    } finally {
+      setUpdatingPhone(false)
+    }
+  }
 
   function handleDepartmentChange(e) {
     setSelectedDepartmentId(e.target.value)
@@ -131,6 +164,7 @@ export default function Profile() {
         <dl className="profile-details">
           <div><dt>Full Name</dt><dd>{user?.fullName || profile.email.split('@')[0]}</dd></div>
           <div><dt>Email</dt><dd>{profile.email}</dd></div>
+          <div><dt>Phone Number</dt><dd>{savedPhoneNumber || 'Not provided'}</dd></div>
           <div><dt>User ID</dt><dd>#{profile.userId}</dd></div>
           <div>
             <dt>Institution</dt>
@@ -205,6 +239,50 @@ export default function Profile() {
           </div>
         ) : null}
 
+        <form onSubmit={handlePhoneUpdate} style={{ marginTop: '1rem', marginBottom: '1rem' }}>
+          <div className="form-field">
+            <label htmlFor="profile-phone-input">Phone Number (optional, enables SMS alerts)</label>
+            <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', marginTop: '0.25rem', flexWrap: 'wrap' }}>
+              <input
+                id="profile-phone-input"
+                type="tel"
+                maxLength={30}
+                placeholder="+91 9876543210"
+                value={phoneInput}
+                onChange={(e) => {
+                  setPhoneInput(e.target.value)
+                  setPhoneMessage('')
+                  setPhoneError('')
+                }}
+                disabled={updatingPhone}
+              />
+              <button
+                className="button button-primary"
+                type="submit"
+                disabled={updatingPhone || phoneInput.trim() === savedPhoneNumber}
+              >
+                {updatingPhone ? 'Saving…' : 'Save phone'}
+              </button>
+              {phoneInput.trim() !== savedPhoneNumber && (
+                <button
+                  className="button button-secondary"
+                  type="button"
+                  onClick={() => {
+                    setPhoneInput(savedPhoneNumber)
+                    setPhoneMessage('')
+                    setPhoneError('')
+                  }}
+                  disabled={updatingPhone}
+                >
+                  Cancel
+                </button>
+              )}
+            </div>
+          </div>
+          {phoneMessage && <p className="auth-success" role="status" style={{ marginTop: '0.5rem' }}>{phoneMessage}</p>}
+          {phoneError && <p className="module-alert" role="alert" style={{ marginTop: '0.5rem' }}>{phoneError}</p>}
+        </form>
+
         <Link to="/password-reset" className="button button-secondary">Reset password</Link>
       </section>
 
@@ -242,6 +320,7 @@ function InstitutionDepartmentManagement({ institutionId, onDepartmentChange }) 
   const [editingName, setEditingName] = useState('')
   const [savingEdit, setSavingEdit] = useState(false)
   const [deletingId, setDeletingId] = useState(null)
+  const [pendingDeleteDept, setPendingDeleteDept] = useState(null)
 
   function loadDepartments() {
     setLoading(true)
@@ -346,11 +425,20 @@ function InstitutionDepartmentManagement({ institutionId, onDepartmentChange }) 
     }
   }
 
-  async function handleDelete(dept) {
-    if (!window.confirm(`Are you sure you want to delete department "${dept.name}"? Any users and equipment currently in this department will have their department assignment cleared safely.`)) {
-      return
-    }
+  function requestDelete(dept) {
+    setError('')
+    setSuccess('')
+    setPendingDeleteDept(dept)
+  }
 
+  function closeDeleteModal() {
+    if (deletingId != null) return
+    setPendingDeleteDept(null)
+  }
+
+  async function confirmDeleteDepartment() {
+    if (!pendingDeleteDept) return
+    const dept = pendingDeleteDept
     setDeletingId(dept.id)
     setError('')
     setSuccess('')
@@ -364,15 +452,27 @@ function InstitutionDepartmentManagement({ institutionId, onDepartmentChange }) 
       setError(err.response?.data?.message || 'Failed to delete department.')
     } finally {
       setDeletingId(null)
+      setPendingDeleteDept(null)
     }
   }
+
+  useEffect(() => {
+    if (!pendingDeleteDept) return undefined
+    function handleKeyDown(e) {
+      if (e.key === 'Escape' && deletingId == null) {
+        setPendingDeleteDept(null)
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [pendingDeleteDept, deletingId])
 
   return (
     <section className="booking-form-card" aria-labelledby="dept-management-title" style={{ marginTop: '1.5rem' }}>
       <div className="module-section-title">
         <div>
           <h2 id="dept-management-title">Department Management</h2>
-          <p>Create and manage departments for your institution. Assigned users and equipment remain safe if unlinked.</p>
+          <p>Create, rename, or remove unused departments for your institution. Departments with assigned users, equipment, or budgets cannot be deleted.</p>
         </div>
         <button
           type="button"
@@ -472,9 +572,8 @@ function InstitutionDepartmentManagement({ institutionId, onDepartmentChange }) 
                         </button>
                         <button
                           type="button"
-                          className="secondary-button"
-                          style={{ borderColor: '#ef4444', color: '#dc2626' }}
-                          onClick={() => handleDelete(dept)}
+                          className="btn btn-danger"
+                          onClick={() => requestDelete(dept)}
                           disabled={deletingId === dept.id}
                         >
                           {deletingId === dept.id ? 'Deleting…' : 'Delete'}
@@ -488,6 +587,50 @@ function InstitutionDepartmentManagement({ institutionId, onDepartmentChange }) 
           </table>
         </div>
       )}
+
+      {pendingDeleteDept && (
+        <div
+          className="modal-backdrop"
+          onClick={closeDeleteModal}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="delete-dept-modal-title"
+        >
+          <div
+            className="modal-card"
+            onClick={(e) => e.stopPropagation()}
+            style={{ width: '100%', maxWidth: 460, padding: '24px' }}
+          >
+            <h3 id="delete-dept-modal-title" style={{ margin: '0 0 8px', fontSize: '1.15rem', color: 'var(--text)' }}>
+              Delete Department
+            </h3>
+            <p style={{ margin: '0 0 12px', color: 'var(--text)', fontSize: '0.92rem', lineHeight: 1.5 }}>
+              Are you sure you want to delete <strong>{pendingDeleteDept.name}</strong>? This action cannot be undone.
+            </p>
+            <p style={{ margin: '0 0 20px', color: 'var(--text-muted)', fontSize: '0.84rem', lineHeight: 1.45 }}>
+              If users, equipment items, or fiscal budgets are still assigned to this department, deletion will be blocked until they are reassigned.
+            </p>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
+              <button
+                type="button"
+                className="secondary-button"
+                onClick={closeDeleteModal}
+                disabled={deletingId != null}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="btn btn-danger"
+                onClick={confirmDeleteDepartment}
+                disabled={deletingId != null}
+              >
+                {deletingId === pendingDeleteDept.id ? 'Deleting…' : 'Confirm Delete'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   )
 }
@@ -498,6 +641,8 @@ function PendingMemberships() {
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
   const [processingId, setProcessingId] = useState(null)
+  const [rejectModal, setRejectModal] = useState(null)
+  const [rejectReason, setRejectReason] = useState('')
 
   function loadPending() {
     setLoading(true)
@@ -545,11 +690,17 @@ function PendingMemberships() {
     }
   }
 
-  async function reject(userId) {
+  function reject(userId) {
     if (processingId != null) return
-    const reason = window.prompt('Please enter the reason for rejecting this membership request:', 'Registration details could not be verified')
-    if (reason === null) return // User cancelled prompt
+    setRejectModal(userId)
+    setRejectReason('Registration details could not be verified')
+  }
 
+  async function submitReject(e) {
+    e.preventDefault()
+    if (!rejectModal || processingId != null) return
+    const userId = rejectModal
+    const reason = rejectReason.trim() || 'Registration details could not be verified'
     setProcessingId(userId)
     setError('')
     setSuccess('')
@@ -557,6 +708,7 @@ function PendingMemberships() {
       await api.patch(`/api/users/${encodeURIComponent(userId)}/membership/reject`, { reason })
       setMemberships((current) => current.filter((member) => member.id !== userId))
       setSuccess('Membership request rejected.')
+      setRejectModal(null)
     } catch (requestError) {
       setError(membershipApprovalError(requestError))
     } finally {
@@ -673,6 +825,35 @@ function PendingMemberships() {
           ))}
         </div>
       )}
+
+      {rejectModal && (
+        <div className="modal-backdrop" onClick={() => setRejectModal(null)}>
+          <div className="modal-card" style={{ maxWidth: 440, width: '100%', padding: 24 }} onClick={(e) => e.stopPropagation()}>
+            <h3 style={{ margin: '0 0 8px', fontSize: '1.1rem', fontWeight: 700 }}>Reject Membership Request</h3>
+            <p style={{ margin: '0 0 12px', fontSize: '0.875rem', color: 'var(--text-muted)' }}>
+              Provide a reason for rejecting this membership request.
+            </p>
+            <form onSubmit={submitReject} className="booking-form">
+              <div className="form-field">
+                <label htmlFor="reject-membership-reason">Rejection Reason *</label>
+                <textarea
+                  id="reject-membership-reason"
+                  rows={3}
+                  required
+                  value={rejectReason}
+                  onChange={(e) => setRejectReason(e.target.value)}
+                />
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 14 }}>
+                <button type="button" className="secondary-button" onClick={() => setRejectModal(null)}>Cancel</button>
+                <button type="submit" className="button button-primary" style={{ background: 'var(--status-danger)', borderColor: 'var(--status-danger)' }} disabled={processingId != null}>
+                  {processingId != null ? 'Rejecting…' : 'Confirm Rejection'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </section>
   )
 }
@@ -683,6 +864,8 @@ function PendingInstitutionRegistrations() {
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
   const [processingId, setProcessingId] = useState(null)
+  const [rejectModalId, setRejectModalId] = useState(null)
+  const [rejectReason, setRejectReason] = useState('')
 
   function loadPendingInstitutions() {
     setLoading(true)
@@ -730,11 +913,17 @@ function PendingInstitutionRegistrations() {
     }
   }
 
-  async function handleReject(id) {
+  function handleReject(id) {
     if (processingId != null) return
-    const reason = window.prompt('Please enter the reason for rejecting this institution registration:', 'Institutional credentials could not be verified')
-    if (reason === null) return
+    setRejectModalId(id)
+    setRejectReason('Institutional credentials could not be verified')
+  }
 
+  async function submitRejectInstitution(e) {
+    e.preventDefault()
+    if (!rejectModalId || processingId != null) return
+    const id = rejectModalId
+    const reason = rejectReason.trim() || 'Institutional credentials could not be verified'
     setProcessingId(id)
     setError('')
     setSuccess('')
@@ -742,6 +931,7 @@ function PendingInstitutionRegistrations() {
       await api.patch(`/api/institutions/${id}/reject`, { reason })
       setInstitutions((prev) => prev.filter((inst) => inst.id !== id))
       setSuccess(`Institution #${id} registration rejected.`)
+      setRejectModalId(null)
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to reject institution.')
     } finally {
@@ -854,6 +1044,35 @@ function PendingInstitutionRegistrations() {
           ))}
         </div>
       )}
+
+      {rejectModalId && (
+        <div className="modal-backdrop" onClick={() => setRejectModalId(null)}>
+          <div className="modal-card" style={{ maxWidth: 440, width: '100%', padding: 24 }} onClick={(e) => e.stopPropagation()}>
+            <h3 style={{ margin: '0 0 8px', fontSize: '1.1rem', fontWeight: 700 }}>Reject Institution Registration</h3>
+            <p style={{ margin: '0 0 12px', fontSize: '0.875rem', color: 'var(--text-muted)' }}>
+              Provide a reason for rejecting this institution application.
+            </p>
+            <form onSubmit={submitRejectInstitution} className="booking-form">
+              <div className="form-field">
+                <label htmlFor="reject-inst-reason">Rejection Reason *</label>
+                <textarea
+                  id="reject-inst-reason"
+                  rows={3}
+                  required
+                  value={rejectReason}
+                  onChange={(e) => setRejectReason(e.target.value)}
+                />
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 14 }}>
+                <button type="button" className="secondary-button" onClick={() => setRejectModalId(null)}>Cancel</button>
+                <button type="submit" className="button button-primary" style={{ background: 'var(--status-danger)', borderColor: 'var(--status-danger)' }} disabled={processingId != null}>
+                  {processingId != null ? 'Rejecting…' : 'Confirm Rejection'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </section>
   )
 }
@@ -864,6 +1083,8 @@ function PendingSystemAdminApplications() {
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
   const [processingId, setProcessingId] = useState(null)
+  const [rejectModalId, setRejectModalId] = useState(null)
+  const [rejectReason, setRejectReason] = useState('')
 
   function loadApplicants() {
     setLoading(true)
@@ -911,11 +1132,17 @@ function PendingSystemAdminApplications() {
     }
   }
 
-  async function handleReject(userId) {
+  function handleReject(userId) {
     if (processingId != null) return
-    const reason = window.prompt('Please enter the reason for rejecting this System Administrator application:', 'Platform administrator verification failed')
-    if (reason === null) return
+    setRejectModalId(userId)
+    setRejectReason('Platform administrator verification failed')
+  }
 
+  async function submitRejectSysAdmin(e) {
+    e.preventDefault()
+    if (!rejectModalId || processingId != null) return
+    const userId = rejectModalId
+    const reason = rejectReason.trim() || 'Platform administrator verification failed'
     setProcessingId(userId)
     setError('')
     setSuccess('')
@@ -923,6 +1150,7 @@ function PendingSystemAdminApplications() {
       await api.patch(`/api/users/${userId}/system-admin/reject`, { reason })
       setApplicants((prev) => prev.filter((a) => a.id !== userId))
       setSuccess(`System Administrator application #${userId} rejected.`)
+      setRejectModalId(null)
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to reject System Administrator.')
     } finally {
@@ -1029,6 +1257,35 @@ function PendingSystemAdminApplications() {
               </div>
             </article>
           ))}
+        </div>
+      )}
+
+      {rejectModalId && (
+        <div className="modal-backdrop" onClick={() => setRejectModalId(null)}>
+          <div className="modal-card" style={{ maxWidth: 440, width: '100%', padding: 24 }} onClick={(e) => e.stopPropagation()}>
+            <h3 style={{ margin: '0 0 8px', fontSize: '1.1rem', fontWeight: 700 }}>Reject System Admin Application</h3>
+            <p style={{ margin: '0 0 12px', fontSize: '0.875rem', color: 'var(--text-muted)' }}>
+              Provide a reason for rejecting this System Administrator application.
+            </p>
+            <form onSubmit={submitRejectSysAdmin} className="booking-form">
+              <div className="form-field">
+                <label htmlFor="reject-sysadmin-reason">Rejection Reason *</label>
+                <textarea
+                  id="reject-sysadmin-reason"
+                  rows={3}
+                  required
+                  value={rejectReason}
+                  onChange={(e) => setRejectReason(e.target.value)}
+                />
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 14 }}>
+                <button type="button" className="secondary-button" onClick={() => setRejectModalId(null)}>Cancel</button>
+                <button type="submit" className="button button-primary" style={{ background: 'var(--status-danger)', borderColor: 'var(--status-danger)' }} disabled={processingId != null}>
+                  {processingId != null ? 'Rejecting…' : 'Confirm Rejection'}
+                </button>
+              </div>
+            </form>
+          </div>
         </div>
       )}
     </section>

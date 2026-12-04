@@ -351,7 +351,9 @@ public class InvoiceService {
     public Page<InvoiceDTO> getIssuedInvoices(Long institutionId, InvoiceStatus status, LocalDate startDate, LocalDate endDate, Pageable pageable) {
         Specification<Invoice> spec = (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
-            predicates.add(cb.equal(root.get("institutionId"), institutionId));
+            if (institutionId != null) {
+                predicates.add(cb.equal(root.get("institutionId"), institutionId));
+            }
             if (status != null) {
                 predicates.add(cb.equal(root.get("status"), status));
             }
@@ -374,7 +376,8 @@ public class InvoiceService {
             List<Predicate> predicates = new ArrayList<>();
             if (recipientDepartmentId != null) {
                 predicates.add(cb.equal(root.get("recipientDepartmentId"), recipientDepartmentId));
-            } else if (recipientInstitutionId != null) {
+            }
+            if (recipientInstitutionId != null) {
                 predicates.add(cb.equal(root.get("recipientInstitutionId"), recipientInstitutionId));
             }
             if (status != null) {
@@ -395,11 +398,17 @@ public class InvoiceService {
 
     @Transactional(readOnly = true)
     public InvoiceDetailDTO getInvoiceDetail(Long invoiceId, Long actorInstitutionId, Long actorDepartmentId) {
+        return getInvoiceDetail(invoiceId, actorInstitutionId, actorDepartmentId, false);
+    }
+
+    @Transactional(readOnly = true)
+    public InvoiceDetailDTO getInvoiceDetail(Long invoiceId, Long actorInstitutionId, Long actorDepartmentId, boolean isSystemAdmin) {
         Invoice invoice = invoiceRepository.findById(invoiceId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Invoice not found."));
 
-        boolean canAccess = invoice.getInstitutionId().equals(actorInstitutionId)
-                || (invoice.getRecipientInstitutionId() != null && invoice.getRecipientInstitutionId().equals(actorInstitutionId))
+        boolean canAccess = isSystemAdmin
+                || (actorInstitutionId != null && invoice.getInstitutionId().equals(actorInstitutionId))
+                || (actorInstitutionId != null && invoice.getRecipientInstitutionId() != null && invoice.getRecipientInstitutionId().equals(actorInstitutionId))
                 || (actorDepartmentId != null && invoice.getRecipientDepartmentId() != null && invoice.getRecipientDepartmentId().equals(actorDepartmentId));
 
         if (!canAccess) {
@@ -440,13 +449,15 @@ public class InvoiceService {
     public InvoiceDTO mapToDTO(Invoice invoice) {
         if (invoice == null) return null;
 
-        Institution issuer = institutionRepository.findById(invoice.getInstitutionId()).orElse(null);
+        Institution issuer = invoice.getInstitutionId() != null
+                ? institutionRepository.findById(invoice.getInstitutionId()).orElse(null) : null;
         Institution recipientInst = invoice.getRecipientInstitutionId() != null
                 ? institutionRepository.findById(invoice.getRecipientInstitutionId()).orElse(null) : null;
         Department recipientDept = invoice.getRecipientDepartmentId() != null
                 ? departmentRepository.findById(invoice.getRecipientDepartmentId()).orElse(null) : null;
 
-        List<UsageCharge> charges = usageChargeRepository.findByInvoiceId(invoice.getId());
+        List<UsageCharge> charges = invoice.getId() != null
+                ? usageChargeRepository.findByInvoiceId(invoice.getId()) : List.of();
 
         return InvoiceDTO.builder()
                 .id(invoice.getId())

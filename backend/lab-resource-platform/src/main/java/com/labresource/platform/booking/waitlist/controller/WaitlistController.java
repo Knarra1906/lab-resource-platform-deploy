@@ -38,7 +38,7 @@ public class WaitlistController {
     }
 
     @PostMapping("/api/waitlist")
-    @PreAuthorize("@resourceAccess.hasAnyRole(authentication, 'RESEARCHER_STUDENT', 'LAB_TECHNICIAN', 'LAB_MANAGER', 'DEPARTMENT_HEAD', 'INSTITUTION_ADMIN', 'SYSTEM_ADMIN')")
+    @PreAuthorize("@resourceAccess.hasAnyRole(authentication, 'RESEARCHER_STUDENT', 'DEPARTMENT_HEAD') and @resourceAccess.canAccessEquipment(#request.equipmentId, authentication)")
     public ResponseEntity<?> joinWaitlist(@RequestBody WaitlistRequest request, Authentication auth) {
         try {
             Long userId = resourceAccess.currentUserId(auth);
@@ -50,20 +50,20 @@ public class WaitlistController {
     }
 
     @GetMapping("/api/waitlist/my")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasAnyRole('RESEARCHER_STUDENT', 'DEPARTMENT_HEAD') and @resourceAccess.isApprovedUser(authentication)")
     public ResponseEntity<List<WaitlistEntry>> getMyWaitlist(Authentication auth) {
         Long userId = resourceAccess.currentUserId(auth);
         return ResponseEntity.ok(waitlistService.getMyWaitlist(userId));
     }
 
     @GetMapping("/api/waitlist/equipment/{equipmentId}")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("@resourceAccess.canAccessEquipment(#equipmentId, authentication)")
     public ResponseEntity<List<WaitlistEntry>> getEquipmentWaitlist(@PathVariable Long equipmentId) {
         return ResponseEntity.ok(waitlistService.getEquipmentWaitlist(equipmentId));
     }
 
     @DeleteMapping("/api/waitlist/{id}")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("@resourceAccess.isApprovedUser(authentication)")
     public ResponseEntity<?> cancelWaitlist(@PathVariable Long id, Authentication auth) {
         try {
             Long userId = resourceAccess.currentUserId(auth);
@@ -76,7 +76,7 @@ public class WaitlistController {
     }
 
     @PostMapping("/api/waitlist/{id}/convert")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("@resourceAccess.hasAnyRole(authentication, 'RESEARCHER_STUDENT', 'DEPARTMENT_HEAD') and @resourceAccess.isApprovedUser(authentication)")
     public ResponseEntity<?> convertWaitlistToBooking(@PathVariable Long id, Authentication auth) {
         try {
             Long userId = resourceAccess.currentUserId(auth);
@@ -88,7 +88,7 @@ public class WaitlistController {
     }
 
     @PostMapping("/api/waitlist/{id}/claim")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("@resourceAccess.hasAnyRole(authentication, 'RESEARCHER_STUDENT', 'DEPARTMENT_HEAD') and @resourceAccess.isApprovedUser(authentication)")
     public ResponseEntity<?> claimWaitlist(
             @PathVariable Long id,
             @RequestBody(required = false) Map<String, String> body,
@@ -107,7 +107,7 @@ public class WaitlistController {
     }
 
     @PostMapping("/api/waitlist/{id}/decline")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("@resourceAccess.hasAnyRole(authentication, 'RESEARCHER_STUDENT', 'DEPARTMENT_HEAD') and @resourceAccess.isApprovedUser(authentication)")
     public ResponseEntity<?> declineWaitlist(@PathVariable Long id, Authentication auth) {
         try {
             Long userId = resourceAccess.currentUserId(auth);
@@ -119,7 +119,7 @@ public class WaitlistController {
     }
 
     @PostMapping("/api/bookings/recurring/preview")
-    @PreAuthorize("@resourceAccess.hasAnyRole(authentication, 'RESEARCHER_STUDENT', 'LAB_TECHNICIAN', 'LAB_MANAGER', 'DEPARTMENT_HEAD', 'INSTITUTION_ADMIN', 'SYSTEM_ADMIN')")
+    @PreAuthorize("@resourceAccess.hasAnyRole(authentication, 'RESEARCHER_STUDENT', 'DEPARTMENT_HEAD') and @resourceAccess.canAccessEquipment(#request.equipmentId, authentication)")
     public ResponseEntity<?> previewRecurringBooking(@RequestBody RecurringBookingRequest request, Authentication auth) {
         try {
             Long userId = resourceAccess.currentUserId(auth);
@@ -131,7 +131,7 @@ public class WaitlistController {
     }
 
     @PostMapping("/api/bookings/recurring")
-    @PreAuthorize("@resourceAccess.hasAnyRole(authentication, 'RESEARCHER_STUDENT', 'LAB_TECHNICIAN', 'LAB_MANAGER', 'DEPARTMENT_HEAD', 'INSTITUTION_ADMIN', 'SYSTEM_ADMIN')")
+    @PreAuthorize("@resourceAccess.hasAnyRole(authentication, 'RESEARCHER_STUDENT', 'DEPARTMENT_HEAD') and @resourceAccess.canAccessEquipment(#request.equipmentId, authentication)")
     public ResponseEntity<?> createRecurringBooking(@RequestBody RecurringBookingRequest request, Authentication auth) {
         try {
             Long userId = resourceAccess.currentUserId(auth);
@@ -143,7 +143,7 @@ public class WaitlistController {
     }
 
     @PostMapping("/api/bookings/recurring/{id}/cancel-series")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("(@resourceAccess.hasAnyRole(authentication, 'LAB_MANAGER', 'INSTITUTION_ADMIN', 'SYSTEM_ADMIN') and @resourceAccess.canAccessBooking(#id, authentication)) or (hasAnyRole('RESEARCHER_STUDENT', 'DEPARTMENT_HEAD') and @resourceAccess.ownsBooking(#id, authentication))")
     public ResponseEntity<?> cancelRecurringSeries(
             @PathVariable Long id,
             @RequestBody(required = false) Map<String, String> body,
@@ -193,7 +193,7 @@ public class WaitlistController {
     }
 
     @GetMapping("/api/bookings/recommendations")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("@resourceAccess.canAccessEquipment(#equipmentId, authentication)")
     public ResponseEntity<?> getSchedulingRecommendations(
             @RequestParam Long equipmentId,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime startTime,

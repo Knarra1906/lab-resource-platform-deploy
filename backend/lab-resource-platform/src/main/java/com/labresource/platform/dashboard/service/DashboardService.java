@@ -39,11 +39,14 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.DayOfWeek;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -124,10 +127,10 @@ public class DashboardService {
         Long institutionId = currentUser.getInstitutionId();
         LocalDateTime now = LocalDateTime.now();
 
-        // 1. Next 5 bookings with PENDING_APPROVAL, CONFIRMED, or IN_USE
+        // 1. Next 5 bookings with PENDING, PENDING_APPROVAL, APPROVED, CONFIRMED, or IN_USE
         List<Booking> nextBookingsRaw = bookingRepository.findUpcomingUserBookings(
                 userId,
-                List.of("PENDING_APPROVAL", "CONFIRMED", "IN_USE"),
+                List.of("PENDING", "PENDING_APPROVAL", "APPROVED", "CONFIRMED", "IN_USE"),
                 now,
                 PageRequest.of(0, 5)
         );
@@ -159,7 +162,10 @@ public class DashboardService {
                 ? equipmentRepository.findByInstitutionId(institutionId)
                 : Collections.emptyList();
         Map<String, Long> availabilityOverview = institutionEquipment.stream()
-                .collect(Collectors.groupingBy(e -> e.getStatus() != null ? e.getStatus() : "UNKNOWN", Collectors.counting()));
+                .collect(Collectors.groupingBy(e -> {
+                    String s = e.getStatus() != null ? e.getStatus().toUpperCase() : "UNKNOWN";
+                    return "MAINTENANCE".equals(s) ? "UNDER_MAINTENANCE" : s;
+                }, Collectors.counting()));
 
         // 3. Usage summary for the last 90 days
         LocalDateTime ninetyDaysAgo = now.minusDays(90);
@@ -320,13 +326,26 @@ public class DashboardService {
     // 1.2 LAB MANAGER / DEPARTMENT HEAD DASHBOARD
     // ==========================================
     public ManagerDashboardResponse getManagerDashboard(User currentUser, Integer daysParam, Long departmentFilter) {
-        int days = daysParam != null && daysParam > 0 ? daysParam : 30;
+        int days = (daysParam != null && daysParam > 0) ? Math.min(daysParam, 365) : 30;
         Long institutionId = currentUser.getInstitutionId();
         List<String> roles = userService.getRoleNames(currentUser.getId());
         boolean isDeptHead = roles.contains("DEPARTMENT_HEAD") && !roles.contains("LAB_MANAGER") && !roles.contains("INSTITUTION_ADMIN") && !roles.contains("SYSTEM_ADMIN");
 
         Long effectiveDeptId = isDeptHead ? currentUser.getDepartmentId() : departmentFilter;
-        String scope = effectiveDeptId != null ? "DEPARTMENT" : "INSTITUTION";
+        if (!isDeptHead && effectiveDeptId != null && !roles.contains("SYSTEM_ADMIN")) {
+            if (institutionId == null) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "User is not assigned to an institution.");
+            }
+            Department requestedDept = departmentRepository.findById(effectiveDeptId)
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Department not found."));
+            if (!Objects.equals(requestedDept.getInstitutionId(), institutionId)) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Department does not belong to your institution.");
+            }
+        }
+        String scope = (isDeptHead || effectiveDeptId != null) ? "DEPARTMENT" : "INSTITUTION";
+        String effectiveDeptName = effectiveDeptId != null
+                ? departmentRepository.findById(effectiveDeptId).map(Department::getName).orElse(null)
+                : null;
 
         String cacheKey = "manager:" + institutionId + ":" + effectiveDeptId + ":" + days + ":" + scope;
         ManagerDashboardResponse cached = managerCache.get(cacheKey);
@@ -337,10 +356,15 @@ public class DashboardService {
         LocalDateTime now = LocalDateTime.now();
         LocalDateTime periodStart = now.minusDays(days);
 
-        // Fetch equipment in scope
-        List<Equipment> equipmentInScope = (effectiveDeptId != null)
-                ? equipmentRepository.findByDepartmentId(effectiveDeptId)
-                : (institutionId != null ? equipmentRepository.findByInstitutionId(institutionId) : Collections.emptyList());
+        // Fetch equipment in scope (a department head without an assigned department sees none, not the whole institution)
+        List<Equipment> equipmentInScope;
+        if (isDeptHead && effectiveDeptId == null) {
+            equipmentInScope = Collections.emptyList();
+        } else {
+            equipmentInScope = (effectiveDeptId != null)
+                    ? equipmentRepository.findByDepartmentId(effectiveDeptId)
+                    : (institutionId != null ? equipmentRepository.findByInstitutionId(institutionId) : Collections.emptyList());
+        }
 
         List<Long> equipmentIds = equipmentInScope.stream().map(Equipment::getId).toList();
 
@@ -359,22 +383,49 @@ public class DashboardService {
                 ? Math.min(100.0, Math.round((totalUsedHours / expectedOperatingHours) * 1000.0) / 10.0)
                 : 0.0;
         double targetUtilization = 70.0;
+        double roundedBookedHours = Math.round(totalUsedHours * 10.0) / 10.0;
+        double roundedOperatingHours = Math.round(expectedOperatingHours * 10.0) / 10.0;
         double gap = Math.round((averageUtilization - targetUtilization) * 10.0) / 10.0;
-        UtilizationTargetDTO utilizationAgainstTarget = new UtilizationTargetDTO(averageUtilization, targetUtilization, gap);
+        UtilizationTargetDTO utilizationAgainstTarget = new UtilizationTargetDTO(
+                averageUtilization,
+                targetUtilization,
+                gap,
+                roundedBookedHours,
+                roundedOperatingHours
+        );
 
-        // 2. Heatmap data: hourly slots (0-23)
-        Map<Integer, Long> hourFrequency = periodBookings.stream()
-                .collect(Collectors.groupingBy(b -> b.getStartTime().getHour(), Collectors.counting()));
+        // 2. Heatmap data: 7 days x hourly slots (8-19)
+        Map<String, Long> dayHourFrequency = new HashMap<>();
+        for (Booking b : periodBookings) {
+            if (b.getStartTime() == null || b.getEndTime() == null) continue;
+            if ("CANCELLED".equalsIgnoreCase(b.getStatus()) || "REJECTED".equalsIgnoreCase(b.getStatus())) continue;
+            String dayKey = b.getStartTime().getDayOfWeek().name();
+            int startH = Math.max(8, Math.min(19, b.getStartTime().getHour()));
+            int endH = b.getEndTime().getHour();
+            if (b.getEndTime().getMinute() == 0 && endH > startH) {
+                endH = endH - 1;
+            }
+            endH = Math.max(startH, Math.min(19, endH));
+            for (int h = startH; h <= endH; h++) {
+                String cellKey = dayKey + ":" + h;
+                dayHourFrequency.put(cellKey, dayHourFrequency.getOrDefault(cellKey, 0L) + 1L);
+            }
+        }
 
         List<Map<String, Object>> heatmap = new ArrayList<>();
-        for (int h = 8; h <= 20; h++) {
-            long count = hourFrequency.getOrDefault(h, 0L);
-            heatmap.add(Map.of(
-                    "hour", h,
-                    "label", String.format("%02d:00", h),
-                    "bookingCount", count,
-                    "intensity", count >= 10 ? "HIGH" : count >= 4 ? "MEDIUM" : "LOW"
-            ));
+        for (DayOfWeek dow : DayOfWeek.values()) {
+            String dayKey = dow.name();
+            for (int h = 8; h <= 19; h++) {
+                long count = dayHourFrequency.getOrDefault(dayKey + ":" + h, 0L);
+                Map<String, Object> cell = new LinkedHashMap<>();
+                cell.put("dayOfWeek", dayKey);
+                cell.put("hourOfDay", h);
+                cell.put("hour", h);
+                cell.put("label", String.format("%02d:00", h));
+                cell.put("bookingCount", count);
+                cell.put("intensity", count >= 5 ? "HIGH" : count >= 2 ? "MEDIUM" : "LOW");
+                heatmap.add(cell);
+            }
         }
 
         // 3. Booking adoption percentage: (equipment with >= 1 booking / total equipment) * 100
@@ -392,43 +443,68 @@ public class DashboardService {
         // 5. High demand equipment list
         Map<Long, Long> bookingCountByEq = periodBookings.stream()
                 .collect(Collectors.groupingBy(Booking::getEquipmentId, Collectors.counting()));
+        Map<Long, Double> hoursByEq = periodBookings.stream()
+                .filter(b -> !"CANCELLED".equalsIgnoreCase(b.getStatus()) && !"REJECTED".equalsIgnoreCase(b.getStatus()))
+                .collect(Collectors.groupingBy(
+                        Booking::getEquipmentId,
+                        Collectors.summingDouble(b -> b.getStartTime() != null && b.getEndTime() != null
+                                ? Math.max(0, Duration.between(b.getStartTime(), b.getEndTime()).toMinutes()) / 60.0
+                                : 0.0)
+                ));
 
         List<HighDemandEquipmentDTO> highDemandList = equipmentInScope.stream()
-                .filter(e -> bookingCountByEq.getOrDefault(e.getId(), 0L) >= 2)
+                .filter(e -> bookingCountByEq.getOrDefault(e.getId(), 0L) >= 1)
                 .map(e -> {
                     long bCount = bookingCountByEq.getOrDefault(e.getId(), 0L);
                     long wCount = waitlistRepository.countByEquipmentIdAndStatus(e.getId(), "WAITING");
-                    double uRate = expectedOperatingHours > 0 ? (bCount * 2.0 / (days * 6.0)) * 100.0 : 0.0;
+                    double usedHrs = Math.round(hoursByEq.getOrDefault(e.getId(), 0.0) * 10.0) / 10.0;
+                    double eqExpectedHours = (days / 7.0) * 40.0;
+                    double uRate = eqExpectedHours > 0 ? (usedHrs / eqExpectedHours) * 100.0 : 0.0;
                     return new HighDemandEquipmentDTO(
                             e.getId(),
                             e.getName(),
                             e.getCategory(),
                             bCount,
                             Math.min(100.0, Math.round(uRate * 10.0) / 10.0),
-                            wCount
+                            wCount,
+                            usedHrs
                     );
                 })
-                .sorted(Comparator.comparingLong(HighDemandEquipmentDTO::bookingCount).reversed())
+                .sorted(Comparator.comparingLong(HighDemandEquipmentDTO::bookingCount).reversed()
+                        .thenComparingDouble(HighDemandEquipmentDTO::hoursUsed).reversed())
                 .limit(5)
                 .toList();
 
-        // 6. Open work orders by status
+        // 6. Open work orders by status and severity
         List<WorkOrder> openWorkOrders = equipmentIds.isEmpty() ? Collections.emptyList()
                 : workOrderRepository.findByEquipmentIdInAndStatusNotIn(equipmentIds, List.of("COMPLETED", "CANCELLED"));
         Map<String, Long> openWorkOrdersByStatus = openWorkOrders.stream()
                 .collect(Collectors.groupingBy(WorkOrder::getStatus, Collectors.counting()));
+        Map<String, Long> openWorkOrdersBySeverity = openWorkOrders.stream()
+                .collect(Collectors.groupingBy(
+                        wo -> wo.getPriority() != null ? wo.getPriority().toUpperCase() : "MEDIUM",
+                        Collectors.counting()
+                ));
 
         // 7. Equipment currently under maintenance
-        List<MaintenanceEquipmentDTO> underMaintenance = equipmentInScope.stream()
-                .filter(e -> "UNDER_MAINTENANCE".equalsIgnoreCase(e.getStatus()))
-                .map(e -> new MaintenanceEquipmentDTO(
-                        e.getId(),
-                        e.getName(),
-                        e.getAssetTag(),
-                        e.getStatus(),
-                        null,
-                        e.getCreatedAt()
-                ))
+        List<Equipment> maintEquipment = equipmentInScope.stream()
+                .filter(e -> "UNDER_MAINTENANCE".equalsIgnoreCase(e.getStatus()) || "MAINTENANCE".equalsIgnoreCase(e.getStatus()))
+                .toList();
+        Map<Long, Department> maintDeptMap = fetchDepartmentMap(
+                maintEquipment.stream().map(Equipment::getDepartmentId).filter(Objects::nonNull).toList()
+        );
+        List<MaintenanceEquipmentDTO> underMaintenance = maintEquipment.stream()
+                .map(e -> {
+                    Department dept = e.getDepartmentId() != null ? maintDeptMap.get(e.getDepartmentId()) : null;
+                    return new MaintenanceEquipmentDTO(
+                            e.getId(),
+                            e.getName(),
+                            e.getAssetTag(),
+                            e.getStatus(),
+                            dept != null ? dept.getName() : null,
+                            e.getCreatedAt()
+                    );
+                })
                 .toList();
 
         // 8. Preventive schedules due soon or overdue
@@ -483,21 +559,31 @@ public class DashboardService {
 
         // 10. Role-specific approvals
         List<BookingSummaryDTO> pendingApprovals = Collections.emptyList();
-        if (!isDeptHead) {
-            List<Booking> pendingList = equipmentIds.isEmpty() ? Collections.emptyList()
-                    : bookingRepository.findByEquipmentIdInAndStatus(equipmentIds, "PENDING_APPROVAL");
+        if (!isDeptHead && !equipmentIds.isEmpty()) {
+            Map<Long, Booking> pendingById = new LinkedHashMap<>();
+            for (Booking b : bookingRepository.findByEquipmentIdInAndStatus(equipmentIds, "PENDING")) {
+                pendingById.put(b.getId(), b);
+            }
+            for (Booking b : bookingRepository.findByEquipmentIdInAndStatus(equipmentIds, "PENDING_APPROVAL")) {
+                pendingById.put(b.getId(), b);
+            }
+            List<Booking> pendingList = new ArrayList<>(pendingById.values());
             Map<Long, Equipment> eqMap = fetchEquipmentMap(pendingList.stream().map(Booking::getEquipmentId).toList());
+            Map<Long, User> pendingUserMap = fetchUserMap(pendingList.stream().map(Booking::getUserId).filter(Objects::nonNull).toList());
+            Map<Long, Department> pendingDeptMap = fetchDepartmentMap(eqMap.values().stream().map(Equipment::getDepartmentId).filter(Objects::nonNull).toList());
             pendingApprovals = pendingList.stream().map(b -> {
                 Equipment eq = eqMap.get(b.getEquipmentId());
+                User u = pendingUserMap.get(b.getUserId());
+                Department dept = eq != null && eq.getDepartmentId() != null ? pendingDeptMap.get(eq.getDepartmentId()) : null;
                 return new BookingSummaryDTO(
                         b.getId(),
                         b.getEquipmentId(),
                         eq != null ? eq.getName() : null,
                         eq != null ? eq.getAssetTag() : null,
-                        null,
+                        dept != null ? dept.getName() : null,
                         b.getUserId(),
-                        null,
-                        null,
+                        u != null ? u.getFullName() : null,
+                        u != null ? u.getEmail() : null,
                         b.getStartTime(),
                         b.getEndTime(),
                         b.getStatus(),
@@ -508,9 +594,12 @@ public class DashboardService {
         }
 
         List<Map<String, Object>> deptSharingRequests = Collections.emptyList();
-        if (isDeptHead && effectiveDeptId != null) {
-            deptSharingRequests = sharingRequestRepository.findAll().stream()
-                    .filter(r -> equipmentIds.contains(r.getEquipmentId()))
+        if (isDeptHead && effectiveDeptId != null && !equipmentIds.isEmpty()) {
+            Set<Long> eqIdSet = new HashSet<>(equipmentIds);
+            var pendingPage = sharingRequestRepository.findByStatusOrderByCreatedAtDesc("PENDING", org.springframework.data.domain.PageRequest.of(0, 100));
+            deptSharingRequests = (pendingPage != null ? pendingPage.getContent() : Collections.<SharingRequest>emptyList())
+                    .stream()
+                    .filter(r -> eqIdSet.contains(r.getEquipmentId()))
                     .map(r -> {
                         Map<String, Object> m = new HashMap<>();
                         m.put("id", r.getId());
@@ -529,12 +618,14 @@ public class DashboardService {
                 days,
                 scope,
                 effectiveDeptId,
+                effectiveDeptName,
                 utilizationAgainstTarget,
                 heatmap,
                 adoptionPercentage,
                 noShowRate,
                 highDemandList,
                 openWorkOrdersByStatus,
+                openWorkOrdersBySeverity,
                 underMaintenance,
                 preventiveAlerts,
                 calibrationCounts,
@@ -676,20 +767,46 @@ public class DashboardService {
 
         Map<Long, Equipment> eqLookup = allInstEquipment.stream().collect(Collectors.toMap(Equipment::getId, e -> e, (a, b) -> a));
         Map<Long, User> userLookup = fetchUserMap(allInstBookings.stream().map(Booking::getUserId).toList());
+        List<Long> missingDeptIds = new ArrayList<>();
+        for (Equipment eq : allInstEquipment) {
+            if (eq.getDepartmentId() != null && !deptMap.containsKey(eq.getDepartmentId())) {
+                missingDeptIds.add(eq.getDepartmentId());
+            }
+        }
+        for (User u : userLookup.values()) {
+            if (u.getDepartmentId() != null && !deptMap.containsKey(u.getDepartmentId())) {
+                missingDeptIds.add(u.getDepartmentId());
+            }
+        }
+        Map<Long, Department> allDeptLookup = new HashMap<>(deptMap);
+        if (!missingDeptIds.isEmpty()) {
+            allDeptLookup.putAll(fetchDepartmentMap(missingDeptIds.stream().distinct().toList()));
+        }
 
         double totalCrossDeptHours = 0.0;
         Map<String, DepartmentPairDTO> pairStats = new HashMap<>();
 
         for (Booking b : allInstBookings) {
+            if ("CANCELLED".equalsIgnoreCase(b.getStatus()) || "REJECTED".equalsIgnoreCase(b.getStatus())) {
+                continue;
+            }
             Equipment eq = eqLookup.get(b.getEquipmentId());
             User u = userLookup.get(b.getUserId());
             if (eq != null && u != null && eq.getDepartmentId() != null && u.getDepartmentId() != null) {
+                // Keep cross-department sharing scoped to intra-institution bookings
+                if (u.getInstitutionId() != null && !Objects.equals(u.getInstitutionId(), institutionId)) {
+                    continue;
+                }
                 if (!Objects.equals(eq.getDepartmentId(), u.getDepartmentId())) {
                     double hrs = Math.max(0, Duration.between(b.getStartTime(), b.getEndTime()).toMinutes()) / 60.0;
                     totalCrossDeptHours += hrs;
 
-                    String eqDept = deptMap.containsKey(eq.getDepartmentId()) ? deptMap.get(eq.getDepartmentId()).getName() : "Dept " + eq.getDepartmentId();
-                    String uDept = deptMap.containsKey(u.getDepartmentId()) ? deptMap.get(u.getDepartmentId()).getName() : "Dept " + u.getDepartmentId();
+                    String eqDept = allDeptLookup.containsKey(eq.getDepartmentId())
+                            ? allDeptLookup.get(eq.getDepartmentId()).getName()
+                            : "Unassigned Department";
+                    String uDept = allDeptLookup.containsKey(u.getDepartmentId())
+                            ? allDeptLookup.get(u.getDepartmentId()).getName()
+                            : "Unassigned Department";
                     String pairKey = eqDept + " -> " + uDept;
 
                     DepartmentPairDTO existing = pairStats.get(pairKey);
@@ -904,7 +1021,9 @@ public class DashboardService {
         LocalDate today = LocalDate.now();
 
         List<EquipmentLifecycleDTO> dtoList = equipmentPage.getContent().stream().map(eq -> {
-            LocalDate pDate = eq.getPurchaseDate() != null ? eq.getPurchaseDate() : eq.getCreatedAt().toLocalDate();
+            LocalDate pDate = eq.getPurchaseDate() != null
+                    ? eq.getPurchaseDate()
+                    : (eq.getCreatedAt() != null ? eq.getCreatedAt().toLocalDate() : today);
             int ageMonths = Math.max(0, (int) ChronoUnit.MONTHS.between(pDate, today));
 
             long woCount = workOrderRepository.countByEquipmentId(eq.getId());
@@ -915,7 +1034,10 @@ public class DashboardService {
                 return Math.max(0, Duration.between(d.getStartTime(), end).toMinutes()) / 60.0;
             }).sum();
 
-            Optional<CalibrationRecord> calOpt = calibrationRecordRepository.findFirstByEquipment_IdOrderByCalibrationDateDesc(eq.getId());
+            Optional<CalibrationRecord> calOpt = calibrationRecordRepository.findFirstByEquipment_IdOrderByCreatedAtDesc(eq.getId());
+            if (calOpt.isEmpty()) {
+                calOpt = calibrationRecordRepository.findFirstByEquipment_IdOrderByCalibrationDateDesc(eq.getId());
+            }
             String calState = "NONE";
             if (calOpt.isPresent()) {
                 LocalDate due = calOpt.get().getNextDueDate();
@@ -963,16 +1085,25 @@ public class DashboardService {
     // ==========================================
     public SystemMonitoringResponse getSystemMonitoring(Long institutionId) {
         long totalUsers = userRepository.countByInstitutionId(institutionId);
-        long totalEquipment = equipmentRepository.findByInstitutionId(institutionId).size();
-
         List<Equipment> instEquipment = equipmentRepository.findByInstitutionId(institutionId);
+        long totalEquipment = instEquipment.size();
         List<Long> eqIds = instEquipment.stream().map(Equipment::getId).toList();
         long totalBookings = eqIds.isEmpty() ? 0 : bookingRepository.countByEquipmentIdIn(eqIds);
 
-        long underMaintenance = instEquipment.stream().filter(e -> "UNDER_MAINTENANCE".equalsIgnoreCase(e.getStatus())).count();
+        long underMaintenance = instEquipment.stream()
+                .filter(e -> "UNDER_MAINTENANCE".equalsIgnoreCase(e.getStatus()) || "MAINTENANCE".equalsIgnoreCase(e.getStatus()))
+                .count();
+        long activeEquipmentCount = instEquipment.stream()
+                .filter(e -> {
+                    String s = e.getStatus() != null ? e.getStatus().toUpperCase() : "";
+                    return "AVAILABLE".equals(s) || "IN_USE".equals(s) || "BOOKED".equals(s);
+                })
+                .count();
 
         Instant sevenDaysAgo = Instant.now().minus(7, ChronoUnit.DAYS);
-        long failedNotifs = notificationDeliveryRepository.countByStatusAndCreatedAtAfter(DeliveryStatus.FAILED, sevenDaysAgo);
+        long failedNotifs = institutionId != null
+                ? notificationDeliveryRepository.countInstitutionDeliveriesByStatusAfter(institutionId, DeliveryStatus.FAILED, sevenDaysAgo)
+                : notificationDeliveryRepository.countByStatusAndCreatedAtAfter(DeliveryStatus.FAILED, sevenDaysAgo);
 
         List<User> pendingDeptHeads = userRepository.findByInstitutionIdAndRequestedRoleAndMembershipStatus(institutionId, "DEPARTMENT_HEAD", "PENDING");
         long pendingDeptHeadCount = pendingDeptHeads.size();
@@ -983,6 +1114,18 @@ public class DashboardService {
 
         List<Department> departments = departmentRepository.findByInstitutionId(institutionId);
         Map<Long, String> deptMap = departments.stream().collect(Collectors.toMap(Department::getId, Department::getName, (a, b) -> a));
+
+        List<InstitutionUserDTO> pendingDeptHeadDTOs = pendingDeptHeads.stream().map(u -> new InstitutionUserDTO(
+                u.getId(),
+                u.getFullName() != null && !u.getFullName().isBlank() ? u.getFullName() : u.getEmail(),
+                u.getEmail(),
+                u.getDepartmentId(),
+                u.getDepartmentId() != null ? deptMap.get(u.getDepartmentId()) : null,
+                userService.getRoleNames(u.getId()),
+                u.getMembershipStatus(),
+                u.getMembershipApproved(),
+                u.getCreatedAt()
+        )).toList();
 
         List<User> userList = userRepository.findByInstitutionId(institutionId);
         List<InstitutionUserDTO> institutionUsers = userList.stream().map(u -> new InstitutionUserDTO(
@@ -1000,10 +1143,12 @@ public class DashboardService {
         return new SystemMonitoringResponse(
                 totalUsers,
                 totalEquipment,
+                activeEquipmentCount,
                 totalBookings,
                 underMaintenance,
                 failedNotifs,
                 pendingDeptHeadCount,
+                pendingDeptHeadDTOs,
                 lastSnapshotDate,
                 institutionUsers
         );

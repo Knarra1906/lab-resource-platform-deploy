@@ -3,17 +3,24 @@ package com.labresource.platform.common.security;
 import com.labresource.platform.booking.repository.BookingRepository;
 import com.labresource.platform.equipment.repository.EquipmentRepository;
 import com.labresource.platform.maintenance.repository.MaintenanceRepository;
+import com.labresource.platform.sharing.entity.SharingAccessGrant;
+import com.labresource.platform.sharing.entity.SharingAgreement;
+import com.labresource.platform.sharing.repository.SharingAccessGrantRepository;
+import com.labresource.platform.sharing.repository.SharingAgreementRepository;
+import com.labresource.platform.user.entity.Role;
 import com.labresource.platform.user.entity.User;
 import com.labresource.platform.user.entity.UserRole;
-import com.labresource.platform.user.entity.Role;
 import com.labresource.platform.user.repository.RoleRepository;
 import com.labresource.platform.user.repository.UserRepository;
 import com.labresource.platform.user.repository.UserRoleRepository;
 import com.labresource.platform.utilization.repository.UtilizationRepository;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Component;
 
+import java.time.LocalDateTime;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Objects;
 
 /** Shared ownership and institution-scope checks used by controller method security. */
@@ -27,6 +34,13 @@ public class ResourceAccessPolicy {
     private final UserRoleRepository userRoles;
     private final RoleRepository roles;
 
+    @Autowired(required = false)
+    private SharingAccessGrantRepository sharingAccessGrants;
+
+    @Autowired(required = false)
+    private SharingAgreementRepository sharingAgreements;
+
+    @Autowired
     public ResourceAccessPolicy(UserRepository users,
                                 EquipmentRepository equipment,
                                 BookingRepository bookings,
@@ -154,9 +168,34 @@ public class ResourceAccessPolicy {
     public boolean canAccessEquipment(Long equipmentId, Authentication auth) {
         if (equipmentId == null || auth == null || !auth.isAuthenticated()) return false;
         if (isSystemAdmin(auth)) return true;
-        return equipment.findById(equipmentId)
+        boolean institutionalAccess = equipment.findById(equipmentId)
                 .map(item -> canAccessInstitution(item.getInstitutionId(), auth))
                 .orElse(false);
+        if (institutionalAccess) return true;
+        return hasActiveSharingGrant(equipmentId, auth);
+    }
+
+    private boolean hasActiveSharingGrant(Long equipmentId, Authentication auth) {
+        if (sharingAccessGrants == null || sharingAgreements == null || !isCurrentUserApproved(auth)) {
+            return false;
+        }
+        Long userId = currentUserId(auth);
+        if (userId == null) return false;
+        List<SharingAccessGrant> grants = sharingAccessGrants.findByUserId(userId);
+        LocalDateTime now = LocalDateTime.now();
+        for (SharingAccessGrant grant : grants) {
+            if (!"ACTIVE".equalsIgnoreCase(grant.getStatus()) || grant.getAgreementId() == null) {
+                continue;
+            }
+            SharingAgreement agreement = sharingAgreements.findById(grant.getAgreementId()).orElse(null);
+            if (agreement != null
+                    && Objects.equals(agreement.getEquipmentId(), equipmentId)
+                    && "ACTIVE".equalsIgnoreCase(agreement.getStatus())
+                    && (agreement.getEndDate() == null || !agreement.getEndDate().isBefore(now))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public boolean canAccessBooking(Long bookingId, Authentication auth) {

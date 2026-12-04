@@ -55,8 +55,8 @@ public interface WorkOrderRepository extends JpaRepository<WorkOrder, Long> {
             SELECT w.equipmentId, COALESCE(SUM(w.cost), 0) FROM WorkOrder w
             WHERE w.equipmentId IN :equipmentIds
               AND w.status = 'COMPLETED'
-              AND (:start IS NULL OR w.completedAt >= :start)
-              AND (:end IS NULL OR w.completedAt <= :end)
+              AND (CAST(:start AS LocalDateTime) IS NULL OR w.completedAt >= CAST(:start AS LocalDateTime))
+              AND (CAST(:end AS LocalDateTime) IS NULL OR w.completedAt <= CAST(:end AS LocalDateTime))
             GROUP BY w.equipmentId
             """)
     List<Object[]> sumCompletedCostByEquipmentIdsAndPeriod(

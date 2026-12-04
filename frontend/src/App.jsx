@@ -61,10 +61,12 @@ export default function App() {
           <Route path="/calibration" element={<Calibration />} />
           <Route path="/my-tasks" element={<MyTasks />} />
           <Route path="/technicians" element={<Technicians />} />
-          <Route path="/my-usage-cost" element={<MyUsageCost />} />
           <Route path="/profile" element={<Profile />} />
           <Route path="/notifications" element={<Notifications />} />
           <Route path="/notifications/preferences" element={<NotificationPreferences />} />
+        </Route>
+        <Route element={<ProtectedRoute allowedRoles={['RESEARCHER_STUDENT', 'LAB_TECHNICIAN', 'LAB_MANAGER', 'DEPARTMENT_HEAD', 'INSTITUTION_ADMIN']} />}>
+          <Route path="/my-usage-cost" element={<MyUsageCost />} />
         </Route>
         <Route element={<ProtectedRoute allowedRoles={['LAB_MANAGER', 'INSTITUTION_ADMIN', 'SYSTEM_ADMIN', 'DEPARTMENT_HEAD']} />}>
           <Route path="/cost-overview" element={<CostOverview />} />

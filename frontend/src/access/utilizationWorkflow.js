@@ -90,6 +90,9 @@ export function validateDateRange(startDate, endDate) {
 }
 
 export function utilizationApiError(error, fallback) {
+  if (error?.isRoleRestricted401) {
+    return error?.response?.data?.message || 'Access denied. Your current role does not permit this utilization operation.'
+  }
   if (error?.response?.status === 401) return 'Your session has expired. Sign in again to continue.'
   if (error?.response?.status === 403) return 'Access denied. Your role or account scope does not permit this utilization operation.'
   return error?.response?.data?.message

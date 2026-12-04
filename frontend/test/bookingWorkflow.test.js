@@ -13,9 +13,10 @@ import {
 
 const pendingOwn = { id: 23, userId: 7, status: 'PENDING' }
 
-test('researcher may cancel only their own pending or approved booking', () => {
+test('researcher may cancel only their own pending, approved, or confirmed booking', () => {
   assert.deepEqual(getBookingActions(pendingOwn, ['RESEARCHER_STUDENT'], 7), ['cancel'])
   assert.deepEqual(getBookingActions({ ...pendingOwn, status: 'APPROVED' }, ['RESEARCHER_STUDENT'], 7), ['cancel', 'check-in'])
+  assert.deepEqual(getBookingActions({ ...pendingOwn, status: 'CONFIRMED' }, ['RESEARCHER_STUDENT'], 7), ['cancel', 'check-in'])
   assert.deepEqual(getBookingActions(pendingOwn, ['RESEARCHER_STUDENT'], 8), [])
   assert.deepEqual(getBookingActions({ ...pendingOwn, status: 'REJECTED' }, ['RESEARCHER_STUDENT'], 7), [])
 })

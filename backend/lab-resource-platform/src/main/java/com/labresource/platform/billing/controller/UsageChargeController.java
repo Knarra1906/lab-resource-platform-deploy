@@ -10,10 +10,12 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDate;
 
@@ -30,6 +32,7 @@ public class UsageChargeController {
     }
 
     @GetMapping("/my")
+    @PreAuthorize("isAuthenticated() and not @resourceAccess.isSystemAdmin(authentication)")
     public ResponseEntity<ChargesPageResponse> getMyCharges(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
@@ -40,12 +43,16 @@ public class UsageChargeController {
             Authentication authentication) {
 
         Long userId = resourceAccess.currentUserId(authentication);
-        Pageable pageable = PageRequest.of(Math.max(0, page), Math.max(1, size), parseSort(sort));
+        if (userId == null) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Active approved account is required.");
+        }
+        int clampedSize = Math.min(100, Math.max(1, size));
+        Pageable pageable = PageRequest.of(Math.max(0, page), clampedSize, parseSort(sort));
         return ResponseEntity.ok(usageChargeService.getMyCharges(userId, startDate, endDate, status, pageable));
     }
 
     @GetMapping
-    @PreAuthorize("@resourceAccess.hasAnyRole(authentication, 'INSTITUTION_ADMIN', 'LAB_MANAGER')")
+    @PreAuthorize("@resourceAccess.hasAnyRole(authentication, 'INSTITUTION_ADMIN', 'LAB_MANAGER', 'SYSTEM_ADMIN')")
     public ResponseEntity<ChargesPageResponse> getInstitutionalCharges(
             @RequestParam(required = false) Long institutionId,
             @RequestParam(required = false) Long departmentId,
@@ -59,7 +66,11 @@ public class UsageChargeController {
             Authentication authentication) {
 
         Long scopedInstId = resourceAccess.scopedInstitutionId(institutionId, authentication);
-        Pageable pageable = PageRequest.of(Math.max(0, page), Math.max(1, size), parseSort(sort));
+        if (scopedInstId == null && !resourceAccess.isSystemAdmin(authentication)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "User is not assigned to an institution.");
+        }
+        int clampedSize = Math.min(100, Math.max(1, size));
+        Pageable pageable = PageRequest.of(Math.max(0, page), clampedSize, parseSort(sort));
         return ResponseEntity.ok(usageChargeService.getInstitutionalCharges(
                 scopedInstId, departmentId, chargeType, status, startDate, endDate, pageable));
     }
@@ -70,6 +81,9 @@ public class UsageChargeController {
         }
         String[] parts = sort.split(",");
         String property = parts[0].trim();
+        if (!java.util.Set.of("createdAt", "amount", "usageMinutes", "hourlyRate", "status", "chargeType", "id").contains(property)) {
+            property = "createdAt";
+        }
         Sort.Direction direction = parts.length > 1 && "asc".equalsIgnoreCase(parts[1].trim())
                 ? Sort.Direction.ASC : Sort.Direction.DESC;
         return Sort.by(direction, property);

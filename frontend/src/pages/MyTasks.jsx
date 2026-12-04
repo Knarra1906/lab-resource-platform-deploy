@@ -12,10 +12,15 @@ export default function MyTasks() {
   const { user } = useAuth()
   const roles = user?.roles || []
   const isSysAdmin = isSystemAdminForbidden(roles)
+  const isTechUser = roles.includes('LAB_TECHNICIAN')
+  const isManagerOrAdmin = !isTechUser && (roles.includes('LAB_MANAGER') || roles.includes('INSTITUTION_ADMIN'))
+  const isRestricted = isSysAdmin || (!isTechUser && !isManagerOrAdmin)
 
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  const [technicians, setTechnicians] = useState([])
+  const [selectedTechId, setSelectedTechId] = useState('')
 
   // Task response data
   const [taskResponse, setTaskResponse] = useState(null)
@@ -28,6 +33,7 @@ export default function MyTasks() {
   const [expectedHours, setExpectedHours] = useState('2')
   const [startNotes, setStartNotes] = useState('')
   const [starting, setStarting] = useState(false)
+  const [modalError, setModalError] = useState('')
 
   // Complete Modal
   const [completeModalTask, setCompleteModalTask] = useState(null)
@@ -45,12 +51,47 @@ export default function MyTasks() {
   const [selectedEntityType, setSelectedEntityType] = useState('MAINTENANCE_REPORT')
   const [docModalTitle, setDocModalTitle] = useState('')
 
+  function toLocalDateStr(date = new Date()) {
+    const pad = (n) => String(n).padStart(2, '0')
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+  }
+
+  function toLocalDateTimeStr(date = new Date()) {
+    const pad = (n) => String(n).padStart(2, '0')
+    return `${toLocalDateStr(date)}T${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`
+  }
+
+  useEffect(() => {
+    if (!isManagerOrAdmin) return
+    let active = true
+    api.get('/api/technicians')
+      .then((res) => {
+        if (!active) return
+        const list = Array.isArray(res.data) ? res.data : []
+        setTechnicians(list)
+        if (list.length > 0 && !selectedTechId) {
+          setSelectedTechId(String(list[0].id))
+        } else if (list.length === 0) {
+          setLoading(false)
+        }
+      })
+      .catch((err) => {
+        if (!active) return
+        console.warn('Failed to load technicians', err)
+        setError('Could not load technician roster.')
+        setLoading(false)
+      })
+    return () => { active = false }
+  }, [isManagerOrAdmin])
+
   const fetchTasks = useCallback(async () => {
-    if (isSysAdmin) return
+    if (isRestricted) return
+    if (isManagerOrAdmin && !selectedTechId) return
     setLoading(true)
     setError('')
     try {
       const params = {}
+      if (isManagerOrAdmin && selectedTechId) params.technicianId = selectedTechId
       if (statusFilter) params.status = statusFilter
       if (priorityFilter) params.priority = priorityFilter
       if (activeGroup && activeGroup !== 'ALL') params.taskGroup = activeGroup
@@ -59,19 +100,20 @@ export default function MyTasks() {
       setTaskResponse(res.data)
     } catch (err) {
       console.error('Failed to load technician tasks', err)
-      setError('Could not load assigned tasks. Please try again.')
+      setError(err?.response?.data?.message || 'Could not load assigned tasks. Please try again.')
     } finally {
       setLoading(false)
     }
-  }, [activeGroup, statusFilter, priorityFilter, isSysAdmin])
+  }, [activeGroup, statusFilter, priorityFilter, isRestricted, isManagerOrAdmin, selectedTechId])
 
   useEffect(() => {
-    if (!isSysAdmin) {
+    if (!isRestricted) {
       fetchTasks()
     }
-  }, [fetchTasks, isSysAdmin])
+  }, [fetchTasks, isRestricted])
 
   function handleStartClick(task) {
+    setModalError('')
     setStartModalTask(task)
     setExpectedHours('2')
     setStartNotes('')
@@ -81,11 +123,16 @@ export default function MyTasks() {
     e.preventDefault()
     if (!startModalTask) return
 
+    const hours = parseFloat(expectedHours)
+    if (!Number.isFinite(hours) || hours <= 0) {
+      setModalError('Expected duration must be greater than 0 hours.')
+      return
+    }
+
     setStarting(true)
-    setError('')
+    setModalError('')
     try {
-      const hours = parseFloat(expectedHours) || 2
-      const expectedEnd = new Date(Date.now() + hours * 3600000).toISOString().slice(0, 19)
+      const expectedEnd = toLocalDateTimeStr(new Date(Date.now() + hours * 3600000))
 
       await api.post(`/api/maintenance/work-orders/${startModalTask.id}/start`, {
         expectedEndTime: expectedEnd,
@@ -96,22 +143,23 @@ export default function MyTasks() {
       setStartModalTask(null)
       fetchTasks()
     } catch (err) {
-      setError(err.response?.data?.message || 'Failed to start work order.')
+      setModalError(err.response?.data?.message || 'Failed to start work order.')
     } finally {
       setStarting(false)
     }
   }
 
   function handleCompleteClick(task) {
+    setModalError('')
     setCompleteModalTask(task)
     setCompleteNotes('')
     setCompleteCost('')
 
-    const todayStr = new Date().toISOString().split('T')[0]
+    const todayStr = toLocalDateStr()
     setCalDate(todayStr)
     setCalResult('PASS')
     // Default next due date 180 days from today
-    const future = new Date(Date.now() + 180 * 86400000).toISOString().split('T')[0]
+    const future = toLocalDateStr(new Date(Date.now() + 180 * 86400000))
     setCalNextDue(future)
     setCalCertNumber('')
   }
@@ -121,12 +169,21 @@ export default function MyTasks() {
     if (!completeModalTask) return
 
     if (!completeNotes.trim()) {
-      setError('Resolution notes are required.')
+      setModalError('Resolution notes are required.')
+      return
+    }
+    if (completeCost !== '' && Number(completeCost) < 0) {
+      setModalError('Cost cannot be negative.')
+      return
+    }
+    const effectiveCalDate = calDate || toLocalDateStr()
+    if (completeModalTask.workOrderType === 'CALIBRATION' && calNextDue && calNextDue <= effectiveCalDate) {
+      setModalError('Next due date must be after the calibration date.')
       return
     }
 
     setCompleting(true)
-    setError('')
+    setModalError('')
     try {
       const payload = {
         resolutionNotes: completeNotes.trim(),
@@ -134,7 +191,7 @@ export default function MyTasks() {
       }
 
       if (completeModalTask.workOrderType === 'CALIBRATION') {
-        payload.calibrationDate = calDate || new Date().toISOString().split('T')[0]
+        payload.calibrationDate = effectiveCalDate
         payload.result = calResult
         payload.nextDueDate = calNextDue
         payload.certificateNumber = calCertNumber.trim() || undefined
@@ -146,7 +203,7 @@ export default function MyTasks() {
       setCompleteModalTask(null)
       fetchTasks()
     } catch (err) {
-      setError(err.response?.data?.message || 'Failed to complete work order.')
+      setModalError(err.response?.data?.message || 'Failed to complete work order.')
     } finally {
       setCompleting(false)
     }
@@ -159,12 +216,12 @@ export default function MyTasks() {
     setDocModalOpen(true)
   }
 
-  if (isSysAdmin) {
+  if (isRestricted) {
     return (
       <div className="page-shell p-6">
         <div className="p-6 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-200">
           <h2 className="text-xl font-bold mb-2">Restricted Access</h2>
-          <p>System Administrators do not have access to technician work orders.</p>
+          <p>{isSysAdmin ? 'System Administrators do not have access to technician work orders.' : 'Technician task queues are only available to lab technicians, managers, and institution administrators.'}</p>
         </div>
       </div>
     )
@@ -189,7 +246,21 @@ export default function MyTasks() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {isManagerOrAdmin && technicians.length > 0 && (
+            <select
+              aria-label="Filter by technician"
+              className="px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200"
+              value={selectedTechId}
+              onChange={(e) => setSelectedTechId(e.target.value)}
+            >
+              {technicians.map((tech) => (
+                <option key={tech.id} value={String(tech.id)}>
+                  {tech.fullName || tech.email}
+                </option>
+              ))}
+            </select>
+          )}
           <button
             type="button"
             className="px-3.5 py-2 text-sm font-semibold rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition"
@@ -461,6 +532,11 @@ export default function MyTasks() {
             <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">
               Starting this work order will transition <strong>{startModalTask.equipmentName}</strong> into <code>UNDER_MAINTENANCE</code> and create an active downtime log.
             </p>
+            {modalError && (
+              <div className="module-alert mb-3" role="alert">
+                {modalError}
+              </div>
+            )}
 
             <form onSubmit={handleConfirmStart} className="space-y-4 text-sm">
               <div>
@@ -523,6 +599,11 @@ export default function MyTasks() {
             <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">
               Recording completion will close the downtime log and restore <strong>{completeModalTask.equipmentName}</strong> to <code>AVAILABLE</code> status.
             </p>
+            {modalError && (
+              <div className="module-alert mb-3" role="alert">
+                {modalError}
+              </div>
+            )}
 
             <form onSubmit={handleConfirmComplete} className="space-y-4 text-sm">
               <div>

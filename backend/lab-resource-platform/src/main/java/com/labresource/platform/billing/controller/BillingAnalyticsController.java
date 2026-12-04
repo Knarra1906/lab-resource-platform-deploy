@@ -5,13 +5,19 @@ import com.labresource.platform.billing.model.EquipmentCostDTO;
 import com.labresource.platform.billing.model.FinancialSummaryDTO;
 import com.labresource.platform.billing.service.BillingAnalyticsService;
 import com.labresource.platform.common.security.ResourceAccessPolicy;
+import com.labresource.platform.institution.entity.Department;
 import com.labresource.platform.institution.entity.Institution;
+import com.labresource.platform.institution.repository.DepartmentRepository;
 import com.labresource.platform.institution.repository.InstitutionRepository;
+import com.labresource.platform.user.entity.User;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -23,6 +29,9 @@ public class BillingAnalyticsController {
     private final BillingAnalyticsService analyticsService;
     private final ResourceAccessPolicy resourceAccess;
     private final InstitutionRepository institutionRepository;
+
+    @Autowired(required = false)
+    private DepartmentRepository departmentRepository;
 
     public BillingAnalyticsController(
             BillingAnalyticsService analyticsService,
@@ -60,6 +69,15 @@ public class BillingAnalyticsController {
         Long scopedInstId = resolveInstitutionId(institutionId, authentication);
         LocalDate effectiveStart = startDate != null ? startDate : from;
         LocalDate effectiveEnd = endDate != null ? endDate : to;
+        if (effectiveStart != null && effectiveEnd != null && effectiveStart.isAfter(effectiveEnd)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "startDate cannot be after endDate.");
+        }
+        if (departmentId != null && !resourceAccess.isSystemAdmin(authentication) && departmentRepository != null && scopedInstId != null) {
+            Department dept = departmentRepository.findById(departmentId).orElse(null);
+            if (dept != null && !scopedInstId.equals(dept.getInstitutionId())) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Department does not belong to your institution.");
+            }
+        }
         return ResponseEntity.ok(analyticsService.getEquipmentCosts(scopedInstId, departmentId, effectiveStart, effectiveEnd));
     }
 
@@ -76,6 +94,14 @@ public class BillingAnalyticsController {
         Long scopedInstId = resolveInstitutionId(institutionId, authentication);
         LocalDate effectiveStart = startDate != null ? startDate : from;
         LocalDate effectiveEnd = endDate != null ? endDate : to;
+        boolean isPureDeptHead = resourceAccess.hasAnyRole(authentication, "DEPARTMENT_HEAD")
+                && !resourceAccess.hasAnyRole(authentication, "INSTITUTION_ADMIN", "LAB_MANAGER", "SYSTEM_ADMIN");
+        if (isPureDeptHead) {
+            User user = resourceAccess.currentUser(authentication).orElse(null);
+            Long deptId = user != null ? user.getDepartmentId() : null;
+            return ResponseEntity.ok(analyticsService.getDepartmentAllocationsForDepartment(
+                    scopedInstId, deptId, effectiveStart, effectiveEnd));
+        }
         return ResponseEntity.ok(analyticsService.getDepartmentAllocations(scopedInstId, effectiveStart, effectiveEnd));
     }
 

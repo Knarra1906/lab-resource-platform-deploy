@@ -1,7 +1,14 @@
 import { useEffect, useState, useCallback } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import api from '../../api/axiosInstance'
+import { formatApiErrorMessage } from '../../api/responseError'
 import { useAuth } from '../../context/AuthContext'
+import {
+  normalizeInstitutionDashboard,
+  normalizeLifecycleItem,
+  normalizeProcurementRecommendation,
+  normalizeSystemMonitoring,
+} from '../../access/dashboardModel.js'
 
 export default function InstitutionAdminDashboard() {
   const { user } = useAuth()
@@ -36,6 +43,10 @@ export default function InstitutionAdminDashboard() {
   const [userSearch, setUserSearch] = useState('')
   const [userRoleFilter, setUserRoleFilter] = useState('')
   const [actionMessage, setActionMessage] = useState('')
+  const [actionError, setActionError] = useState('')
+  const [error, setError] = useState('')
+  const [govModal, setGovModal] = useState(null)
+  const [govModalSubmitting, setGovModalSubmitting] = useState(false)
 
   // Fetch institutions for system admin
   useEffect(() => {
@@ -71,6 +82,7 @@ export default function InstitutionAdminDashboard() {
 
   // Load Tab 1: Overview
   const loadOverview = useCallback(async () => {
+    if (isSysAdmin && !institutionId) return
     setLoadingOverview(true)
     setOverviewError('')
     try {
@@ -84,25 +96,28 @@ export default function InstitutionAdminDashboard() {
     } finally {
       setLoadingOverview(false)
     }
-  }, [institutionId])
+  }, [institutionId, isSysAdmin])
 
   // Load Tab 2: Procurement
   const loadProcurement = useCallback(async () => {
+    if (isSysAdmin && !institutionId) return
     setLoadingProcurement(true)
     try {
       const q = new URLSearchParams()
       if (institutionId) q.append('institutionId', institutionId)
       const res = await api.get(`/api/dashboard/institution/procurement?${q.toString()}`)
       setProcurementList(Array.isArray(res.data) ? res.data : [])
-    } catch {
-      // Ignored
+      setError('')
+    } catch (err) {
+      setError(formatApiErrorMessage(err, 'Unable to load procurement recommendations.'))
     } finally {
       setLoadingProcurement(false)
     }
-  }, [institutionId])
+  }, [institutionId, isSysAdmin])
 
   // Load Tab 3: Lifecycle & ROI
   const loadLifecycle = useCallback(async (page = 0) => {
+    if (isSysAdmin && !institutionId) return
     setLoadingLifecycle(true)
     try {
       const q = new URLSearchParams()
@@ -112,70 +127,102 @@ export default function InstitutionAdminDashboard() {
       const res = await api.get(`/api/dashboard/institution/lifecycle?${q.toString()}`)
       setLifecycleData(res.data)
       setLifecyclePage(page)
-    } catch {
-      // Ignored
+      setError('')
+    } catch (err) {
+      setError(formatApiErrorMessage(err, 'Unable to load lifecycle & ROI metrics.'))
     } finally {
       setLoadingLifecycle(false)
     }
-  }, [institutionId])
+  }, [institutionId, isSysAdmin])
 
   // Load Tab 4: System Monitoring
   const loadSystem = useCallback(async () => {
+    if (isSysAdmin && !institutionId) return
     setLoadingSystem(true)
     try {
       const q = new URLSearchParams()
       if (institutionId) q.append('institutionId', institutionId)
       const res = await api.get(`/api/dashboard/institution/system?${q.toString()}`)
       setSystemData(res.data)
-    } catch {
-      // Ignored
+      setError('')
+    } catch (err) {
+      setError(formatApiErrorMessage(err, 'Unable to load system monitoring metrics.'))
     } finally {
       setLoadingSystem(false)
     }
-  }, [institutionId])
+  }, [institutionId, isSysAdmin])
 
   useEffect(() => {
+    if (isSysAdmin && !institutionId) return
     if (activeTab === 'OVERVIEW') loadOverview()
     if (activeTab === 'PROCUREMENT') loadProcurement()
     if (activeTab === 'LIFECYCLE') loadLifecycle(0)
     if (activeTab === 'SYSTEM') loadSystem()
-  }, [activeTab, loadOverview, loadProcurement, loadLifecycle, loadSystem])
+  }, [activeTab, isSysAdmin, institutionId, loadOverview, loadProcurement, loadLifecycle, loadSystem])
 
   // Approve Department Head
   const handleApproveDeptHead = async (userId) => {
+    setActionError('')
     try {
       await api.patch(`/api/users/${userId}/membership/approve`)
       setActionMessage('Department Head registration approved.')
       loadSystem()
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to approve Department Head.')
+      setActionError(err.response?.data?.message || 'Failed to approve Department Head.')
     }
   }
 
   // Reject Department Head
-  const handleRejectDeptHead = async (userId) => {
-    const reason = prompt('Enter rejection reason:')
-    if (!reason) return
-    try {
-      await api.patch(`/api/users/${userId}/membership/reject`, { reason })
-      setActionMessage('Department Head registration rejected.')
-      loadSystem()
-    } catch (err) {
-      alert(err.response?.data?.message || 'Failed to reject Department Head.')
-    }
+  const handleRejectDeptHead = (userId) => {
+    setActionError('')
+    setGovModal({
+      type: 'REJECT_DEPT_HEAD',
+      userId,
+      reason: 'Registration details could not be verified',
+    })
   }
 
   // Deactivate User
-  const handleDeactivateUser = async (userId, userEmail) => {
-    if (!window.confirm(`Are you sure you want to deactivate user ${userEmail}?`)) return
+  const handleDeactivateUser = (userId, userEmail) => {
+    setActionError('')
+    setGovModal({
+      type: 'DEACTIVATE_USER',
+      userId,
+      userEmail,
+    })
+  }
+
+  const handleConfirmGovernanceModal = async (e) => {
+    e.preventDefault()
+    if (!govModal || govModalSubmitting) return
+    setGovModalSubmitting(true)
+    setActionError('')
     try {
-      await api.patch(`/api/users/${userId}/deactivate`)
-      setActionMessage(`User ${userEmail} deactivated successfully.`)
+      if (govModal.type === 'REJECT_DEPT_HEAD') {
+        const reason = govModal.reason?.trim()
+        if (!reason) {
+          setActionError('Rejection reason is required.')
+          setGovModalSubmitting(false)
+          return
+        }
+        await api.patch(`/api/users/${govModal.userId}/membership/reject`, { reason })
+        setActionMessage('Department Head registration rejected.')
+      } else if (govModal.type === 'DEACTIVATE_USER') {
+        await api.patch(`/api/users/${govModal.userId}/deactivate`)
+        setActionMessage(`User ${govModal.userEmail} deactivated successfully.`)
+      }
+      setGovModal(null)
       loadSystem()
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to deactivate user.')
+      setActionError(err.response?.data?.message || 'Governance action failed.')
+      setGovModal(null)
+    } finally {
+      setGovModalSubmitting(false)
     }
   }
+
+  const normalizedOverview = overview ? normalizeInstitutionDashboard(overview) : null
+  const normalizedSystem = systemData ? normalizeSystemMonitoring(systemData) : null
 
   return (
     <div style={{ maxWidth: 1300, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 20 }}>
@@ -257,7 +304,7 @@ export default function InstitutionAdminDashboard() {
         </div>
       </section>
 
-      {/* Action toast message */}
+      {/* Action toast messages */}
       {actionMessage && (
         <div style={{
           padding: '10px 16px',
@@ -272,6 +319,13 @@ export default function InstitutionAdminDashboard() {
         }}>
           <span>{actionMessage}</span>
           <button type="button" onClick={() => setActionMessage('')} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--status-active)' }}>✕</button>
+        </div>
+      )}
+
+      {actionError && (
+        <div className="module-alert" role="alert" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <span>{actionError}</span>
+          <button type="button" onClick={() => setActionError('')} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'inherit' }}>✕</button>
         </div>
       )}
 
@@ -310,6 +364,12 @@ export default function InstitutionAdminDashboard() {
         ))}
       </div>
 
+      {error && activeTab !== 'OVERVIEW' && (
+        <div style={{ padding: 14, marginBottom: 16, background: 'var(--status-danger-bg)', color: 'var(--status-danger)', border: '1px solid var(--status-danger-border)', borderRadius: 8 }}>
+          {error}
+        </div>
+      )}
+
       {/* TAB 1: OVERVIEW */}
       {activeTab === 'OVERVIEW' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
@@ -325,24 +385,24 @@ export default function InstitutionAdminDashboard() {
             </div>
           )}
 
-          {overview && (
+          {normalizedOverview && (
             <>
               {/* Cost & Budget Summary Cards */}
-              <section style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 14 }}>
+              <section className="dashboard-kpi-4col">
                 <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 10, padding: 18 }}>
                   <div style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-muted)' }}>TOTAL USAGE REVENUE / COST</div>
-                  <div style={{ fontSize: '1.9rem', fontWeight: 800, color: '#0f766e', marginTop: 4 }}>
-                    ₹{Number(overview.costAndBudgetSummary?.totalUsageCost || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                  <div style={{ fontSize: '1.85rem', fontWeight: 800, color: 'var(--primary)', marginTop: 4, fontVariantNumeric: 'tabular-nums' }}>
+                    ₹{Number(normalizedOverview.costAndBudgetSummary.totalUsageCost || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                   </div>
                   <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: 4 }}>
-                    Across all institution bookings
+                    All internal &amp; external usage charges
                   </div>
                 </div>
 
                 <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 10, padding: 18 }}>
                   <div style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-muted)' }}>BUDGET ALLOCATED</div>
-                  <div style={{ fontSize: '1.9rem', fontWeight: 800, color: 'var(--text)', marginTop: 4 }}>
-                    ₹{Number(overview.costAndBudgetSummary?.totalBudgetAllocated || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                  <div style={{ fontSize: '1.85rem', fontWeight: 800, color: 'var(--text)', marginTop: 4, fontVariantNumeric: 'tabular-nums' }}>
+                    ₹{Number(normalizedOverview.costAndBudgetSummary.totalBudgetAllocated || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                   </div>
                   <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: 4 }}>
                     Department budgets for current fiscal year
@@ -351,18 +411,18 @@ export default function InstitutionAdminDashboard() {
 
                 <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 10, padding: 18 }}>
                   <div style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-muted)' }}>BUDGET SPENT</div>
-                  <div style={{ fontSize: '1.9rem', fontWeight: 800, color: '#0284c7', marginTop: 4 }}>
-                    ₹{Number(overview.costAndBudgetSummary?.totalBudgetSpent || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                  <div style={{ fontSize: '1.85rem', fontWeight: 800, color: 'var(--accent-ocean)', marginTop: 4, fontVariantNumeric: 'tabular-nums' }}>
+                    ₹{Number(normalizedOverview.costAndBudgetSummary.totalBudgetSpent || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                   </div>
                   <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: 4 }}>
-                    Spent amount from internal charges
+                    Spent amount from internal department charges
                   </div>
                 </div>
 
                 <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 10, padding: 18 }}>
                   <div style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-muted)' }}>BUDGET UTILIZATION</div>
-                  <div style={{ fontSize: '1.9rem', fontWeight: 800, color: (overview.costAndBudgetSummary?.budgetUtilizationPercentage || 0) > 90 ? '#dc2626' : '#16a34a', marginTop: 4 }}>
-                    {Number(overview.costAndBudgetSummary?.budgetUtilizationPercentage || 0).toFixed(1)}%
+                  <div style={{ fontSize: '1.85rem', fontWeight: 800, color: normalizedOverview.costAndBudgetSummary.budgetUtilizationPercentage > 90 ? 'var(--status-danger)' : 'var(--status-active)', marginTop: 4, fontVariantNumeric: 'tabular-nums' }}>
+                    {normalizedOverview.costAndBudgetSummary.budgetUtilizationPercentage.toFixed(1)}%
                   </div>
                   <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: 4 }}>
                     Overall fiscal consumption rate
@@ -388,28 +448,28 @@ export default function InstitutionAdminDashboard() {
                   </div>
                 </div>
 
-                {(!overview.departmentUtilization || overview.departmentUtilization.length === 0) ? (
+                {normalizedOverview.departmentUtilization.length === 0 ? (
                   <div style={{ padding: '20px 0', color: 'var(--text-muted)', fontSize: '0.9rem' }}>
                     No department utilization data recorded yet.
                   </div>
                 ) : (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-                    {overview.departmentUtilization.map((d) => {
-                      const rate = d.utilizationPercentage || 0.0
-                      const isHigh = rate >= 70.0
-                      const isMid = rate >= 40.0 && rate < 70.0
+                    {normalizedOverview.departmentUtilization.map((d) => {
+                      const rate = d.averageUtilization
+                      const isHigh = rate >= d.targetUtilization
+                      const isMid = rate >= 40.0 && rate < d.targetUtilization
                       const barColor = isHigh ? 'var(--status-active)' : isMid ? 'var(--status-pending)' : 'var(--status-danger)'
                       return (
                         <div key={d.departmentId} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem' }}>
                             <strong style={{ color: 'var(--text)' }}>{d.departmentName}</strong>
                             <span style={{ fontWeight: 700, color: barColor, fontVariantNumeric: 'tabular-nums' }}>
-                              {rate.toFixed(1)}% {rate >= 70.0 ? '(Target Met)' : ''}
+                              {rate.toFixed(1)}% {rate >= d.targetUtilization ? '(Target Met)' : ''}
                             </span>
                           </div>
                           <div style={{ height: 10, background: 'var(--surface-secondary)', borderRadius: 5, overflow: 'hidden', position: 'relative' }}>
                             <div style={{ width: `${Math.min(100, rate)}%`, height: '100%', background: barColor }} />
-                            <div style={{ position: 'absolute', top: 0, left: '70%', width: 2, height: '100%', background: 'var(--text)' }} title="Target 70%" />
+                            <div style={{ position: 'absolute', top: 0, left: `${d.targetUtilization}%`, width: 2, height: '100%', background: 'var(--text)' }} title={`Target ${d.targetUtilization}%`} />
                           </div>
                         </div>
                       )
@@ -419,31 +479,47 @@ export default function InstitutionAdminDashboard() {
               </section>
 
               {/* Monthly Trends & Idle Equipment Alerts */}
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: 20 }}>
-                {/* Monthly Trends Line Chart representation */}
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 360px), 1fr))', gap: 20 }}>
+                {/* Monthly Trends Visual Column Chart */}
                 <section style={{
                   background: 'var(--surface)',
                   border: '1px solid var(--border)',
                   borderRadius: 12,
                   padding: 20
                 }}>
-                  <h2 style={{ fontSize: '1.1rem', fontWeight: 700, margin: '0 0 12px', color: 'var(--text)' }}>
-                    📈 Monthly Utilization Trends
-                  </h2>
-                  {(!overview.monthlyUtilizationTrends || overview.monthlyUtilizationTrends.length === 0) ? (
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+                    <h2 style={{ fontSize: '1.1rem', fontWeight: 700, margin: 0, color: 'var(--text)' }}>
+                      📈 Monthly Utilization Trends
+                    </h2>
+                    <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Target 70%</span>
+                  </div>
+                  {normalizedOverview.monthlyUtilizationTrends.length === 0 ? (
                     <div style={{ padding: '24px 0', color: 'var(--text-muted)', fontSize: '0.85rem' }}>
-                      Historical monthly snapshot trends will appear once snapshots are captured.
+                      Historical monthly snapshot trends will appear once daily utilization snapshots are captured.
                     </div>
                   ) : (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                      {overview.monthlyUtilizationTrends.map((t) => (
-                        <div key={t.snapshotDate} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid var(--border)', paddingBottom: 6 }}>
-                          <span style={{ fontSize: '0.85rem', color: 'var(--text)' }}>{t.snapshotDate}</span>
-                          <span style={{ fontWeight: 700, color: '#0284c7', fontSize: '0.85rem' }}>
-                            {t.averageUtilizationPercentage?.toFixed(1) || '0.0'}% avg utilization
-                          </span>
-                        </div>
-                      ))}
+                    <div className="monthly-trends-chart" role="region" aria-label="Monthly utilization trends chart">
+                      <div className="monthly-trends-plot">
+                        <div className="monthly-trends-target-line" title="70% Target" />
+                        {normalizedOverview.monthlyUtilizationTrends.map((t) => {
+                          const barHeight = Math.max(4, Math.min(100, t.averageUtilization))
+                          return (
+                            <div
+                              key={t.label}
+                              className="monthly-trends-bar-col"
+                              title={`${t.label}: ${t.averageUtilization.toFixed(1)}% (${t.sessionCount} sessions, ${t.totalUsedHours.toFixed(1)}h used)`}
+                            >
+                              <span className="monthly-trends-value">{t.averageUtilization.toFixed(1)}%</span>
+                              <div className="monthly-trends-bar" style={{ height: `${barHeight}%` }} />
+                            </div>
+                          )
+                        })}
+                      </div>
+                      <div className="monthly-trends-xlabels">
+                        {normalizedOverview.monthlyUtilizationTrends.map((t) => (
+                          <span key={`label-${t.label}`} className="monthly-trends-xlabel">{t.label}</span>
+                        ))}
+                      </div>
                     </div>
                   )}
                 </section>
@@ -459,34 +535,42 @@ export default function InstitutionAdminDashboard() {
                     <h2 style={{ fontSize: '1.1rem', fontWeight: 700, margin: 0, color: 'var(--text)' }}>
                       ⚠️ Idle Equipment Alerts
                     </h2>
-                    <span style={{ fontSize: '0.75rem', color: '#b45309', background: '#fef3c7', padding: '2px 8px', borderRadius: 6, fontWeight: 700 }}>
-                      0 bookings in 30 days
+                    <span style={{
+                      fontSize: '0.75rem',
+                      color: 'var(--status-pending)',
+                      background: 'var(--status-pending-bg)',
+                      border: '1px solid var(--status-pending-border)',
+                      padding: '2px 8px',
+                      borderRadius: 6,
+                      fontWeight: 700
+                    }}>
+                      14+ days idle
                     </span>
                   </div>
 
-                  {(!overview.idleEquipmentAlerts || overview.idleEquipmentAlerts.length === 0) ? (
-                    <div style={{ padding: '24px 0', color: '#16a34a', fontSize: '0.85rem' }}>
+                  {normalizedOverview.idleEquipmentAlerts.length === 0 ? (
+                    <div style={{ padding: '24px 0', color: 'var(--status-active)', fontSize: '0.85rem' }}>
                       ✓ Excellent! No idle equipment detected across the institution.
                     </div>
                   ) : (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                      {overview.idleEquipmentAlerts.slice(0, 5).map((item) => (
+                      {normalizedOverview.idleEquipmentAlerts.slice(0, 5).map((item) => (
                         <div
                           key={item.equipmentId}
                           style={{
                             display: 'flex',
                             justifyContent: 'space-between',
                             alignItems: 'center',
-                            background: '#fffbeb',
-                            border: '1px solid #fde68a',
+                            background: 'var(--status-pending-bg)',
+                            border: '1px solid var(--status-pending-border)',
                             borderRadius: 8,
                             padding: '8px 12px'
                           }}
                         >
                           <div>
-                            <strong style={{ fontSize: '0.85rem', color: '#78350f' }}>{item.equipmentName}</strong>
-                            <div style={{ fontSize: '0.75rem', color: '#92400e' }}>
-                              {item.departmentName || 'No Department'} • {item.category || 'General'}
+                            <strong style={{ fontSize: '0.85rem', color: 'var(--text)' }}>{item.equipmentName}</strong>
+                            <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                              {item.departmentName || 'General'} • {item.daysIdle || 14}+ days idle
                             </div>
                           </div>
                           <Link
@@ -494,8 +578,9 @@ export default function InstitutionAdminDashboard() {
                             style={{
                               fontSize: '0.75rem',
                               fontWeight: 600,
-                              color: '#b45309',
-                              textDecoration: 'underline'
+                              color: 'var(--status-pending)',
+                              textDecoration: 'underline',
+                              whiteSpace: 'nowrap'
                             }}
                           >
                             Inspect →
@@ -508,7 +593,7 @@ export default function InstitutionAdminDashboard() {
               </div>
 
               {/* Inter-Institution Sharing & Cross-Department Sharing */}
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: 20 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 360px), 1fr))', gap: 20 }}>
                 {/* Inter-Institution Sharing Analytics */}
                 <section style={{
                   background: 'var(--surface)',
@@ -528,18 +613,18 @@ export default function InstitutionAdminDashboard() {
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 10 }}>
                     <div style={{ background: 'var(--surface-secondary)', border: '1px solid var(--border)', borderRadius: 8, padding: 12 }}>
                       <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 600 }}>ACTIVE AGREEMENTS</span>
-                      <div style={{ fontSize: '1.6rem', fontWeight: 800, color: '#0f766e', marginTop: 2 }}>
-                        {overview.sharingAnalytics?.activeAgreementsCount ?? 0}
+                      <div style={{ fontSize: '1.6rem', fontWeight: 800, color: 'var(--primary)', marginTop: 2, fontVariantNumeric: 'tabular-nums' }}>
+                        {normalizedOverview.sharingAnalytics.approvedAgreements}
                       </div>
                       <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                        of {overview.sharingAnalytics?.totalAgreementsCount ?? 0} total
+                        of {normalizedOverview.sharingAnalytics.totalSharingRequests} total
                       </span>
                     </div>
 
                     <div style={{ background: 'var(--surface-secondary)', border: '1px solid var(--border)', borderRadius: 8, padding: 12 }}>
                       <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 600 }}>SHARED BOOKING HOURS</span>
-                      <div style={{ fontSize: '1.6rem', fontWeight: 800, color: '#0284c7', marginTop: 2 }}>
-                        {overview.sharingAnalytics?.totalSharedBookingHours != null ? Number(overview.sharingAnalytics.totalSharedBookingHours).toFixed(1) : '0.0'}h
+                      <div style={{ fontSize: '1.6rem', fontWeight: 800, color: 'var(--accent-ocean)', marginTop: 2, fontVariantNumeric: 'tabular-nums' }}>
+                        {normalizedOverview.sharingAnalytics.sharedBookingHours.toFixed(1)}h
                       </div>
                       <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>External usage</span>
                     </div>
@@ -547,7 +632,7 @@ export default function InstitutionAdminDashboard() {
                     <div style={{ gridColumn: 'span 2', background: 'var(--status-active-bg)', border: '1px solid var(--status-active-border)', borderRadius: 8, padding: 12 }}>
                       <span style={{ fontSize: '0.75rem', color: 'var(--status-active)', fontWeight: 600 }}>ACCRUED SHARING REVENUE</span>
                       <div style={{ fontSize: '1.7rem', fontWeight: 800, color: 'var(--status-active)', marginTop: 2, fontVariantNumeric: 'tabular-nums' }}>
-                        ₹{Number(overview.sharingAnalytics?.accruedSharingRevenue || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                        ₹{Number(normalizedOverview.sharingAnalytics.accruedSharingRevenue || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                       </div>
                       <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
                         Partner billing receivables
@@ -567,20 +652,20 @@ export default function InstitutionAdminDashboard() {
                     <h2 style={{ fontSize: '1.1rem', fontWeight: 700, margin: 0, color: 'var(--text)' }}>
                       🔄 Cross-Department Collaboration
                     </h2>
-                    <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#0284c7' }}>
-                      {overview.crossDepartmentSharing?.totalCrossDepartmentHours?.toFixed(1) || '0.0'} total hours
+                    <span style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--accent-ocean)', fontVariantNumeric: 'tabular-nums' }}>
+                      {normalizedOverview.crossDepartmentSharing.totalCrossDepartmentHours.toFixed(1)} total hours
                     </span>
                   </div>
 
-                  {(!overview.crossDepartmentSharing?.topDepartmentPairs || overview.crossDepartmentSharing.topDepartmentPairs.length === 0) ? (
+                  {normalizedOverview.crossDepartmentSharing.topDepartmentPairs.length === 0 ? (
                     <div style={{ padding: '24px 0', color: 'var(--text-muted)', fontSize: '0.85rem' }}>
                       No cross-department bookings recorded in this period.
                     </div>
                   ) : (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                      {overview.crossDepartmentSharing.topDepartmentPairs.map((pair, idx) => (
+                      {normalizedOverview.crossDepartmentSharing.topDepartmentPairs.map((pair, idx) => (
                         <div
-                          key={idx}
+                          key={`${pair.equipmentDepartmentName}-${pair.userDepartmentName}-${idx}`}
                           style={{
                             display: 'flex',
                             justifyContent: 'space-between',
@@ -595,10 +680,10 @@ export default function InstitutionAdminDashboard() {
                           <div>
                             <span style={{ fontWeight: 700, color: 'var(--text)' }}>{pair.equipmentDepartmentName}</span>
                             <span style={{ color: 'var(--text-muted)', margin: '0 6px' }}>↔</span>
-                            <span style={{ fontWeight: 600, color: '#0f766e' }}>{pair.userDepartmentName}</span>
+                            <span style={{ fontWeight: 600, color: 'var(--primary)' }}>{pair.userDepartmentName}</span>
                           </div>
-                          <div style={{ textAlign: 'right' }}>
-                            <strong style={{ color: '#0284c7' }}>{pair.sharedHours?.toFixed(1)}h</strong>
+                          <div style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
+                            <strong style={{ color: 'var(--accent-ocean)' }}>{pair.hoursUsed.toFixed(1)}h</strong>
                             <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginLeft: 6 }}>
                               ({pair.bookingCount} bookings)
                             </span>
@@ -649,10 +734,11 @@ export default function InstitutionAdminDashboard() {
               No procurement recommendations triggered. All laboratory equipment operating within normal limits.
             </div>
           ) : (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 14 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))', gap: 14 }}>
               {procurementList
                 .filter((r) => procurementFilter === 'ALL' || r.reasonCode === procurementFilter)
-                .map((rec) => {
+                .map((rawRec, idx) => {
+                  const rec = normalizeProcurementRecommendation(rawRec, idx)
                   const badgeColor = rec.reasonCode === 'HIGH_DEMAND'
                     ? 'var(--status-pending)'
                     : rec.reasonCode === 'HIGH_MAINTENANCE'
@@ -665,7 +751,7 @@ export default function InstitutionAdminDashboard() {
                       : 'var(--accent-ocean-light)'
                   return (
                     <div
-                      key={rec.equipmentId}
+                      key={rec.key}
                       style={{
                         background: 'var(--surface)',
                         border: '1px solid var(--border)',
@@ -687,17 +773,17 @@ export default function InstitutionAdminDashboard() {
                             padding: '3px 8px',
                             borderRadius: 6
                           }}>
-                            {rec.reasonCode?.replaceAll('_', ' ')}
+                            {rec.reasonCode.replaceAll('_', ' ')}
                           </span>
                           <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-                            {rec.departmentName || 'General'}
+                            {rec.categoryName}
                           </span>
                         </div>
                         <strong style={{ display: 'block', fontSize: '1.05rem', color: 'var(--text)', marginTop: 8 }}>
                           {rec.equipmentName}
                         </strong>
                         <p style={{ margin: '8px 0 0', fontSize: '0.85rem', color: 'var(--text)' }}>
-                          {rec.recommendation}
+                          {rec.recommendationMessage}
                         </p>
                       </div>
 
@@ -706,18 +792,24 @@ export default function InstitutionAdminDashboard() {
                         paddingTop: 10,
                         display: 'flex',
                         justifyContent: 'space-between',
+                        flexWrap: 'wrap',
+                        gap: 8,
                         alignItems: 'center',
                         fontSize: '0.8rem',
-                        color: 'var(--text-muted)'
+                        color: 'var(--text-muted)',
+                        fontVariantNumeric: 'tabular-nums'
                       }}>
-                        {rec.bookingRatePercentage != null && (
-                          <span>Booking Rate: <strong>{rec.bookingRatePercentage.toFixed(1)}%</strong></span>
+                        {rec.bookingRate != null && (
+                          <span>Booking Rate: <strong>{Number(rec.bookingRate).toFixed(1)}%</strong></span>
                         )}
-                        {rec.waitlistCount != null && (
-                          <span>Waitlist: <strong>{rec.waitlistCount}</strong></span>
+                        {rec.waitlistEntries != null && (
+                          <span>Waitlist: <strong>{rec.waitlistEntries}</strong></span>
                         )}
-                        {rec.maintenanceCostPercentage != null && (
-                          <span>Maint/Cost: <strong>{rec.maintenanceCostPercentage.toFixed(1)}%</strong></span>
+                        {rec.utilizationRate != null && (
+                          <span>Utilization (90d): <strong>{Number(rec.utilizationRate).toFixed(1)}%</strong></span>
+                        )}
+                        {rec.maintenanceCostRatio != null && (
+                          <span>Maint/Cost: <strong>{Number(rec.maintenanceCostRatio).toFixed(1)}%</strong></span>
                         )}
                       </div>
                     </div>
@@ -769,7 +861,8 @@ export default function InstitutionAdminDashboard() {
                     </tr>
                   </thead>
                   <tbody>
-                    {lifecycleData.content.map((item) => {
+                    {lifecycleData.content.map((rawItem) => {
+                      const item = normalizeLifecycleItem(rawItem)
                       const roi = item.roiPercentage
                       const roiColor = roi == null ? 'var(--text-muted)' : roi >= 0 ? 'var(--status-active)' : 'var(--status-danger)'
                       const roiBg = roi == null ? 'var(--surface-secondary)' : roi >= 0 ? 'var(--status-active-bg)' : 'var(--status-danger-bg)'
@@ -788,10 +881,10 @@ export default function InstitutionAdminDashboard() {
                               fontWeight: 700,
                               padding: '2px 6px',
                               borderRadius: 4,
-                              background: item.status === 'AVAILABLE' ? 'var(--status-active-bg)' : 'var(--status-pending-bg)',
-                              color: item.status === 'AVAILABLE' ? 'var(--status-active)' : 'var(--status-pending)'
+                              background: item.currentStatus === 'AVAILABLE' ? 'var(--status-active-bg)' : 'var(--status-pending-bg)',
+                              color: item.currentStatus === 'AVAILABLE' ? 'var(--status-active)' : 'var(--status-pending)'
                             }}>
-                              {item.status}
+                              {item.currentStatus}
                             </span>
                           </td>
                           <td style={{ padding: '10px 12px', whiteSpace: 'nowrap' }}>
@@ -810,7 +903,7 @@ export default function InstitutionAdminDashboard() {
                             {item.workOrderCount ?? 0}
                           </td>
                           <td style={{ padding: '10px 12px', textAlign: 'right', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
-                            {item.downtimeHours != null ? Number(item.downtimeHours).toFixed(1) : '0.0'}
+                            {item.totalDowntimeHours.toFixed(1)}
                           </td>
                           <td style={{ padding: '10px 12px', textAlign: 'right', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
                             {item.purchaseCost != null ? `₹${Number(item.purchaseCost).toLocaleString('en-IN', { minimumFractionDigits: 2 })}` : '—'}
@@ -827,9 +920,10 @@ export default function InstitutionAdminDashboard() {
                               padding: '2px 8px',
                               borderRadius: 6,
                               background: roiBg,
-                              color: roiColor
+                              color: roiColor,
+                              fontVariantNumeric: 'tabular-nums'
                             }}>
-                              {roi != null ? `${roi.toFixed(1)}%` : 'N/A'}
+                              {roi != null ? `${Number(roi).toFixed(2)}%` : 'N/A'}
                             </span>
                           </td>
                         </tr>
@@ -887,51 +981,51 @@ export default function InstitutionAdminDashboard() {
             <div style={{ textAlign: 'center', padding: '30px 0', color: 'var(--text-muted)' }}>
               Loading platform telemetry and governance records…
             </div>
-          ) : systemData && (
+          ) : normalizedSystem && (
             <>
               {/* Telemetry metrics */}
               <section style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 14 }}>
                 <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 10, padding: 16 }}>
                   <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)', fontWeight: 600 }}>REGISTERED USERS</span>
                   <div style={{ fontSize: '1.8rem', fontWeight: 800, color: 'var(--text)', marginTop: 4 }}>
-                    {systemData.totalUsers ?? 0}
+                    {normalizedSystem.totalUsers}
                   </div>
                 </div>
 
                 <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 10, padding: 16 }}>
                   <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)', fontWeight: 600 }}>ACTIVE EQUIPMENT</span>
-                  <div style={{ fontSize: '1.8rem', fontWeight: 800, color: '#16a34a', marginTop: 4 }}>
-                    {systemData.activeEquipmentCount ?? 0}
+                  <div style={{ fontSize: '1.8rem', fontWeight: 800, color: 'var(--status-active)', marginTop: 4 }}>
+                    {normalizedSystem.activeEquipmentCount}
                   </div>
                 </div>
 
                 <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 10, padding: 16 }}>
                   <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)', fontWeight: 600 }}>UNDER MAINTENANCE</span>
-                  <div style={{ fontSize: '1.8rem', fontWeight: 800, color: '#d97706', marginTop: 4 }}>
-                    {systemData.equipmentUnderMaintenanceCount ?? 0}
+                  <div style={{ fontSize: '1.8rem', fontWeight: 800, color: 'var(--status-pending)', marginTop: 4 }}>
+                    {normalizedSystem.equipmentUnderMaintenanceCount}
                   </div>
                 </div>
 
                 <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 10, padding: 16 }}>
                   <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)', fontWeight: 600 }}>FAILED NOTIFICATIONS (7D)</span>
-                  <div style={{ fontSize: '1.8rem', fontWeight: 800, color: (systemData.failedNotificationsLast7Days || 0) > 0 ? '#dc2626' : '#16a34a', marginTop: 4 }}>
-                    {systemData.failedNotificationsLast7Days ?? 0}
+                  <div style={{ fontSize: '1.8rem', fontWeight: 800, color: normalizedSystem.failedNotificationsLast7Days > 0 ? 'var(--status-danger)' : 'var(--status-active)', marginTop: 4 }}>
+                    {normalizedSystem.failedNotificationsLast7Days}
                   </div>
-                  {(systemData.failedNotificationsLast7Days || 0) > 0 && (
-                    <small style={{ color: '#dc2626' }}>Delivery warnings detected</small>
+                  {normalizedSystem.failedNotificationsLast7Days > 0 && (
+                    <small style={{ color: 'var(--status-danger)' }}>Delivery warnings detected</small>
                   )}
                 </div>
 
                 <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 10, padding: 16 }}>
                   <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)', fontWeight: 600 }}>LAST SNAPSHOT DATE</span>
                   <div style={{ fontSize: '1.2rem', fontWeight: 700, color: 'var(--text)', marginTop: 8 }}>
-                    {systemData.lastUtilizationSnapshotDate || 'None captured'}
+                    {normalizedSystem.lastUtilizationSnapshotDate || 'None captured'}
                   </div>
                 </div>
               </section>
 
               {/* Pending Department Heads Approvals */}
-              {systemData.pendingDepartmentHeads && systemData.pendingDepartmentHeads.length > 0 && (
+              {normalizedSystem.pendingDepartmentHeads.length > 0 && (
                 <section style={{
                   background: 'var(--status-pending-bg)',
                   border: '1px solid var(--status-pending-border)',
@@ -942,7 +1036,7 @@ export default function InstitutionAdminDashboard() {
                     ⏳ Pending Department Head Registrations
                   </h3>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                    {systemData.pendingDepartmentHeads.map((u) => (
+                    {normalizedSystem.pendingDepartmentHeads.map((u) => (
                       <div
                         key={u.id}
                         style={{
@@ -1021,7 +1115,7 @@ export default function InstitutionAdminDashboard() {
                     </p>
                   </div>
 
-                  <div style={{ display: 'flex', gap: 10 }}>
+                  <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
                     <input
                       type="text"
                       placeholder="Search users…"
@@ -1070,7 +1164,7 @@ export default function InstitutionAdminDashboard() {
                       </tr>
                     </thead>
                     <tbody>
-                      {(systemData.users || [])
+                      {(normalizedSystem.users || [])
                         .filter((u) => {
                           const matchesSearch = !userSearch ||
                             (u.fullName && u.fullName.toLowerCase().includes(userSearch.toLowerCase())) ||
@@ -1148,6 +1242,52 @@ export default function InstitutionAdminDashboard() {
               </section>
             </>
           )}
+        </div>
+      )}
+
+      {govModal && (
+        <div className="modal-backdrop" onClick={() => setGovModal(null)}>
+          <div className="modal-card" style={{ maxWidth: 440, width: '100%', padding: 24 }} onClick={(e) => e.stopPropagation()}>
+            <h3 style={{ margin: '0 0 8px', fontSize: '1.1rem', fontWeight: 700 }}>
+              {govModal.type === 'REJECT_DEPT_HEAD' ? 'Reject Department Head Registration' : 'Deactivate User Account'}
+            </h3>
+            <p style={{ margin: '0 0 14px', fontSize: '0.875rem', color: 'var(--text-muted)' }}>
+              {govModal.type === 'REJECT_DEPT_HEAD'
+                ? 'Provide a clear reason for rejecting this Department Head application.'
+                : `Are you sure you want to deactivate ${govModal.userEmail}? They will no longer be able to sign in.`}
+            </p>
+            <form onSubmit={handleConfirmGovernanceModal} className="booking-form">
+              {govModal.type === 'REJECT_DEPT_HEAD' && (
+                <div className="form-field">
+                  <label htmlFor="gov-reject-reason">Rejection Reason *</label>
+                  <textarea
+                    id="gov-reject-reason"
+                    rows={3}
+                    required
+                    value={govModal.reason || ''}
+                    onChange={(e) => setGovModal((prev) => ({ ...prev, reason: e.target.value }))}
+                  />
+                </div>
+              )}
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 16 }}>
+                <button type="button" className="secondary-button" onClick={() => setGovModal(null)} disabled={govModalSubmitting}>
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="button button-primary"
+                  style={{ background: 'var(--status-danger)', borderColor: 'var(--status-danger)' }}
+                  disabled={govModalSubmitting}
+                >
+                  {govModalSubmitting
+                    ? 'Processing…'
+                    : govModal.type === 'REJECT_DEPT_HEAD'
+                      ? 'Confirm Rejection'
+                      : 'Confirm Deactivation'}
+                </button>
+              </div>
+            </form>
+          </div>
         </div>
       )}
     </div>

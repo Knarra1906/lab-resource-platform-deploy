@@ -113,4 +113,28 @@ class AnalyticsControllerTests {
         assertThat(response.getBody()).hasSize(1);
         assertThat(response.getBody().getFirst().getAlertLevel()).isEqualTo("CRITICAL");
     }
+
+    @Test
+    void getEquipmentUtilizationClampsDepartmentHeadToOwnDeptAndForbidsForeignDept() {
+        var hod = new com.labresource.platform.user.entity.User();
+        hod.setId(5L);
+        hod.setInstitutionId(1L);
+        hod.setDepartmentId(3L);
+
+        when(resourceAccess.scopedInstitutionId(eq(null), eq(auth))).thenReturn(1L);
+        when(resourceAccess.hasAnyRole(eq(auth), eq("DEPARTMENT_HEAD"))).thenReturn(true);
+        when(resourceAccess.hasAnyRole(eq(auth), eq("LAB_MANAGER"), eq("INSTITUTION_ADMIN"), eq("SYSTEM_ADMIN"))).thenReturn(false);
+        when(resourceAccess.currentUser(auth)).thenReturn(java.util.Optional.of(hod));
+        when(service.getEquipmentUtilizationRates(eq(1L), eq(3L), any(), any(), any(), any()))
+                .thenReturn(List.of());
+
+        ResponseEntity<List<EquipmentUtilizationRateDto>> okResp = controller.getEquipmentUtilization(
+                null, null, null, null, null, null, auth);
+        assertThat(okResp.getStatusCode().value()).isEqualTo(200);
+
+        org.junit.jupiter.api.Assertions.assertThrows(
+                org.springframework.web.server.ResponseStatusException.class,
+                () -> controller.getEquipmentUtilization(null, 99L, null, null, null, null, auth)
+        );
+    }
 }

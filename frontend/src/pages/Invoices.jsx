@@ -2,19 +2,25 @@ import { useState, useEffect, useCallback } from 'react'
 import api from '../api/axiosInstance'
 import { useAuth } from '../context/AuthContext'
 import { formatAmount, formatSharedTime } from '../access/sharedFormatting.js'
+import { formatApiErrorMessage } from '../api/responseError.js'
 import {
   INVOICE_STATUSES,
   INVOICE_TYPES,
   getInvoiceStatusBadge,
+  isInvoiceOverdue,
   validateInvoiceGeneration,
 } from '../access/billingWorkflow.js'
 import { downloadInvoicePdf } from '../access/reportWorkflow.js'
+import ConfirmDialog from '../components/ConfirmDialog.jsx'
 
 export default function Invoices() {
   const { user } = useAuth()
-  const isSysAdmin = user?.roles?.includes('SYSTEM_ADMIN')
+  const roles = user?.roles || []
+  const isSysAdmin = roles.includes('SYSTEM_ADMIN')
+  const isInstitutionAdmin = roles.includes('INSTITUTION_ADMIN')
+  const canViewSummaryAndIssued = roles.some((r) => ['INSTITUTION_ADMIN', 'LAB_MANAGER', 'SYSTEM_ADMIN'].includes(r))
 
-  const [activeTab, setActiveTab] = useState('ISSUED') // 'ISSUED' or 'RECEIVED'
+  const [activeTab, setActiveTab] = useState(canViewSummaryAndIssued ? 'ISSUED' : 'RECEIVED') // 'ISSUED' or 'RECEIVED'
   const [institutionId, setInstitutionId] = useState('')
   const [institutions, setInstitutions] = useState([])
   const [departments, setDepartments] = useState([])
@@ -45,6 +51,7 @@ export default function Invoices() {
   const [invoiceDetail, setInvoiceDetail] = useState(null)
   const [loadingDetail, setLoadingDetail] = useState(false)
   const [actionInProgress, setActionInProgress] = useState(false)
+  const [pendingInvoiceAction, setPendingInvoiceAction] = useState(null)
 
   // Generate Invoice Modal State
   const [genModalOpen, setGenModalOpen] = useState(false)
@@ -62,31 +69,46 @@ export default function Invoices() {
   const [loadingPreview, setLoadingPreview] = useState(false)
   const [submittingInvoice, setSubmittingInvoice] = useState(false)
   const [genErrors, setGenErrors] = useState({})
+  const [genModalError, setGenModalError] = useState('')
 
-  // Load institutions & departments
+  // Load institutions & departments when needed
   useEffect(() => {
-    api.get('/api/institutions')
-      .then((res) => setInstitutions(Array.isArray(res.data) ? res.data : []))
-      .catch(() => setInstitutions([]))
+    if (isSysAdmin) {
+      api.get('/api/institutions')
+        .then((res) => setInstitutions(Array.isArray(res.data) ? res.data : []))
+        .catch(() => setInstitutions([]))
+    }
 
-    api.get('/api/departments')
-      .then((res) => setDepartments(Array.isArray(res.data) ? res.data : []))
-      .catch(() => setDepartments([]))
-  }, [])
+    if (isInstitutionAdmin) {
+      if (!isSysAdmin) {
+        api.get('/api/institutions')
+          .then((res) => setInstitutions(Array.isArray(res.data) ? res.data : []))
+          .catch(() => setInstitutions([]))
+      }
+      api.get('/api/departments')
+        .then((res) => setDepartments(Array.isArray(res.data) ? res.data : []))
+        .catch(() => setDepartments([]))
+    }
+  }, [isSysAdmin, isInstitutionAdmin])
 
   const fetchSummary = useCallback(async () => {
+    if (!canViewSummaryAndIssued) {
+      setLoadingSummary(false)
+      return
+    }
     setLoadingSummary(true)
     try {
       const params = {}
       if (institutionId) params.institutionId = institutionId
-      const res = await api.get('/api/billing/summary', { params })
+      const res = await api.get('/api/billing/invoices/summary', { params })
       setSummary(res.data)
     } catch (err) {
       console.error('Failed to load financial summary', err)
+      setError((prev) => prev || formatApiErrorMessage(err, 'Unable to load financial summary.'))
     } finally {
       setLoadingSummary(false)
     }
-  }, [institutionId])
+  }, [institutionId, canViewSummaryAndIssued])
 
   const fetchInvoices = useCallback(async () => {
     setLoadingInvoices(true)
@@ -98,19 +120,20 @@ export default function Invoices() {
         size: pageSize,
       }
       if (statusFilter) params.status = statusFilter
-      if (overdueOnly) params.overdueOnly = true
-      if (fromDate) params.from = fromDate
-      if (toDate) params.to = toDate
+      if (fromDate) params.startDate = fromDate
+      if (toDate) params.endDate = toDate
       if (institutionId) params.institutionId = institutionId
 
       const res = await api.get(endpoint, { params })
       const data = res.data
-      setInvoices(Array.isArray(data?.content) ? data.content : [])
+      const rawList = Array.isArray(data?.content) ? data.content : []
+      const filteredList = overdueOnly ? rawList.filter((inv) => isInvoiceOverdue(inv)) : rawList
+      setInvoices(filteredList)
       setTotalPages(data?.totalPages || 1)
-      setTotalElements(data?.totalElements || 0)
+      setTotalElements(overdueOnly ? filteredList.length : (data?.totalElements || 0))
     } catch (err) {
       console.error('Failed to load invoices', err)
-      setError('Unable to load invoices.')
+      setError(formatApiErrorMessage(err, 'Unable to load invoices.'))
     } finally {
       setLoadingInvoices(false)
     }
@@ -130,7 +153,7 @@ export default function Invoices() {
       setInvoiceDetail(res.data)
     } catch (err) {
       console.error('Failed to load invoice details', err)
-      setError('Unable to load invoice details.')
+      setError(formatApiErrorMessage(err, 'Unable to load invoice details.'))
     } finally {
       setLoadingDetail(false)
     }
@@ -142,13 +165,20 @@ export default function Invoices() {
   }
 
   // Lifecycle actions
-  const handleInvoiceAction = async (action) => {
+  const handleInvoiceAction = (action) => {
     if (!selectedInvoiceId) return
+    setPendingInvoiceAction(action)
+  }
+
+  const executeInvoiceAction = async (action) => {
+    if (!selectedInvoiceId || !action) return
+    setPendingInvoiceAction(null)
     setActionInProgress(true)
     setError('')
     try {
       await api.post(`/api/billing/invoices/${selectedInvoiceId}/${action}`)
-      setNotice(`Invoice successfully ${action === 'pay' ? 'marked as paid' : action + 'd'}.`)
+      const verb = action === 'pay' ? 'marked as paid' : action === 'cancel' ? 'cancelled' : 'issued'
+      setNotice(`Invoice successfully ${verb}.`)
       // Refresh current detail and list
       const res = await api.get(`/api/billing/invoices/${selectedInvoiceId}`)
       setInvoiceDetail(res.data)
@@ -157,13 +187,13 @@ export default function Invoices() {
       setTimeout(() => setNotice(''), 4000)
     } catch (err) {
       console.error(`Failed to ${action} invoice`, err)
-      setError(err?.response?.data?.message || `Failed to ${action} invoice.`)
+      setError(formatApiErrorMessage(err, `Failed to ${action} invoice.`))
     } finally {
       setActionInProgress(false)
     }
   }
 
-  // Load preview when opening or changing generate invoice inputs
+  // Load client-side preview from pending charges when opening or changing generate invoice inputs
   const handleFetchPreview = useCallback(async (type, targetId, from, to) => {
     if (!targetId) {
       setGenPreview(null)
@@ -171,66 +201,106 @@ export default function Invoices() {
     }
     setLoadingPreview(true)
     try {
-      const params = {
-        invoiceType: type,
-        targetId,
-      }
-      if (from) params.from = from
-      if (to) params.to = to
+      const params = { status: 'PENDING', size: 100 }
+      if (from) params.startDate = from
+      if (to) params.endDate = to
       if (institutionId) params.institutionId = institutionId
 
-      const res = await api.get('/api/billing/invoices/generate/preview', { params })
-      setGenPreview(res.data)
+      const res = await api.get('/api/billing/charges', { params })
+      const allCharges = Array.isArray(res.data?.content) ? res.data.content : (Array.isArray(res.data) ? res.data : [])
+      const numericTarget = Number(targetId)
+      const matching = allCharges.filter((ch) => {
+        if (type === 'INTER_INSTITUTION') {
+          const typeOk = ch.chargeType === 'EXTERNAL' || ch.chargeType === 'INTER_INSTITUTION'
+          return typeOk && (
+            Number(ch.userInstitutionId) === numericTarget ||
+            Number(ch.recipientInstitutionId) === numericTarget
+          )
+        }
+        const typeOk = ch.chargeType === 'INTERNAL' || ch.chargeType === 'INTERNAL_USAGE'
+        return typeOk && Number(ch.departmentId) === numericTarget
+      })
+      const subtotal = matching.reduce((sum, ch) => sum + Number(ch.calculatedAmount ?? ch.amount ?? 0), 0)
+      const taxRate = type === 'INTER_INSTITUTION' ? 18 : 0
+      const taxAmount = Number(((subtotal * taxRate) / 100).toFixed(2))
+      setGenPreview({
+        pendingChargesCount: matching.length,
+        subtotal,
+        taxRate,
+        taxAmount,
+        totalAmount: subtotal + taxAmount,
+      })
     } catch (err) {
-      console.error('Failed to fetch invoice preview', err)
+      console.error('Failed to calculate invoice preview', err)
       setGenPreview(null)
     } finally {
       setLoadingPreview(false)
     }
   }, [institutionId])
 
+  const partnerInstitutions = institutions.filter(
+    (inst) => !user?.institutionId || Number(inst.id) !== Number(user.institutionId)
+  )
+
   const handleOpenGenerateModal = () => {
-    const defaultTarget = institutions[0]?.id ? String(institutions[0].id) : ''
+    const defaultTarget = partnerInstitutions[0]?.id ? String(partnerInstitutions[0].id) : ''
     setGenType('INTER_INSTITUTION')
     setGenTargetId(defaultTarget)
     setGenFrom('')
     setGenTo('')
     setGenNotes('')
     setGenErrors({})
+    setGenModalError('')
     setGenModalOpen(true)
     handleFetchPreview('INTER_INSTITUTION', defaultTarget, '', '')
   }
 
   const handleGenerateInvoice = async (e) => {
     e.preventDefault()
-    const payload = {
+    const validationInput = {
       invoiceType: genType,
       clientInstitutionId: genType === 'INTER_INSTITUTION' ? Number(genTargetId) : null,
       departmentId: genType === 'DEPARTMENT_CHARGEBACK' ? Number(genTargetId) : null,
       dueDate: genDueDate,
-      from: genFrom || null,
-      to: genTo || null,
-      notes: genNotes || null,
     }
 
-    const { isValid, errors } = validateInvoiceGeneration(payload)
+    const { isValid, errors } = validateInvoiceGeneration(validationInput)
     if (!isValid) {
       setGenErrors(errors)
       return
     }
 
+    const today = new Date().toISOString().slice(0, 10)
+    const thirtyDaysAgo = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10)
+    const apiPayload = {
+      invoiceType: genType,
+      recipientInstitutionId: genType === 'INTER_INSTITUTION' ? Number(genTargetId) : null,
+      recipientDepartmentId: genType === 'DEPARTMENT_CHARGEBACK' ? Number(genTargetId) : null,
+      periodStart: genFrom || thirtyDaysAgo,
+      periodEnd: genTo || today,
+      dueDate: genDueDate,
+      notes: genNotes || null,
+    }
+
     setSubmittingInvoice(true)
+    setGenModalError('')
     setError('')
     try {
-      const res = await api.post('/api/billing/invoices/generate', payload)
-      setNotice(`Draft invoice ${res.data?.invoiceNumber || ''} generated successfully.`)
+      const res = await api.post('/api/billing/invoices/generate', apiPayload)
+      const createdList = Array.isArray(res.data) ? res.data : (res.data ? [res.data] : [])
+      if (createdList.length === 0) {
+        setNotice('No pending charges matched the selected recipient and period.')
+      } else {
+        const numbers = createdList.map((inv) => inv.invoiceNumber).filter(Boolean).join(', ')
+        setNotice(`${createdList.length} draft invoice${createdList.length > 1 ? 's' : ''}${numbers ? ` (${numbers})` : ''} generated successfully.`)
+      }
       setGenModalOpen(false)
       fetchInvoices()
       fetchSummary()
       setTimeout(() => setNotice(''), 4000)
     } catch (err) {
       console.error('Failed to generate invoice', err)
-      setError(err?.response?.data?.message || 'Failed to generate invoice.')
+      setGenModalError(formatApiErrorMessage(err, 'Failed to generate invoice.'))
     } finally {
       setSubmittingInvoice(false)
     }
@@ -246,14 +316,15 @@ export default function Invoices() {
               Manage inter-institution sharing invoices and department chargebacks
             </p>
           </div>
-          <button
-            type="button"
-            className="button-primary"
-            onClick={handleOpenGenerateModal}
-            style={{ display: 'flex', alignItems: 'center', gap: 8 }}
-          >
-            ➕ Generate Invoice
-          </button>
+          {isInstitutionAdmin && (
+            <button
+              type="button"
+              className="button button-primary"
+              onClick={handleOpenGenerateModal}
+            >
+              ➕ Generate Invoice
+            </button>
+          )}
         </div>
       </header>
 
@@ -270,7 +341,8 @@ export default function Invoices() {
       )}
 
       {/* Financial Summary Cards */}
-      <div style={{
+      {canViewSummaryAndIssued && (
+        <div style={{
         display: 'grid',
         gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
         gap: 16,
@@ -281,10 +353,10 @@ export default function Invoices() {
             Total Invoiced (Issued)
           </small>
           <div style={{ fontSize: '1.35rem', fontWeight: 700, marginTop: 4 }}>
-            {formatAmount(summary?.totalInvoicedIssued || 0)}
+            {formatAmount(summary?.issuedInvoiced ?? summary?.totalInvoicedIssued ?? 0)}
           </div>
           <small style={{ color: '#64748b', fontSize: '0.75rem' }}>
-            Received: {formatAmount(summary?.totalInvoicedReceived || 0)}
+            Received: {formatAmount(summary?.receivedInvoiced ?? summary?.totalInvoicedReceived ?? 0)}
           </small>
         </div>
 
@@ -292,69 +364,72 @@ export default function Invoices() {
           <small style={{ color: 'var(--text-muted, #64748b)', fontSize: '0.75rem', fontWeight: 600, textTransform: 'uppercase' }}>
             Total Paid
           </small>
-          <div style={{ fontSize: '1.35rem', fontWeight: 700, marginTop: 4, color: '#16a34a' }}>
-            {formatAmount(summary?.totalPaidIssued || 0)}
+          <div style={{ fontSize: '1.35rem', fontWeight: 700, marginTop: 4, color: 'var(--status-active)' }}>
+            {formatAmount(summary?.issuedPaid ?? summary?.totalPaidIssued ?? 0)}
           </div>
-          <small style={{ color: '#16a34a', fontSize: '0.75rem' }}>
+          <small style={{ color: 'var(--status-active)', fontSize: '0.75rem' }}>
             Collected revenue
           </small>
         </div>
 
-        <div style={{ background: 'var(--bg-card, #ffffff)', padding: 16, borderRadius: 8, border: '1px solid var(--border-color, #e2e8f0)', boxShadow: '0 1px 3px rgba(0,0,0,0.04)' }}>
+        <div style={{ background: 'var(--surface, var(--bg-card, #ffffff))', padding: 16, borderRadius: 8, border: '1px solid var(--border, #e2e8f0)', boxShadow: '0 1px 3px rgba(0,0,0,0.04)' }}>
           <small style={{ color: 'var(--text-muted, #64748b)', fontSize: '0.75rem', fontWeight: 600, textTransform: 'uppercase' }}>
             Outstanding Balance
           </small>
-          <div style={{ fontSize: '1.35rem', fontWeight: 700, marginTop: 4, color: '#0284c7' }}>
-            {formatAmount(summary?.totalOutstandingIssued || 0)}
+          <div style={{ fontSize: '1.35rem', fontWeight: 700, marginTop: 4, color: 'var(--accent-ocean)' }}>
+            {formatAmount(summary?.issuedOutstanding ?? summary?.totalOutstandingIssued ?? 0)}
           </div>
-          <small style={{ color: '#0284c7', fontSize: '0.75rem' }}>
+          <small style={{ color: 'var(--accent-ocean)', fontSize: '0.75rem' }}>
             Awaiting settlement
           </small>
         </div>
 
-        <div style={{ background: 'var(--bg-card, #ffffff)', padding: 16, borderRadius: 8, border: '1px solid var(--border-color, #e2e8f0)', boxShadow: '0 1px 3px rgba(0,0,0,0.04)' }}>
+        <div style={{ background: 'var(--surface, var(--bg-card, #ffffff))', padding: 16, borderRadius: 8, border: '1px solid var(--border, #e2e8f0)', boxShadow: '0 1px 3px rgba(0,0,0,0.04)' }}>
           <small style={{ color: 'var(--text-muted, #64748b)', fontSize: '0.75rem', fontWeight: 600, textTransform: 'uppercase' }}>
             Overdue Balance
           </small>
-          <div style={{ fontSize: '1.35rem', fontWeight: 700, marginTop: 4, color: '#dc2626' }}>
-            {formatAmount(summary?.totalOverdueIssued || 0)}
+          <div style={{ fontSize: '1.35rem', fontWeight: 700, marginTop: 4, color: 'var(--status-danger)' }}>
+            {formatAmount(summary?.issuedOverdue ?? summary?.totalOverdueIssued ?? 0)}
           </div>
-          <small style={{ color: '#dc2626', fontSize: '0.75rem' }}>
+          <small style={{ color: 'var(--status-danger)', fontSize: '0.75rem' }}>
             Past due date
           </small>
         </div>
 
-        <div style={{ background: 'var(--bg-card, #ffffff)', padding: 16, borderRadius: 8, border: '1px solid var(--border-color, #e2e8f0)', boxShadow: '0 1px 3px rgba(0,0,0,0.04)' }}>
+        <div style={{ background: 'var(--surface, var(--bg-card, #ffffff))', padding: 16, borderRadius: 8, border: '1px solid var(--border, #e2e8f0)', boxShadow: '0 1px 3px rgba(0,0,0,0.04)' }}>
           <small style={{ color: 'var(--text-muted, #64748b)', fontSize: '0.75rem', fontWeight: 600, textTransform: 'uppercase' }}>
             Un-invoiced Pending
           </small>
-          <div style={{ fontSize: '1.35rem', fontWeight: 700, marginTop: 4, color: '#d97706' }}>
-            {formatAmount(summary?.pendingUninvoicedChargesAmount || 0)}
+          <div style={{ fontSize: '1.35rem', fontWeight: 700, marginTop: 4, color: 'var(--status-pending)' }}>
+            {formatAmount(summary?.pendingChargesAmount ?? summary?.pendingUninvoicedChargesAmount ?? 0)}
           </div>
-          <small style={{ color: '#d97706', fontSize: '0.75rem' }}>
-            {summary?.pendingUninvoicedChargesCount || 0} pending charges
+          <small style={{ color: 'var(--status-pending)', fontSize: '0.75rem' }}>
+            {summary?.pendingChargesCount ?? summary?.pendingUninvoicedChargesCount ?? 0} pending charges
           </small>
         </div>
-      </div>
+        </div>
+      )}
 
       {/* Tabs */}
       <div style={{ display: 'flex', gap: 8, borderBottom: '1px solid var(--border-color, #e2e8f0)', marginBottom: 20 }}>
-        <button
-          type="button"
-          onClick={() => { setActiveTab('ISSUED'); setPage(0) }}
-          style={{
-            padding: '10px 18px',
-            border: 'none',
-            background: 'none',
-            cursor: 'pointer',
-            fontWeight: 600,
-            fontSize: '0.95rem',
-            borderBottom: activeTab === 'ISSUED' ? '2px solid var(--primary, #0284c7)' : '2px solid transparent',
-            color: activeTab === 'ISSUED' ? 'var(--primary, #0284c7)' : 'var(--text-muted, #64748b)',
-          }}
-        >
-          📤 Issued Invoices (Outgoing)
-        </button>
+        {canViewSummaryAndIssued && (
+          <button
+            type="button"
+            onClick={() => { setActiveTab('ISSUED'); setPage(0) }}
+            style={{
+              padding: '10px 18px',
+              border: 'none',
+              background: 'none',
+              cursor: 'pointer',
+              fontWeight: 600,
+              fontSize: '0.95rem',
+              borderBottom: activeTab === 'ISSUED' ? '2px solid var(--primary, #0284c7)' : '2px solid transparent',
+              color: activeTab === 'ISSUED' ? 'var(--primary, #0284c7)' : 'var(--text-muted, #64748b)',
+            }}
+          >
+            📤 Issued Invoices (Outgoing)
+          </button>
+        )}
         <button
           type="button"
           onClick={() => { setActiveTab('RECEIVED'); setPage(0) }}
@@ -396,7 +471,7 @@ export default function Invoices() {
               className="input-select"
               style={{ width: '100%', padding: '6px 10px', borderRadius: 6, border: '1px solid var(--border-color, #cbd5e1)' }}
             >
-              <option value="">All My Institutions</option>
+              <option value="">All Institutions</option>
               {institutions.map((inst) => (
                 <option key={inst.id} value={inst.id}>{inst.name}</option>
               ))}
@@ -521,13 +596,13 @@ export default function Invoices() {
                       </td>
                       <td style={{ padding: '12px 16px', fontSize: '0.9rem' }}>
                         {activeTab === 'ISSUED' ? (
-                          inv.clientInstitutionName || (inv.departmentName ? `Dept: ${inv.departmentName}` : '—')
+                          inv.recipientInstitutionName || inv.clientInstitutionName || ((inv.recipientDepartmentName || inv.departmentName) ? `Dept: ${inv.recipientDepartmentName || inv.departmentName}` : '—')
                         ) : (
-                          inv.issuingInstitutionName || '—'
+                          inv.institutionName || inv.issuingInstitutionName || '—'
                         )}
                       </td>
                       <td style={{ padding: '12px 16px', fontSize: '0.85rem', whiteSpace: 'nowrap' }}>
-                        {inv.issueDate || '—'}
+                        {inv.issuedAt ? formatSharedTime(inv.issuedAt) : (inv.issueDate || '—')}
                       </td>
                       <td style={{ padding: '12px 16px', fontSize: '0.85rem', color: statusBadge.isOverdue ? '#dc2626' : 'inherit', fontWeight: statusBadge.isOverdue ? 600 : 'normal', whiteSpace: 'nowrap' }}>
                         {inv.dueDate || '—'}
@@ -677,13 +752,21 @@ export default function Invoices() {
                     <button
                       type="button"
                       className="button-secondary"
-                      onClick={() => downloadInvoicePdf(api, invoiceDetail.invoice.id, invoiceDetail.invoice.invoiceNumber)}
+                      onClick={async () => {
+                        try {
+                          await downloadInvoicePdf(api, invoiceDetail.invoice.id, invoiceDetail.invoice.invoiceNumber)
+                        } catch (err) {
+                          setError(formatApiErrorMessage(err, 'Unable to download invoice PDF.'))
+                        }
+                      }}
                       style={{ padding: '6px 14px', fontSize: '0.85rem', display: 'flex', alignItems: 'center', gap: 6 }}
                     >
                       📄 Download PDF
                     </button>
 
-                    {invoiceDetail.invoice.status === 'DRAFT' && (
+                    {isInstitutionAdmin
+                      && (!user?.institutionId || Number(invoiceDetail.invoice.institutionId) === Number(user.institutionId))
+                      && invoiceDetail.invoice.status === 'DRAFT' && (
                       <>
                         <button
                           type="button"
@@ -706,14 +789,16 @@ export default function Invoices() {
                       </>
                     )}
 
-                    {invoiceDetail.invoice.status === 'ISSUED' && (
+                    {isInstitutionAdmin
+                      && (!user?.institutionId || Number(invoiceDetail.invoice.institutionId) === Number(user.institutionId))
+                      && invoiceDetail.invoice.status === 'ISSUED' && (
                       <>
                         <button
                           type="button"
                           className="button-primary"
                           onClick={() => handleInvoiceAction('pay')}
                           disabled={actionInProgress}
-                          style={{ padding: '6px 14px', fontSize: '0.85rem', backgroundColor: '#16a34a' }}
+                          style={{ padding: '6px 14px', fontSize: '0.85rem' }}
                         >
                           {actionInProgress ? 'Processing…' : '💳 Mark as Paid'}
                         </button>
@@ -735,17 +820,17 @@ export default function Invoices() {
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, fontSize: '0.9rem' }}>
                   <div>
                     <span style={{ color: 'var(--text-muted, #64748b)', fontSize: '0.75rem', display: 'block' }}>Issuing Institution</span>
-                    <strong>{invoiceDetail.invoice.issuingInstitutionName || '—'}</strong>
+                    <strong>{invoiceDetail.invoice.institutionName || invoiceDetail.invoice.issuingInstitutionName || '—'}</strong>
                   </div>
                   <div>
                     <span style={{ color: 'var(--text-muted, #64748b)', fontSize: '0.75rem', display: 'block' }}>Recipient</span>
                     <strong>
-                      {invoiceDetail.invoice.clientInstitutionName || invoiceDetail.invoice.departmentName || '—'}
+                      {invoiceDetail.invoice.recipientInstitutionName || invoiceDetail.invoice.clientInstitutionName || invoiceDetail.invoice.recipientDepartmentName || invoiceDetail.invoice.departmentName || '—'}
                     </strong>
                   </div>
                   <div>
                     <span style={{ color: 'var(--text-muted, #64748b)', fontSize: '0.75rem', display: 'block' }}>Issue Date</span>
-                    <span>{invoiceDetail.invoice.issueDate || '—'}</span>
+                    <span>{invoiceDetail.invoice.issuedAt ? formatSharedTime(invoiceDetail.invoice.issuedAt) : (invoiceDetail.invoice.issueDate || '—')}</span>
                   </div>
                   <div>
                     <span style={{ color: 'var(--text-muted, #64748b)', fontSize: '0.75rem', display: 'block' }}>Due Date</span>
@@ -785,7 +870,7 @@ export default function Invoices() {
                               {item.usageMinutes}m ({Number(item.usageHours || 0).toFixed(2)}h)
                             </td>
                             <td style={{ padding: '8px 12px', textAlign: 'right' }}>
-                              {formatAmount(item.hourlyRateSnapshot)}/h
+                              {formatAmount(item.hourlyRate ?? item.hourlyRateSnapshot)}/h
                             </td>
                             <td style={{ padding: '8px 12px', textAlign: 'right', fontWeight: 600 }}>
                               {formatAmount(item.amount)}
@@ -868,6 +953,11 @@ export default function Invoices() {
             </h2>
 
             <form onSubmit={handleGenerateInvoice}>
+              {genModalError && (
+                <div className="module-alert" style={{ marginBottom: 14 }} role="alert">
+                  {genModalError}
+                </div>
+              )}
               <div style={{ marginBottom: 14 }}>
                 <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: 4 }}>
                   Invoice Type
@@ -878,7 +968,7 @@ export default function Invoices() {
                     const newType = e.target.value
                     setGenType(newType)
                     const target = newType === 'INTER_INSTITUTION'
-                      ? (institutions[0]?.id ? String(institutions[0].id) : '')
+                      ? (partnerInstitutions[0]?.id ? String(partnerInstitutions[0].id) : '')
                       : (departments[0]?.id ? String(departments[0].id) : '')
                     setGenTargetId(target)
                     handleFetchPreview(newType, target, genFrom, genTo)
@@ -906,7 +996,7 @@ export default function Invoices() {
                   style={{ width: '100%', padding: '8px 10px', borderRadius: 6, border: '1px solid var(--border-color, #cbd5e1)' }}
                 >
                   {genType === 'INTER_INSTITUTION' ? (
-                    institutions.map((i) => (
+                    partnerInstitutions.map((i) => (
                       <option key={i.id} value={i.id}>{i.name}</option>
                     ))
                   ) : (
@@ -1035,7 +1125,7 @@ export default function Invoices() {
                 <button
                   type="submit"
                   className="button-primary"
-                  disabled={submittingInvoice || !genPreview || Number(genPreview.pendingChargesCount || 0) === 0}
+                  disabled={submittingInvoice || !genTargetId}
                 >
                   {submittingInvoice ? 'Generating…' : 'Generate Invoice'}
                 </button>
@@ -1044,6 +1134,27 @@ export default function Invoices() {
           </div>
         </div>
       )}
+      <ConfirmDialog
+        open={Boolean(pendingInvoiceAction)}
+        title={
+          pendingInvoiceAction === 'pay'
+            ? 'Mark Invoice as Paid'
+            : pendingInvoiceAction === 'cancel'
+              ? 'Cancel Invoice'
+              : 'Issue Draft Invoice'
+        }
+        message={
+          pendingInvoiceAction === 'pay'
+            ? 'Mark this invoice as PAID?'
+            : pendingInvoiceAction === 'cancel'
+              ? 'Cancel this invoice? Underlying charges will be released back to pending.'
+              : 'Issue this draft invoice now? Once issued, its line items are finalized.'
+        }
+        confirmText={pendingInvoiceAction === 'cancel' ? 'Cancel Invoice' : 'Confirm'}
+        variant={pendingInvoiceAction === 'cancel' ? 'danger' : 'primary'}
+        onCancel={() => setPendingInvoiceAction(null)}
+        onConfirm={() => executeInvoiceAction(pendingInvoiceAction)}
+      />
     </div>
   )
 }

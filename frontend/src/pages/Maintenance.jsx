@@ -1,13 +1,15 @@
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import api from '../api/axiosInstance'
+import api, { API_BASE_URL } from '../api/axiosInstance'
 import { formatApiErrorMessage } from '../api/responseError.js'
 import { useAuth } from '../context/AuthContext'
 import DocumentUploadModal from '../components/DocumentUploadModal'
+import ConfirmDialog from '../components/ConfirmDialog'
 import {
   WORK_ORDER_STATUSES,
   WORK_ORDER_TYPES,
   MAINTENANCE_PRIORITIES,
+  canSubmitMaintenanceRequest,
   canViewWorkOrders,
   getWorkOrderStatusBadge,
   getScheduleStatusBadge,
@@ -75,6 +77,7 @@ export default function Maintenance() {
   const [loading, setLoading] = useState(false)
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
+  const [confirmDeleteSchedule, setConfirmDeleteSchedule] = useState(null)
 
   // 1. Overview & Analytics State
   const [downtimeSummary, setDowntimeSummary] = useState(null)
@@ -131,6 +134,12 @@ export default function Maintenance() {
 
   const [cancelModalWo, setCancelModalWo] = useState(null)
   const [cancelReason, setCancelReason] = useState('')
+  const [modalError, setModalError] = useState('')
+
+  function toLocalDateTimeInput(date = new Date()) {
+    const pad = (n) => String(n).padStart(2, '0')
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
+  }
 
   // 3. Maintenance Requests State
   const [requestSubTab, setRequestSubTab] = useState(isStaff ? 'queue' : 'mine')
@@ -347,6 +356,7 @@ export default function Maintenance() {
   async function handleAssignTechnician(e) {
     e.preventDefault()
     if (!assignModalWo || !assignTechId) return
+    setModalError('')
     try {
       await api.post(`/api/maintenance/work-orders/${assignModalWo.id}/assign`, { technicianId: assignTechId })
       setNotice(`Technician assigned to work order ${assignModalWo.workOrderNumber}.`)
@@ -356,7 +366,7 @@ export default function Maintenance() {
         loadWorkOrderDetail(assignModalWo.id)
       }
     } catch (err) {
-      setError(errorMessage(err, 'Failed to assign technician.'))
+      setModalError(errorMessage(err, 'Failed to assign technician.'))
     }
   }
 
@@ -378,6 +388,7 @@ export default function Maintenance() {
   async function handleStartWorkOrder(e) {
     e.preventDefault()
     if (!startModalWo || !startExpectedEnd) return
+    setModalError('')
     try {
       await api.post(`/api/maintenance/work-orders/${startModalWo.id}/start`, {
         expectedEndTime: startExpectedEnd,
@@ -390,13 +401,14 @@ export default function Maintenance() {
         loadWorkOrderDetail(startModalWo.id)
       }
     } catch (err) {
-      setError(errorMessage(err, 'Failed to start work order.'))
+      setModalError(errorMessage(err, 'Failed to start work order.'))
     }
   }
 
   async function handleExtendWorkOrder(e) {
     e.preventDefault()
     if (!extendModalWo || !extendEndTime) return
+    setModalError('')
     try {
       await api.post(`/api/maintenance/work-orders/${extendModalWo.id}/extend`, {
         newExpectedEndTime: extendEndTime,
@@ -409,13 +421,14 @@ export default function Maintenance() {
         loadWorkOrderDetail(extendModalWo.id)
       }
     } catch (err) {
-      setError(errorMessage(err, 'Failed to extend work order.'))
+      setModalError(errorMessage(err, 'Failed to extend work order.'))
     }
   }
 
   async function handleCompleteWorkOrder(e) {
     e.preventDefault()
     if (!completeModalWo || !completeNotes.trim()) return
+    setModalError('')
     try {
       const payload = {
         resolutionNotes: completeNotes.trim(),
@@ -425,9 +438,14 @@ export default function Maintenance() {
         payload.reportDocumentId = completeUploadedDoc.id
         payload.reportReference = completeUploadedDoc.fileName
       }
-      if (completeModalWo.type === 'CALIBRATION') {
-        payload.calibrationDate = completeCalDate || new Date().toISOString().split('T')[0]
-        payload.calibrationResult = completeCalResult || 'PASS'
+      if ((completeModalWo.workOrderType || completeModalWo.type) === 'CALIBRATION') {
+        const calDate = completeCalDate || toLocalDateTimeInput().split('T')[0]
+        if (completeCalNextDue && completeCalNextDue <= calDate) {
+          setModalError('Next calibration due date must be after the calibration date.')
+          return
+        }
+        payload.calibrationDate = calDate
+        payload.result = completeCalResult || 'PASS'
         if (completeCalNextDue) payload.nextDueDate = completeCalNextDue
         if (completeCalCertNumber) payload.certificateNumber = completeCalCertNumber
         if (completeUploadedDoc) {
@@ -444,13 +462,14 @@ export default function Maintenance() {
         loadWorkOrderDetail(completeModalWo.id)
       }
     } catch (err) {
-      setError(errorMessage(err, 'Failed to complete work order.'))
+      setModalError(errorMessage(err, 'Failed to complete work order.'))
     }
   }
 
   async function handleCancelWorkOrder(e) {
     e.preventDefault()
     if (!cancelModalWo || !cancelReason.trim()) return
+    setModalError('')
     try {
       await api.post(`/api/maintenance/work-orders/${cancelModalWo.id}/cancel`, {
         reason: cancelReason.trim(),
@@ -462,7 +481,7 @@ export default function Maintenance() {
         loadWorkOrderDetail(cancelModalWo.id)
       }
     } catch (err) {
-      setError(errorMessage(err, 'Failed to cancel work order.'))
+      setModalError(errorMessage(err, 'Failed to cancel work order.'))
     }
   }
 
@@ -512,6 +531,7 @@ export default function Maintenance() {
   async function handleApproveRequest(e) {
     e.preventDefault()
     if (!approveModalReq) return
+    setModalError('')
     try {
       const res = await api.post(`/api/maintenance/requests/${approveModalReq.id}/approve`, {
         remarks: approveRemarks.trim() || 'Approved for corrective maintenance',
@@ -521,13 +541,14 @@ export default function Maintenance() {
       setApproveRemarks('')
       loadQueueRequests()
     } catch (err) {
-      setError(errorMessage(err, 'Failed to approve request.'))
+      setModalError(errorMessage(err, 'Failed to approve request.'))
     }
   }
 
   async function handleRejectRequest(e) {
     e.preventDefault()
     if (!rejectModalReq || !rejectRemarks.trim()) return
+    setModalError('')
     try {
       await api.post(`/api/maintenance/requests/${rejectModalReq.id}/reject`, {
         remarks: rejectRemarks.trim(),
@@ -537,7 +558,7 @@ export default function Maintenance() {
       setRejectRemarks('')
       loadQueueRequests()
     } catch (err) {
-      setError(errorMessage(err, 'Failed to reject request.'))
+      setModalError(errorMessage(err, 'Failed to reject request.'))
     }
   }
 
@@ -582,8 +603,13 @@ export default function Maintenance() {
     }
   }
 
-  async function handleDeleteSchedule(sched) {
-    if (!window.confirm(`Delete preventive schedule "${sched.title}"?`)) return
+  function handleDeleteSchedule(sched) {
+    setConfirmDeleteSchedule(sched)
+  }
+
+  async function executeDeleteSchedule(sched) {
+    if (!sched) return
+    setConfirmDeleteSchedule(null)
     try {
       await api.delete(`/api/maintenance/schedules/${sched.id}`)
       setNotice(`Schedule "${sched.title}" deleted.`)
@@ -619,17 +645,19 @@ export default function Maintenance() {
           <p>Work orders, preventive schedules, problem requests, and equipment downtime tracking.</p>
         </div>
         <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-          <button
-            type="button"
-            className="secondary-button"
-            onClick={() => {
-              setReportForm({ equipmentId: '', title: '', description: '', priority: 'MEDIUM' })
-              setReportError('')
-              setReportModalOpen(true)
-            }}
-          >
-            ⚠️ Report a Problem
-          </button>
+          {canSubmitMaintenanceRequest(roles) && (
+            <button
+              type="button"
+              className="secondary-button"
+              onClick={() => {
+                setReportForm({ equipmentId: '', title: '', description: '', priority: 'MEDIUM' })
+                setReportError('')
+                setReportModalOpen(true)
+              }}
+            >
+              ⚠️ Report a Problem
+            </button>
+          )}
           {isLabManager && (
             <button
               type="button"
@@ -797,7 +825,7 @@ export default function Maintenance() {
               <div className="analytics-metric-card" style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: '12px', padding: '16px', boxShadow: 'var(--shadow)' }}>
                 <span style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Facility Impact</span>
                 <div style={{ fontSize: '1.8rem', fontWeight: 800, marginTop: '6px', color: 'var(--text)' }}>
-                  {downtimeSummary.openHoursLostPercentage}%
+                  {downtimeSummary.percentageOpenHoursLost ?? downtimeSummary.openHoursLostPercentage ?? 0}%
                 </div>
                 <small style={{ color: 'var(--text-muted)' }}>Of available open hours lost</small>
               </div>
@@ -837,10 +865,10 @@ export default function Maintenance() {
                               borderRadius: '4px',
                               fontSize: '12px',
                               fontWeight: 700,
-                              background: eq.percentageLost > 15 ? 'rgba(239, 68, 68, 0.15)' : 'rgba(16, 185, 129, 0.15)',
-                              color: eq.percentageLost > 15 ? '#ef4444' : '#10b981',
+                              background: (eq.percentageOpenHoursLost ?? eq.percentageLost ?? 0) > 15 ? 'rgba(239, 68, 68, 0.15)' : 'rgba(16, 185, 129, 0.15)',
+                              color: (eq.percentageOpenHoursLost ?? eq.percentageLost ?? 0) > 15 ? '#ef4444' : '#10b981',
                             }}>
-                              {eq.percentageLost}%
+                              {(eq.percentageOpenHoursLost ?? eq.percentageLost ?? 0)}%
                             </span>
                           </td>
                         </tr>
@@ -1098,7 +1126,8 @@ export default function Maintenance() {
                             try {
                               const res = await api.get(`/api/documents/${selectedWorkOrder.reportDocumentId}/access-url`)
                               if (res.data?.accessUrl) {
-                                window.open(res.data.accessUrl, '_blank')
+                                const docUrl = res.data.accessUrl
+                            window.open(docUrl?.startsWith('/') ? `${API_BASE_URL}${docUrl}` : docUrl, '_blank', 'noopener,noreferrer')
                               }
                             } catch {
                               setError('Failed to generate document access URL.')
@@ -1134,7 +1163,7 @@ export default function Maintenance() {
                         className="button button-primary"
                         onClick={() => {
                           setStartModalWo(selectedWorkOrder)
-                          const defaultEnd = new Date(Date.now() + 4 * 3600000).toISOString().slice(0, 16)
+                          const defaultEnd = toLocalDateTimeInput(new Date(Date.now() + 4 * 3600000))
                           setStartExpectedEnd(defaultEnd)
                           fetchStartPreview(selectedWorkOrder.id, defaultEnd)
                         }}
@@ -1143,25 +1172,30 @@ export default function Maintenance() {
                       </button>
                   )}
 
+                  {isLabManager &&
+                    selectedWorkOrder.status === 'IN_PROGRESS' && (
+                      <button
+                        type="button"
+                        className="secondary-button"
+                        onClick={() => {
+                          setModalError('')
+                          setExtendModalWo(selectedWorkOrder)
+                          setExtendEndTime('')
+                          setExtendReason('')
+                        }}
+                      >
+                        ⏱️ Extend Downtime
+                      </button>
+                  )}
+
                   {(isLabManager || (isTechnician && selectedWorkOrder.assignedTo === user?.id)) &&
                     selectedWorkOrder.status === 'IN_PROGRESS' && (
-                      <>
-                        <button
-                          type="button"
-                          className="secondary-button"
-                          onClick={() => {
-                            setExtendModalWo(selectedWorkOrder)
-                            setExtendEndTime('')
-                            setExtendReason('')
-                          }}
-                        >
-                          ⏱️ Extend Downtime
-                        </button>
                         <button
                           type="button"
                           className="button button-primary"
                           style={{ background: '#10b981', borderColor: '#059669' }}
                           onClick={() => {
+                            setModalError('')
                             setCompleteModalWo(selectedWorkOrder)
                             setCompleteNotes('')
                             setCompleteCost('')
@@ -1174,7 +1208,6 @@ export default function Maintenance() {
                         >
                           ✓ Complete Work Order
                         </button>
-                      </>
                   )}
 
                   {isLabManager && !['COMPLETED', 'CANCELLED'].includes(selectedWorkOrder.status) && (
@@ -1220,7 +1253,7 @@ export default function Maintenance() {
                         <div key={log.id} className="sharing-timeline-step">
                           <div>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                              <strong>{log.authorName || 'Staff Member'}</strong>
+                              <strong>{log.userName || log.authorName || 'Staff Member'}</strong>
                               <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{formatDate(log.createdAt)}</span>
                               <span style={{ fontSize: '10.5px', padding: '1px 5px', borderRadius: '3px', background: 'var(--surface-secondary)', border: '1px solid var(--border)', color: 'var(--text-muted)', fontWeight: 600 }}>{log.logType}</span>
                             </div>
@@ -1446,9 +1479,9 @@ export default function Maintenance() {
                               <button
                                 type="button"
                                 style={{
-                                  background: s.active ? '#10b981' : '#94a3b8',
-                                  color: '#fff',
-                                  border: 'none',
+                                  background: s.active ? 'var(--status-active-bg, #dcfce7)' : 'var(--surface-secondary)',
+                                  color: s.active ? 'var(--status-active, #15803d)' : 'var(--text-muted)',
+                                  border: s.active ? '1px solid var(--status-active, #15803d)' : '1px solid var(--border)',
                                   borderRadius: '12px',
                                   padding: '2px 10px',
                                   fontSize: '11.5px',
@@ -1654,6 +1687,7 @@ export default function Maintenance() {
         <div className="modal-overlay" style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', zIndex: 1200, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px' }}>
           <div style={{ background: 'var(--surface)', width: '100%', maxWidth: '440px', maxHeight: '90vh', overflowY: 'auto', borderRadius: '12px', padding: '24px', boxShadow: 'var(--shadow)' }}>
             <h3 style={{ margin: '0 0 12px', fontSize: '1.15rem', fontWeight: 700 }}>Assign Technician</h3>
+            {modalError && <div className="module-alert" style={{ marginBottom: '12px' }}>{modalError}</div>}
             <p style={{ margin: '0 0 14px', fontSize: '13px', color: 'var(--text-muted)' }}>Work Order: {assignModalWo.workOrderNumber}</p>
             <form onSubmit={handleAssignTechnician} className="booking-form">
               <div className="form-field">
@@ -1695,7 +1729,7 @@ export default function Maintenance() {
               })()}
 
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '16px' }}>
-                <button type="button" className="secondary-button" onClick={() => setAssignModalWo(null)}>Cancel</button>
+                <button type="button" className="secondary-button" onClick={() => { setModalError(''); setAssignModalWo(null) }}>Cancel</button>
                 <button type="submit" className="button button-primary">Confirm Assignment</button>
               </div>
             </form>
@@ -1708,6 +1742,7 @@ export default function Maintenance() {
         <div className="modal-overlay" style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', zIndex: 1200, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px' }}>
           <div style={{ background: 'var(--surface)', width: '100%', maxWidth: '540px', maxHeight: '90vh', overflowY: 'auto', borderRadius: '12px', padding: '24px', boxShadow: 'var(--shadow)' }}>
             <h3 style={{ margin: '0 0 8px', fontSize: '1.2rem', fontWeight: 700 }}>Start Work Order & Downtime</h3>
+            {modalError && <div className="module-alert" style={{ marginBottom: '12px' }}>{modalError}</div>}
             <p style={{ margin: '0 0 14px', fontSize: '13px', color: 'var(--text-muted)' }}>
               Starting this work order moves <strong>{startModalWo.equipmentName}</strong> into <strong>UNDER_MAINTENANCE</strong> status. Any overlapping bookings will be automatically cancelled.
             </p>
@@ -1758,7 +1793,7 @@ export default function Maintenance() {
               </div>
 
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '18px' }}>
-                <button type="button" className="secondary-button" onClick={() => setStartModalWo(null)}>Cancel</button>
+                <button type="button" className="secondary-button" onClick={() => { setModalError(''); setStartModalWo(null) }}>Cancel</button>
                 <button type="submit" className="button button-primary">Confirm & Start Work Order</button>
               </div>
             </form>
@@ -1771,6 +1806,7 @@ export default function Maintenance() {
         <div className="modal-overlay" style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', zIndex: 1200, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px' }}>
           <div style={{ background: 'var(--surface)', width: '100%', maxWidth: '440px', maxHeight: '90vh', overflowY: 'auto', borderRadius: '12px', padding: '24px', boxShadow: 'var(--shadow)' }}>
             <h3 style={{ margin: '0 0 12px', fontSize: '1.15rem', fontWeight: 700 }}>Extend Maintenance Window</h3>
+            {modalError && <div className="module-alert" style={{ marginBottom: '12px' }}>{modalError}</div>}
             <form onSubmit={handleExtendWorkOrder} className="booking-form">
               <div className="form-field">
                 <label>New Expected Completion Time *</label>
@@ -1792,7 +1828,7 @@ export default function Maintenance() {
                 />
               </div>
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '16px' }}>
-                <button type="button" className="secondary-button" onClick={() => setExtendModalWo(null)}>Cancel</button>
+                <button type="button" className="secondary-button" onClick={() => { setModalError(''); setExtendModalWo(null) }}>Cancel</button>
                 <button type="submit" className="button button-primary">Confirm Extension</button>
               </div>
             </form>
@@ -1805,11 +1841,12 @@ export default function Maintenance() {
         <div className="modal-overlay" style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', zIndex: 1200, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px' }}>
           <div style={{ background: 'var(--surface)', width: '100%', maxWidth: '520px', borderRadius: '12px', padding: '24px', boxShadow: 'var(--shadow)', maxHeight: '90vh', overflowY: 'auto' }}>
             <h3 style={{ margin: '0 0 12px', fontSize: '1.15rem', fontWeight: 700 }}>
-              {completeModalWo.type === 'CALIBRATION' ? 'Complete Calibration Work Order' : 'Complete Work Order'}
+              {(completeModalWo.workOrderType || completeModalWo.type) === 'CALIBRATION' ? 'Complete Calibration Work Order' : 'Complete Work Order'}
             </h3>
+            {modalError && <div className="module-alert" style={{ marginBottom: '12px' }}>{modalError}</div>}
             <p style={{ margin: '0 0 14px', fontSize: '13px', color: 'var(--text-muted)' }}>
               Completing this order calculates downtime and restores <strong>{completeModalWo.equipmentName}</strong> to Available status.
-              {completeModalWo.type === 'CALIBRATION' && ' Calibration log will be recorded automatically.'}
+              {(completeModalWo.workOrderType || completeModalWo.type) === 'CALIBRATION' && ' Calibration log will be recorded automatically.'}
             </p>
             <form onSubmit={handleCompleteWorkOrder} className="booking-form">
               <div className="form-field">
@@ -1834,7 +1871,7 @@ export default function Maintenance() {
                 />
               </div>
 
-              {completeModalWo.type === 'CALIBRATION' && (
+              {(completeModalWo.workOrderType || completeModalWo.type) === 'CALIBRATION' && (
                 <div style={{ borderTop: '1px solid var(--border)', paddingTop: '12px', marginTop: '12px' }}>
                   <h4 style={{ margin: '0 0 10px', fontSize: '13.5px', color: 'var(--primary)' }}>Calibration Record Details</h4>
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
@@ -1884,7 +1921,7 @@ export default function Maintenance() {
               {/* Document Attachment Section */}
               <div style={{ borderTop: '1px solid var(--border)', paddingTop: '12px', marginTop: '12px' }}>
                 <label style={{ display: 'block', fontSize: '12.5px', fontWeight: 600, marginBottom: '6px' }}>
-                  {completeModalWo.type === 'CALIBRATION' ? 'Calibration Certificate (Optional)' : 'Service Report Document (Optional)'}
+                  {(completeModalWo.workOrderType || completeModalWo.type) === 'CALIBRATION' ? 'Calibration Certificate (Optional)' : 'Service Report Document (Optional)'}
                 </label>
                 {completeUploadedDoc ? (
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '8px 12px', background: 'var(--surface-muted, #f1f5f9)', borderRadius: '6px', fontSize: '13px' }}>
@@ -1925,10 +1962,10 @@ export default function Maintenance() {
         <DocumentUploadModal
           isOpen={completeDocModalOpen}
           onClose={() => setCompleteDocModalOpen(false)}
-          entityType={completeModalWo.type === 'CALIBRATION' ? 'CALIBRATION_RECORD' : 'WORK_ORDER'}
+          entityType={(completeModalWo.workOrderType || completeModalWo.type) === 'CALIBRATION' ? 'CALIBRATION_RECORD' : 'WORK_ORDER'}
           entityId={completeModalWo.id}
-          title={completeModalWo.type === 'CALIBRATION' ? 'Upload Calibration Certificate' : 'Upload Service Report'}
-          onUploadSuccess={(doc) => {
+          title={(completeModalWo.workOrderType || completeModalWo.type) === 'CALIBRATION' ? 'Upload Calibration Certificate' : 'Upload Service Report'}
+          onSuccess={(doc) => {
             setCompleteUploadedDoc(doc)
             setCompleteDocModalOpen(false)
           }}
@@ -1951,8 +1988,9 @@ export default function Maintenance() {
                   onChange={(e) => setCancelReason(e.target.value)}
                 />
               </div>
+              {modalError && <div className="module-alert" style={{ marginTop: '12px' }}>{modalError}</div>}
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '16px' }}>
-                <button type="button" className="secondary-button" onClick={() => setCancelModalWo(null)}>Close</button>
+                <button type="button" className="secondary-button" onClick={() => { setModalError(''); setCancelModalWo(null) }}>Close</button>
                 <button type="submit" className="button button-primary" style={{ background: '#ef4444', borderColor: '#dc2626' }}>
                   Confirm Cancellation
                 </button>
@@ -1967,6 +2005,7 @@ export default function Maintenance() {
         <div className="modal-overlay" style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', zIndex: 1200, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px' }}>
           <div style={{ background: 'var(--surface)', width: '100%', maxWidth: '440px', maxHeight: '90vh', overflowY: 'auto', borderRadius: '12px', padding: '24px', boxShadow: 'var(--shadow)' }}>
             <h3 style={{ margin: '0 0 10px', fontSize: '1.15rem', fontWeight: 700 }}>Approve Maintenance Request</h3>
+            {modalError && <div className="module-alert" style={{ marginBottom: '12px' }}>{modalError}</div>}
             <p style={{ margin: '0 0 14px', fontSize: '13px', color: 'var(--text-muted)' }}>
               Approving request "#{approveModalReq.id} - {approveModalReq.title}" will automatically generate a new <strong>CORRECTIVE</strong> work order.
             </p>
@@ -1996,6 +2035,7 @@ export default function Maintenance() {
         <div className="modal-overlay" style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', zIndex: 1200, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px' }}>
           <div style={{ background: 'var(--surface)', width: '100%', maxWidth: '440px', maxHeight: '90vh', overflowY: 'auto', borderRadius: '12px', padding: '24px', boxShadow: 'var(--shadow)' }}>
             <h3 style={{ margin: '0 0 10px', fontSize: '1.15rem', fontWeight: 700, color: '#ef4444' }}>Reject Maintenance Request</h3>
+            {modalError && <div className="module-alert" style={{ marginBottom: '12px' }}>{modalError}</div>}
             <form onSubmit={handleRejectRequest} className="booking-form">
               <div className="form-field">
                 <label>Rejection Remarks *</label>
@@ -2099,6 +2139,15 @@ export default function Maintenance() {
           </div>
         </div>
       )}
+      <ConfirmDialog
+        open={Boolean(confirmDeleteSchedule)}
+        title="Delete Preventive Schedule"
+        message={`Delete preventive schedule "${confirmDeleteSchedule?.title}"?`}
+        confirmText="Delete"
+        variant="danger"
+        onCancel={() => setConfirmDeleteSchedule(null)}
+        onConfirm={() => executeDeleteSchedule(confirmDeleteSchedule)}
+      />
     </div>
   )
 }

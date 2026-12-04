@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { Link } from 'react-router-dom'
 import api from '../api/axiosInstance'
+import { formatApiErrorMessage } from '../api/responseError.js'
 import { formatAmount, formatSharedTime } from '../access/sharedFormatting.js'
 import { getChargeStatusBadge, getChargeTypeBadge } from '../access/billingWorkflow.js'
 
@@ -28,7 +29,7 @@ export default function MyUsageCost() {
       setTotalAmount(data?.totalAmount || 0)
     } catch (err) {
       console.error('Failed to load personal usage charges', err)
-      setError('Unable to load your usage costs. Please try again.')
+      setError(formatApiErrorMessage(err, 'Unable to load your usage costs. Please try again.'))
     } finally {
       setLoading(false)
     }
@@ -82,7 +83,7 @@ export default function MyUsageCost() {
           <p className="muted-text" style={{ marginTop: 8, color: 'var(--text-muted, #64748b)' }}>
             When you complete an equipment booking, usage fees will be automatically calculated and displayed here.
           </p>
-          <Link to="/bookings" className="button-primary" style={{ display: 'inline-block', marginTop: 16 }}>
+          <Link to="/bookings" className="button button-primary" style={{ marginTop: 16 }}>
             View Bookings
           </Link>
         </div>

@@ -1,7 +1,7 @@
 import axios from 'axios'
 import { handleApiError } from './responseError.js'
 
-export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080'
+export const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080').replace(/\/+$/, '')
 export const WEBSOCKET_URL = import.meta.env.VITE_WS_BASE_URL || `${API_BASE_URL.replace(/^http/, 'ws')}/ws/equipment`
 
 const api = axios.create({

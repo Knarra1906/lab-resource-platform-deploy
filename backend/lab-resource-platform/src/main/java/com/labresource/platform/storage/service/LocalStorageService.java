@@ -35,9 +35,10 @@ public class LocalStorageService implements StorageService {
 
     public LocalStorageService(
             @Value("${app.storage.dir:./uploads}") String storageDir,
-            @Value("${jwt.secret:Az4QgClB/R8osKj42wsav5RSBc2Qpld2UK52lzjE+L4=}") String secret) {
+            @Value("${jwt.secret:}") String secret) {
         this.rootLocation = Paths.get(storageDir).toAbsolutePath().normalize();
-        this.signingKey = secret.getBytes(StandardCharsets.UTF_8);
+        String effectiveSecret = (secret != null && !secret.isBlank()) ? secret : UUID.randomUUID().toString();
+        this.signingKey = effectiveSecret.getBytes(StandardCharsets.UTF_8);
         try {
             Files.createDirectories(this.rootLocation);
         } catch (IOException e) {

@@ -73,16 +73,10 @@ public class NotificationScheduledService {
         LocalDateTime windowStart = now.plusMinutes(55);
         LocalDateTime windowEnd = now.plusMinutes(65);
 
-        List<Booking> upcoming = bookingRepository.findOverlappingBookingsForMaintenance(
-                null, List.of("CONFIRMED", "APPROVED"), windowStart, windowEnd);
-
-        // Also query direct time between if equipmentId is not specified
-        if (upcoming.isEmpty()) {
-            upcoming = bookingRepository.findByStatusInAndStartTimeLessThanEqual(
-                    List.of("CONFIRMED", "APPROVED"), windowEnd).stream()
-                    .filter(b -> b.getStartTime() != null && !b.getStartTime().isBefore(windowStart))
-                    .toList();
-        }
+        List<Booking> upcoming = bookingRepository.findByStatusInAndStartTimeLessThanEqual(
+                List.of("CONFIRMED", "APPROVED"), windowEnd).stream()
+                .filter(b -> b.getStartTime() != null && !b.getStartTime().isBefore(windowStart))
+                .toList();
 
         for (Booking booking : upcoming) {
             try {

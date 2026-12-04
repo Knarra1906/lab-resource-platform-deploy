@@ -1,11 +1,16 @@
 package com.labresource.platform.report.controller;
 
 import com.labresource.platform.common.security.ResourceAccessPolicy;
+import com.labresource.platform.institution.entity.Department;
+import com.labresource.platform.institution.entity.Institution;
+import com.labresource.platform.institution.repository.DepartmentRepository;
+import com.labresource.platform.institution.repository.InstitutionRepository;
 import com.labresource.platform.report.model.ReportMetadata;
 import com.labresource.platform.report.model.ReportResult;
 import com.labresource.platform.report.service.ReportService;
 import com.labresource.platform.user.entity.User;
 import com.labresource.platform.user.service.UserService;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -27,6 +32,13 @@ public class ReportController {
     private final ResourceAccessPolicy resourceAccess;
     private final UserService userService;
 
+    @Autowired(required = false)
+    private InstitutionRepository institutionRepository;
+
+    @Autowired(required = false)
+    private DepartmentRepository departmentRepository;
+
+    @Autowired
     public ReportController(
             ReportService reportService,
             ResourceAccessPolicy resourceAccess,
@@ -61,7 +73,7 @@ public class ReportController {
         List<String> roles = userService.getRoleNames(user.getId());
 
         Long scopedInstId = resolveInstitution(institutionId, user, authentication);
-        Long scopedDeptId = resolveDepartment(departmentId, user, roles);
+        Long scopedDeptId = resolveDepartment(departmentId, user, roles, scopedInstId);
 
         ReportResult report = reportService.generateReportPreview(
                 type, roles, scopedInstId, scopedDeptId, startDate, endDate, category
@@ -86,7 +98,7 @@ public class ReportController {
         List<String> roles = userService.getRoleNames(user.getId());
 
         Long scopedInstId = resolveInstitution(institutionId, user, authentication);
-        Long scopedDeptId = resolveDepartment(departmentId, user, roles);
+        Long scopedDeptId = resolveDepartment(departmentId, user, roles, scopedInstId);
 
         String normalizedFormat = format.trim().toLowerCase();
         LocalDate now = LocalDate.now();
@@ -118,6 +130,18 @@ public class ReportController {
         if (resourceAccess.isSystemAdmin(authentication)) {
             if (requestedId != null) return requestedId;
             if (user.getInstitutionId() != null) return user.getInstitutionId();
+            if (institutionRepository != null) {
+                Long defaultInstId = institutionRepository.findByStatus("APPROVED").stream()
+                        .findFirst()
+                        .map(Institution::getId)
+                        .orElseGet(() -> institutionRepository.findAll().stream()
+                                .findFirst()
+                                .map(Institution::getId)
+                                .orElse(null));
+                if (defaultInstId != null) {
+                    return defaultInstId;
+                }
+            }
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "institutionId parameter is required for System Administrator.");
         }
 
@@ -131,10 +155,19 @@ public class ReportController {
         return userInstId;
     }
 
-    private Long resolveDepartment(Long requestedDeptId, User user, List<String> roles) {
-        // DEPARTMENT_HEAD is strictly restricted to own department
-        if (roles.contains("DEPARTMENT_HEAD") && !roles.contains("INSTITUTION_ADMIN") && !roles.contains("SYSTEM_ADMIN")) {
-            return user.getDepartmentId();
+    private Long resolveDepartment(Long requestedDeptId, User user, List<String> roles, Long scopedInstId) {
+        boolean isPureDeptHead = roles.contains("DEPARTMENT_HEAD")
+                && !roles.contains("INSTITUTION_ADMIN")
+                && !roles.contains("SYSTEM_ADMIN")
+                && !roles.contains("LAB_MANAGER");
+        if (isPureDeptHead) {
+            return user.getDepartmentId() != null ? user.getDepartmentId() : -1L;
+        }
+        if (requestedDeptId != null && !roles.contains("SYSTEM_ADMIN") && departmentRepository != null && scopedInstId != null) {
+            Department dept = departmentRepository.findById(requestedDeptId).orElse(null);
+            if (dept != null && !scopedInstId.equals(dept.getInstitutionId())) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Department does not belong to your institution.");
+            }
         }
         return requestedDeptId;
     }

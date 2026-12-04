@@ -223,4 +223,36 @@ class UsageChargeServiceTests {
         assertThat(result.getId()).isEqualTo(999L);
         verify(usageChargeRepository, never()).save(any(UsageCharge.class));
     }
+
+    @Test
+    @DisplayName("Should support institutional charges query with null institutionId for SYSTEM_ADMIN")
+    void allowsNullInstitutionIdWhenListingInstitutionalCharges() {
+        UsageCharge sample = UsageCharge.builder()
+                .id(1L)
+                .bookingId(10L)
+                .equipmentId(2L)
+                .userId(3L)
+                .institutionId(1L)
+                .chargeType(ChargeType.INTERNAL)
+                .usageMinutes(60L)
+                .hourlyRate(new BigDecimal("500.00"))
+                .amount(new BigDecimal("500.00"))
+                .status(ChargeStatus.PENDING)
+                .build();
+
+        when(usageChargeRepository.findAll(any(Specification.class), any(PageRequest.class)))
+                .thenReturn(new PageImpl<>(List.of(sample)));
+        when(usageChargeRepository.findAll(any(Specification.class)))
+                .thenReturn(List.of(sample));
+        when(equipmentRepository.findAllById(any())).thenReturn(List.of());
+        when(userRepository.findAllById(any())).thenReturn(List.of());
+        when(institutionRepository.findAllById(any())).thenReturn(List.of());
+        when(departmentRepository.findAllById(any())).thenReturn(List.of());
+
+        ChargesPageResponse response = usageChargeService.getInstitutionalCharges(
+                null, null, null, null, null, null, PageRequest.of(0, 20));
+
+        assertThat(response.getContent()).hasSize(1);
+        assertThat(response.getTotalAmount()).isEqualByComparingTo("500.00");
+    }
 }
