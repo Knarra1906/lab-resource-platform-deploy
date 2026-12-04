@@ -10,6 +10,7 @@ ALTER TABLE calibration_records ALTER COLUMN result DROP NOT NULL;
 
 -- 1. Safely truncate all tables and restart identities
 TRUNCATE TABLE 
+    feedback,
     reminder_deduplication_logs,
     push_device_tokens,
     user_notification_preferences,
@@ -424,5 +425,12 @@ SELECT setval(pg_get_serial_sequence('department_budgets', 'id'), COALESCE(MAX(i
 SELECT setval(pg_get_serial_sequence('invoices', 'id'), COALESCE(MAX(id), 1)) FROM invoices;
 SELECT setval(pg_get_serial_sequence('invoice_items', 'id'), COALESCE(MAX(id), 1)) FROM invoice_items;
 SELECT setval(pg_get_serial_sequence('user_notification_preferences', 'id'), COALESCE(MAX(id), 1)) FROM user_notification_preferences;
+-- 31. Sample User Feedback Entries
+INSERT INTO feedback (id, user_id, institution_id, category, subject, message, rating, status, admin_response, responded_by, responded_at, created_at, updated_at) VALUES
+    (1, 9, 1, 'FEATURE_REQUEST', 'Quick CSV download on utilization dashboard', 'It would be very helpful to download the weekly equipment heatmap matrix directly from the utilization analytics view.', 5, 'RESOLVED', 'Added direct CSV and Excel report exports under Utilization & Reports.', 3, NOW() - INTERVAL '1 day', NOW() - INTERVAL '3 days', NOW() - INTERVAL '1 day'),
+    (2, 10, 2, 'EQUIPMENT_ISSUE', 'Spectrophotometer UV lamp warm-up alert', 'During afternoon runs, the Shimadzu UV-2600i takes slightly longer than 10 minutes to stabilize baseline absorbance.', 4, 'IN_REVIEW', 'Scheduled preventive lamp inspection with calibration team.', 4, NOW() - INTERVAL '12 hours', NOW() - INTERVAL '2 days', NOW() - INTERVAL '12 hours'),
+    (3, 7, 1, 'GENERAL', 'Smooth booking approval queue', 'The single-screen pending approvals drawer makes reviewing lab sessions much faster.', 5, 'OPEN', NULL, NULL, NULL, NOW() - INTERVAL '6 hours', NOW() - INTERVAL '6 hours');
+
 SELECT setval(pg_get_serial_sequence('notifications', 'id'), COALESCE(MAX(id), 1)) FROM notifications;
+SELECT setval(pg_get_serial_sequence('feedback', 'id'), COALESCE(MAX(id), 1)) FROM feedback;
 SELECT setval('invoice_number_seq', 10, true);

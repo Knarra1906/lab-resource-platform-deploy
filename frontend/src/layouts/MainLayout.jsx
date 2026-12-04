@@ -1,9 +1,12 @@
-import { Outlet } from 'react-router-dom'
+import { Link, Outlet } from 'react-router-dom'
 import Navbar from '../components/Navbar'
+import { useAuth } from '../context/AuthContext'
 
 const currentYear = new Date().getFullYear()
 
 export default function MainLayout() {
+  const { isAuthenticated } = useAuth()
+
   return (
     <div className="app-layout">
       <Navbar />
@@ -17,6 +20,14 @@ export default function MainLayout() {
           <p>
             © {currentYear} OptiLab.
             <span> Smarter laboratory resource management.</span>
+            {isAuthenticated && (
+              <>
+                {' · '}
+                <Link to="/feedback" className="footer-feedback-link">
+                  Share Feedback
+                </Link>
+              </>
+            )}
           </p>
         </footer>
       </div>

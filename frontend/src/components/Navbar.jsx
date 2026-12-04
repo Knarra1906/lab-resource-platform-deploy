@@ -94,6 +94,7 @@ const ROUTE_ICONS = {
   '/register-institution': '🏛️',
   '/notifications': '🔔',
   '/notifications/preferences': '⚙️',
+  '/feedback': '💬',
 }
 
 export default function Navbar() {
@@ -473,6 +474,13 @@ export default function Navbar() {
                           </span>
                         )}
                       </span>
+                    </NavLink>
+
+                    <NavLink to="/feedback" className={navLinkClass} onClick={closeDrawer}>
+                      <span className="sidebar-link-icon" aria-hidden="true">
+                        {ROUTE_ICONS['/feedback']}
+                      </span>
+                      <span className="sidebar-link-text">Feedback</span>
                     </NavLink>
                   </>
                 )}
