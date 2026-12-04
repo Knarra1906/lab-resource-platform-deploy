@@ -126,22 +126,15 @@ INSERT INTO equipment_tags (equipment_id, tag) VALUES
     (9, 'hplc'), (9, 'chromatography'), (9, 'analytical'), (9, 'biomedical');
 
 -- 9. Operating Hours (Monday through Friday 09:00 - 17:00, Saturday 09:00 - 13:00, Sunday Closed)
-DO $$
-DECLARE
-    eq_id BIGINT;
-    d INT;
-BEGIN
-    FOR eq_id IN 1..9 LOOP
-        FOR d IN 1..5 LOOP
-            INSERT INTO equipment_operating_hours (equipment_id, institution_id, day_of_week, open_time, close_time, is_closed)
-            VALUES (eq_id, NULL, d, '09:00:00', '17:00:00', FALSE);
-        END LOOP;
-        INSERT INTO equipment_operating_hours (equipment_id, institution_id, day_of_week, open_time, close_time, is_closed)
-        VALUES (eq_id, NULL, 6, '09:00:00', '13:00:00', FALSE);
-        INSERT INTO equipment_operating_hours (equipment_id, institution_id, day_of_week, open_time, close_time, is_closed)
-        VALUES (eq_id, NULL, 7, '09:00:00', '17:00:00', TRUE);
-    END LOOP;
-END $$;
+INSERT INTO equipment_operating_hours (equipment_id, institution_id, day_of_week, open_time, close_time, is_closed)
+SELECT eq.id::BIGINT,
+       NULL::BIGINT,
+       d.day_of_week::SMALLINT,
+       TIME '09:00:00',
+       CASE WHEN d.day_of_week = 6 THEN TIME '13:00:00' ELSE TIME '17:00:00' END,
+       (d.day_of_week = 7)
+FROM generate_series(1, 9) AS eq(id)
+CROSS JOIN generate_series(1, 7) AS d(day_of_week);
 
 -- 10. Sharing Listings
 INSERT INTO sharing_listings (id, equipment_id, fee_per_hour, external_share_percentage, minimum_notice_hours, maximum_booking_hours, terms, active, created_at, updated_at) VALUES
@@ -360,36 +353,47 @@ INSERT INTO notifications (id, recipient_id, notification_type, title, message, 
     (16, 9, 'BOOKING_CONFIRMED', 'Booking Approved', 'Your booking for Confocal Laser Microscope tomorrow at 10:00 has been approved.', 'BOOKING', 12, TRUE, NOW() - INTERVAL '8 hours');
 
 -- 30. Daily Utilization Snapshots (Past 5 Months + Past 7 Days for Analytics & Trend Visualization)
-DO $$
-DECLARE
-    m INT;
-    i INT;
-    snap_d DATE;
-BEGIN
-    FOR m IN 1..5 LOOP
-        snap_d := (DATE_TRUNC('month', CURRENT_DATE) - (m || ' months')::INTERVAL + INTERVAL '10 days')::DATE;
-        INSERT INTO daily_utilization_snapshots (snapshot_date, equipment_id, institution_id, department_id, operating_minutes, used_minutes, utilization_rate, session_count, created_at)
-        VALUES
-            (snap_d, 1, 1, 2, 480, 210 + ((6 - m) * 28), ROUND(((210 + ((6 - m) * 28))::NUMERIC / 480.0) * 100, 2), 2, NOW()),
-            (snap_d, 2, 1, 2, 480, 240 + ((6 - m) * 24), ROUND(((240 + ((6 - m) * 24))::NUMERIC / 480.0) * 100, 2), 3, NOW()),
-            (snap_d, 4, 1, 1, 480, 160 + ((6 - m) * 22), ROUND(((160 + ((6 - m) * 22))::NUMERIC / 480.0) * 100, 2), 2, NOW()),
-            (snap_d, 6, 2, 5, 480, 190 + ((6 - m) * 20), ROUND(((190 + ((6 - m) * 20))::NUMERIC / 480.0) * 100, 2), 1, NOW()),
-            (snap_d, 7, 2, 4, 480, 300 + ((6 - m) * 20), ROUND(((300 + ((6 - m) * 20))::NUMERIC / 480.0) * 100, 2), 2, NOW())
-        ON CONFLICT (snapshot_date, equipment_id) DO NOTHING;
-    END LOOP;
+INSERT INTO daily_utilization_snapshots (snapshot_date, equipment_id, institution_id, department_id, operating_minutes, used_minutes, utilization_rate, session_count, created_at)
+SELECT (DATE_TRUNC('month', CURRENT_DATE) - (m.n || ' months')::INTERVAL + INTERVAL '10 days')::DATE,
+       v.equipment_id::BIGINT,
+       v.institution_id::BIGINT,
+       v.department_id::BIGINT,
+       480,
+       v.base_used + ((6 - m.n) * v.step_used),
+       ROUND(((v.base_used + ((6 - m.n) * v.step_used))::NUMERIC / 480.0) * 100, 2),
+       v.session_count,
+       NOW()
+FROM generate_series(1, 5) AS m(n)
+CROSS JOIN (
+    VALUES
+        (1, 1, 2, 210, 28, 2),
+        (2, 1, 2, 240, 24, 3),
+        (4, 1, 1, 160, 22, 2),
+        (6, 2, 5, 190, 20, 1),
+        (7, 2, 4, 300, 20, 2)
+) AS v(equipment_id, institution_id, department_id, base_used, step_used, session_count)
+ON CONFLICT (snapshot_date, equipment_id) DO NOTHING;
 
-    FOR i IN 1..7 LOOP
-        snap_d := CURRENT_DATE - (i || ' days')::INTERVAL;
-        INSERT INTO daily_utilization_snapshots (snapshot_date, equipment_id, institution_id, department_id, operating_minutes, used_minutes, utilization_rate, session_count, created_at)
-        VALUES
-            (snap_d, 1, 1, 2, 480, 240 + (i * 15) % 180, ROUND(((240 + (i * 15) % 180)::NUMERIC / 480.0) * 100, 2), 2, NOW()),
-            (snap_d, 2, 1, 2, 480, 300 + (i * 20) % 120, ROUND(((300 + (i * 20) % 120)::NUMERIC / 480.0) * 100, 2), 3, NOW()),
-            (snap_d, 4, 1, 1, 480, 180 + (i * 30) % 200, ROUND(((180 + (i * 30) % 200)::NUMERIC / 480.0) * 100, 2), 2, NOW()),
-            (snap_d, 6, 2, 5, 480, 210 + (i * 25) % 150, ROUND(((210 + (i * 25) % 150)::NUMERIC / 480.0) * 100, 2), 1, NOW()),
-            (snap_d, 7, 2, 4, 480, 360 + (i * 10) % 80, ROUND(((360 + (i * 10) % 80)::NUMERIC / 480.0) * 100, 2), 2, NOW())
-        ON CONFLICT (snapshot_date, equipment_id) DO NOTHING;
-    END LOOP;
-END $$;
+INSERT INTO daily_utilization_snapshots (snapshot_date, equipment_id, institution_id, department_id, operating_minutes, used_minutes, utilization_rate, session_count, created_at)
+SELECT (CURRENT_DATE - (d.i || ' days')::INTERVAL)::DATE,
+       v.equipment_id::BIGINT,
+       v.institution_id::BIGINT,
+       v.department_id::BIGINT,
+       480,
+       v.base_used + ((d.i * v.mult) % v.mod_val),
+       ROUND(((v.base_used + ((d.i * v.mult) % v.mod_val))::NUMERIC / 480.0) * 100, 2),
+       v.session_count,
+       NOW()
+FROM generate_series(1, 7) AS d(i)
+CROSS JOIN (
+    VALUES
+        (1, 1, 2, 240, 15, 180, 2),
+        (2, 1, 2, 300, 20, 120, 3),
+        (4, 1, 1, 180, 30, 200, 2),
+        (6, 2, 5, 210, 25, 150, 1),
+        (7, 2, 4, 360, 10, 80, 2)
+) AS v(equipment_id, institution_id, department_id, base_used, mult, mod_val, session_count)
+ON CONFLICT (snapshot_date, equipment_id) DO NOTHING;
 
 -- 31. Sync Auto-increment Sequences with Max IDs
 SELECT setval(pg_get_serial_sequence('roles', 'id'), COALESCE(MAX(id), 1)) FROM roles;
