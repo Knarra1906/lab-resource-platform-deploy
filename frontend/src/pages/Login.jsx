@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
+import BrandIcon from '../components/BrandIcon'
 import { useAuth } from '../context/AuthContext'
 import { API_BASE_URL } from '../api/axiosInstance'
 import { googleAuthorizationUrl, getOAuthCallbackResult, oauthFailureMessage } from '../access/oauthLogin.js'
@@ -67,10 +68,10 @@ export default function Login() {
       <div className="auth-card app-surface">
         <div className="auth-heading">
           <span className="auth-icon" aria-hidden="true">
-            L
+            <BrandIcon size={26} />
           </span>
 
-          <p className="page-eyebrow">LAB RESOURCE PLATFORM</p>
+          <p className="page-eyebrow">OPTILAB · LAB RESOURCE PLATFORM</p>
           <h1>Welcome back</h1>
 
           <p className="muted-text">

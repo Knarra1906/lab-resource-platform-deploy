@@ -15,7 +15,7 @@ export default function MainLayout() {
 
         <footer className="app-footer">
           <p>
-            © {currentYear} Lab Resource Platform.
+            © {currentYear} OptiLab.
             <span> Smarter laboratory resource management.</span>
           </p>
         </footer>

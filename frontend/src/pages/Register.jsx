@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
+import BrandIcon from '../components/BrandIcon'
 import api from '../api/axiosInstance'
 import { useAuth } from '../context/AuthContext'
 
@@ -174,10 +175,10 @@ export default function Register() {
       <section className="auth-card auth-card-register app-surface">
         <div className="auth-heading">
           <div className="auth-logo" aria-hidden="true">
-            L
+            <BrandIcon size={26} />
           </div>
 
-          <span className="eyebrow">LAB RESOURCE PLATFORM</span>
+          <span className="eyebrow">OPTILAB · LAB RESOURCE PLATFORM</span>
           <h1>Create your account</h1>
           <p>Join your institution's laboratory resource platform.</p>
         </div>

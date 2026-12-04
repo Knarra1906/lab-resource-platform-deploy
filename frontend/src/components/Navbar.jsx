@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback, useRef } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
+import BrandIcon from './BrandIcon'
 import { useAuth } from '../context/AuthContext'
 import { useTheme } from '../context/ThemeContext'
 import { getNavigationItems } from '../access/roleAccess.js'
@@ -277,9 +278,11 @@ export default function Navbar() {
         </button>
 
         <Link to="/" className="brand" onClick={closeDrawer}>
-          <span className="brand-icon" aria-hidden="true">L</span>
+          <span className="brand-icon" aria-hidden="true">
+            <BrandIcon size={21} />
+          </span>
           <span className="brand-name">
-            Lab<span>Resource</span>
+            Opti<span>Lab</span>
           </span>
         </Link>
 
@@ -326,9 +329,11 @@ export default function Navbar() {
       >
         <div className="sidebar-header">
           <Link to="/" className="brand" onClick={closeDrawer}>
-            <span className="brand-icon" aria-hidden="true">L</span>
+            <span className="brand-icon" aria-hidden="true">
+              <BrandIcon size={21} />
+            </span>
             <span className="brand-name">
-              Lab<span>Resource</span>
+              Opti<span>Lab</span>
             </span>
           </Link>
 

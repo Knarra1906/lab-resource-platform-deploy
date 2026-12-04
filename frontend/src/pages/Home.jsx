@@ -190,7 +190,7 @@ function PublicHome() {
 
           <div className="visual-center">
             <span aria-hidden="true">🔬</span>
-            <strong>Lab Resources</strong>
+            <strong>OptiLab</strong>
             <small>Connected. Organized. Optimized.</small>
           </div>
 

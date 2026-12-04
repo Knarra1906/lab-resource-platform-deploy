@@ -1,6 +1,7 @@
 
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import BrandIcon from '../components/BrandIcon'
 import api from '../api/axiosInstance'
 import { getResetTokenFromHash } from '../access/passwordReset.js'
 
@@ -140,10 +141,10 @@ export default function PasswordReset() {
       <div className="auth-card app-surface">
         <div className="auth-heading">
           <span className="auth-icon" aria-hidden="true">
-            L
+            <BrandIcon size={26} />
           </span>
 
-          <p className="page-eyebrow">ACCOUNT RECOVERY</p>
+          <p className="page-eyebrow">OPTILAB · ACCOUNT RECOVERY</p>
 
           <h1>
             {step === 'complete'
