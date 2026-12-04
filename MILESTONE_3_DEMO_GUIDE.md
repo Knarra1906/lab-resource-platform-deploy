@@ -58,7 +58,7 @@ The Lab Resource Platform enables multi-tenant equipment scheduling, inter-insti
 
 ## 2. Demo Credentials & Role Access Matrix
 
-All demo accounts share the standard password: **`Demo@1234`** *(recovery System Admin also supports `Bunty@12345`)*.
+All demo accounts share the standard demo password: **`Demo@1234`** *(when `APP_DEMO_SEED=true`)*.
 
 | Role | Email | Institution / Scope | Primary Responsibilities in Demo |
 | :--- | :--- | :--- | :--- |

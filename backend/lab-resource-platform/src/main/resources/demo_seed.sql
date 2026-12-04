@@ -83,7 +83,7 @@ INSERT INTO users (id, email, password_hash, full_name, phone_number, institutio
     (6, 'depthead.cse@mrec.test', '$2a$10$vj6AvdJ63Irc0UAzBGj9.uMWd1A0NndoaWoDE/SiMSop9wuTM3xXi', 'Dr. M. Srinivas', '+91 9849066666', 1, 1, 'DEPARTMENT_HEAD', 'APPROVED', TRUE, NOW() - INTERVAL '20 days'),
     (7, 'manager@mrec.test', '$2a$10$vj6AvdJ63Irc0UAzBGj9.uMWd1A0NndoaWoDE/SiMSop9wuTM3xXi', 'Dr. Suresh Varma', '+91 9849077777', 1, 2, 'LAB_MANAGER', 'APPROVED', TRUE, NOW() - INTERVAL '20 days'),
     (8, 'technician@mrec.test', '$2a$10$vj6AvdJ63Irc0UAzBGj9.uMWd1A0NndoaWoDE/SiMSop9wuTM3xXi', 'K. Ramesh', '+91 9849088888', 1, 2, 'LAB_TECHNICIAN', 'APPROVED', TRUE, NOW() - INTERVAL '20 days'),
-    (9, 'researcher@mrec.test', '$2a$10$vj6AvdJ63Irc0UAzBGj9.uMWd1A0NndoaWoDE/SiMSop9wuTM3xXi', 'Dilip Karthik', '+91 9849099999', 1, 1, 'RESEARCHER_STUDENT', 'APPROVED', TRUE, NOW() - INTERVAL '20 days'),
+    (9, 'researcher@mrec.test', '$2a$10$vj6AvdJ63Irc0UAzBGj9.uMWd1A0NndoaWoDE/SiMSop9wuTM3xXi', 'Aarav Mehta', '+91 9849099999', 1, 1, 'RESEARCHER_STUDENT', 'APPROVED', TRUE, NOW() - INTERVAL '20 days'),
     (10, 'researcher@nitw.test', '$2a$10$vj6AvdJ63Irc0UAzBGj9.uMWd1A0NndoaWoDE/SiMSop9wuTM3xXi', 'Ananya Roy', '+91 9849010101', 2, 4, 'RESEARCHER_STUDENT', 'APPROVED', TRUE, NOW() - INTERVAL '20 days'),
     (11, 'pending.admin@osmania.test', '$2a$10$vj6AvdJ63Irc0UAzBGj9.uMWd1A0NndoaWoDE/SiMSop9wuTM3xXi', 'Dr. P. Ramana', NULL, 1, NULL, 'INSTITUTION_ADMIN', 'APPROVED', TRUE, NOW() - INTERVAL '2 days');
 
@@ -306,8 +306,8 @@ INSERT INTO invoices (id, invoice_number, institution_id, recipient_institution_
 
 -- 27. Invoice Items (Snapshot Line Items)
 INSERT INTO invoice_items (id, invoice_id, charge_id, equipment_id, equipment_name, user_id, user_name, usage_minutes, hourly_rate, amount, created_at) VALUES
-    (1, 1, 1, 2, 'Keysight 4-Channel 1GHz Digital Storage Oscilloscope', 9, 'Dilip Karthik', 180, 150.00, 450.00, NOW() - INTERVAL '2 days'),
-    (2, 1, 2, 1, 'High-Resolution Confocal Laser Microscope', 9, 'Dilip Karthik', 360, 450.00, 2700.00, NOW() - INTERVAL '2 days'),
+    (1, 1, 1, 2, 'Keysight 4-Channel 1GHz Digital Storage Oscilloscope', 9, 'Aarav Mehta', 180, 150.00, 450.00, NOW() - INTERVAL '2 days'),
+    (2, 1, 2, 1, 'High-Resolution Confocal Laser Microscope', 9, 'Aarav Mehta', 360, 450.00, 2700.00, NOW() - INTERVAL '2 days'),
     (3, 2, 9, 1, 'High-Resolution Confocal Laser Microscope', 10, 'Ananya Roy', 480, 450.00, 3600.00, NOW() - INTERVAL '5 days'),
     (4, 2, 10, 1, 'High-Resolution Confocal Laser Microscope', 10, 'Ananya Roy', 480, 450.00, 3600.00, NOW() - INTERVAL '5 days');
 
@@ -341,12 +341,12 @@ INSERT INTO notifications (id, recipient_id, notification_type, title, message, 
     (5, 3, 'BOOKING_CONFIRMED', 'External Usage Session Completed', 'External booking session #10 under sharing agreement #1 successfully completed. Invoiced as INV-2026-000002.', 'BOOKING', 10, TRUE, NOW() - INTERVAL '2 days'),
 
     -- Department Head (depthead.cse@mrec.test, user 6)
-    (6, 6, 'BOOKING_CONFIRMED', 'Department Booking Confirmed', 'Dilip Karthik booked Xilinx UltraScale+ FPGA Development Cluster for FPGA serial link transceivers signal integrity validation.', 'BOOKING', 11, FALSE, NOW() - INTERVAL '1 hour'),
+    (6, 6, 'BOOKING_CONFIRMED', 'Department Booking Confirmed', 'Aarav Mehta booked Xilinx UltraScale+ FPGA Development Cluster for FPGA serial link transceivers signal integrity validation.', 'BOOKING', 11, FALSE, NOW() - INTERVAL '1 hour'),
     (7, 6, 'IDLE_EQUIPMENT_ALERT', 'Equipment Idle Notice', 'Haas Mini Mill 5-Axis CNC Machining Unit has recorded under 10% utilization over the past 30 days.', 'EQUIPMENT', 5, TRUE, NOW() - INTERVAL '3 days'),
 
     -- Lab Manager (manager@mrec.test, user 7)
     (8, 7, 'PREVENTIVE_MAINTENANCE_CREATED', 'Preventive Maintenance Due in 3 Days', 'Biweekly Optical Power Calibration & Filter Inspection is due on ' || TO_CHAR(CURRENT_DATE + INTERVAL '3 days', 'DD Mon YYYY') || '.', 'WORK_ORDER', 5, FALSE, NOW() - INTERVAL '4 hours'),
-    (9, 7, 'BOOKING_REMINDER', 'Upcoming Session Review', 'Researcher Dilip Karthik has an upcoming session on Confocal Laser Microscope starting tomorrow at 10:00.', 'BOOKING', 12, FALSE, NOW() - INTERVAL '6 hours'),
+    (9, 7, 'BOOKING_REMINDER', 'Upcoming Session Review', 'Researcher Aarav Mehta has an upcoming session on Confocal Laser Microscope starting tomorrow at 10:00.', 'BOOKING', 12, FALSE, NOW() - INTERVAL '6 hours'),
     (10, 7, 'CALIBRATION_WORK_ORDER_CREATED', 'Calibration Assigned', 'Annual NIST calibration WO-2026-000006 assigned to technician K. Ramesh.', 'WORK_ORDER', 6, TRUE, NOW() - INTERVAL '2 days'),
 
     -- Lab Technician (technician@mrec.test, user 8)

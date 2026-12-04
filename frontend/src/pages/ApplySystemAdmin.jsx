@@ -140,7 +140,7 @@ export default function ApplySystemAdmin() {
               id="sys-fullname"
               name="fullName"
               maxLength={150}
-              placeholder="e.g., Dilip Karthik"
+              placeholder="e.g., Alex Morgan"
               value={form.fullName}
               onChange={handleChange}
               required

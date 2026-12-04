@@ -55,7 +55,7 @@ This handover report is prepared specifically to transition development to **Gem
 - **Testing:** Node.js native test runner (`node --test`)
 
 ### 3.3 Supporting Infrastructure (Local Compose)
-- Pinned in [`infra/docker-compose.milestone-1.yml`](file:///d:/DILIP%20KARTHIK/PROGRAMMING/PROJECTS/lab-resource-platform/infra/docker-compose.milestone-1.yml):
+- Pinned in [`infra/docker-compose.milestone-1.yml`](../infra/docker-compose.milestone-1.yml):
   - Redis 7 (caching)
   - Elasticsearch 8.11 (search)
   - RabbitMQ 3.12 (messaging broker)
@@ -68,7 +68,7 @@ This handover report is prepared specifically to transition development to **Gem
 ## 4. Repository & Git Audit
 
 ### 4.1 Repository State
-- **Root Directory:** `d:\DILIP KARTHIK\PROGRAMMING\PROJECTS\lab-resource-platform`
+- **Root Directory:** `<repository-root>`
 - **Active Branch:** `main` (synchronized with `origin/main`)
 - **Remote URL:** `https://github.com/springboardmentor903/Intelligent-Laboratory-Equipment-Sharing-and-Resource-Utilization-Optimization-Platform-Karthik.git`
 - **Working Tree:** Clean (0 uncommitted files, 0 untracked files)
@@ -77,23 +77,23 @@ This handover report is prepared specifically to transition development to **Gem
 ### 4.2 Commit History
 ```text
 7435f2d (HEAD -> main, origin/main, origin/HEAD) 
-  Author: kNarra1906 <karthiknarra1906@gmail.com> | Date: 2026-11-05
+  Author: kNarra1906 | Date: 2026-11-05
   Implement equipment monitoring, utilization analytics and booking workflows
 
 4617323 (origin/fix/security-and-config, fix/security-and-config) 
-  Author: kNarra1906 <karthiknarra1906@gmail.com> | Date: 2026-10-31
+  Author: kNarra1906 | Date: 2026-10-31
   feat: update lab resource platform milestone 1 implementation
 
 ddcdf89 
-  Author: kNarra1906 <karthiknarra1906@gmail.com> | Date: 2026-10-24
+  Author: kNarra1906 | Date: 2026-10-24
   Improve frontend and secure booking authorization
 
 5535002 
-  Author: kNarra1906 <karthiknarra1906@gmail.com> | Date: 2026-10-21
+  Author: kNarra1906 | Date: 2026-10-21
   Add project documentation
 
 eef8b4e 
-  Author: kNarra1906 <karthiknarra1906@gmail.com> | Date: 2026-10-21
+  Author: kNarra1906 | Date: 2026-10-21
   Initial commit: Lab Resource Platform
 ```
 
@@ -146,7 +146,7 @@ Requirements are derived strictly from the official Infosys Springboard 7.0 proj
 
 | Task | Domain | Requirement | Implementation | Status | Evidence |
 |:---|:---|:---|:---|:---:|:---|
-| **T1** | Backend | Architecture & Workflows | Modular package structure, service boundaries, domain entities | **Completed** | [`milestone-1-architecture-and-workflows.md`](file:///d:/DILIP%20KARTHIK/PROGRAMMING/PROJECTS/lab-resource-platform/docs/milestone-1-architecture-and-workflows.md) |
+| **T1** | Backend | Architecture & Workflows | Modular package structure, service boundaries, domain entities | **Completed** | [`milestone-1-architecture-and-workflows.md`](./milestone-1-architecture-and-workflows.md) |
 | **T2** | Backend | DB Schema: Users, Roles, Institutions, Depts | `User`, `Role`, `Institution`, `Department` JPA entities, Flyway V1–V3 | **Completed** | `DepartmentServiceTests` (7/7 passed), V1–V3 SQL migrations |
 | **T3** | Backend | DB Schema: Equipment, Bookings, Utilization | `Equipment`, `Booking`, `Utilization`, half-open interval $[S, E)$ sweep-line | **Completed** | `BookingServiceTests` (17/17 passed), `BookingRepository` queries |
 | **T4** | Backend | DB Schema: Maintenance, Sharing, Billing | `Maintenance` entity implemented; Sharing & Billing deferred to M2/M3 | **Partial** | `MaintenanceServiceTests` (7/7 passed) |
@@ -156,7 +156,7 @@ Requirements are derived strictly from the official Infosys Springboard 7.0 proj
 | **T8** | Backend | OAuth2 + 6-Role RBAC | 6 roles, `@PreAuthorize`, `ApiRateLimitFilter`, `RequestLoggingFilter` | **Completed** | `ResourceAccessPolicyTests` (10/10 passed), `ApiRateLimitFilterTests` |
 | **T9** | Backend | Equipment Inventory APIs | CRUD, JSONB specs, asset tags, search with relational fallback | **Completed** | `EquipmentServiceTests` (12/12 passed), `EquipmentSearchServiceTests` |
 | **T10** | Backend | Booking Core APIs | Sweep-line concurrency, pessimistic locks, immutable `BookingAuditLog` | **Completed** | `BookingServiceTests` (17/17 passed), `BookingUsageLifecycleTests` |
-| **T11** | Frontend | UI Wireframes & Catalog Plan | Wireframe specifications, component hierarchy, responsive layouts | **Completed** | [`milestone-1-ui-planning-and-traceability.md`](file:///d:/DILIP%20KARTHIK/PROGRAMMING/PROJECTS/lab-resource-platform/docs/milestone-1-ui-planning-and-traceability.md) |
+| **T11** | Frontend | UI Wireframes & Catalog Plan | Wireframe specifications, component hierarchy, responsive layouts | **Completed** | [`milestone-1-ui-planning-and-traceability.md`](./milestone-1-ui-planning-and-traceability.md) |
 | **T12** | Frontend | React 19 Project Setup | React Router v7, Tailwind CSS tokens, Axios interceptors, Context API | **Completed** | Clean Vite build in 640ms, ESLint clean |
 | **T13** | Frontend | Registration & Login UI | Register, Login, Password Reset with client-side validation | **Completed** | `Register.jsx`, `Login.jsx`, `PasswordReset.jsx`, node tests |
 | **T14** | Frontend | Google OAuth2 Flow | Google login trigger, `OAuthCallback.jsx` token exchange | **Completed** | `OAuthCallback.jsx`, `authSession.test.js` |
@@ -171,39 +171,39 @@ Requirements are derived strictly from the official Infosys Springboard 7.0 proj
 
 #### Session 1: Real-Time Utilization Tracking & Monitoring — `COMPLETED`
 - **Backend T1:**
-  - **Operating Hours:** [`EquipmentOperatingHours.java`](file:///d:/DILIP%20KARTHIK/PROGRAMMING/PROJECTS/lab-resource-platform/backend/lab-resource-platform/src/main/java/com/labresource/platform/equipment/entity/EquipmentOperatingHours.java) maps custom weekly schedules (e.g., Mon–Fri 09:00–17:00, Saturday half-days) or defaults to 09:00–17:00.
-  - **Live Status Engine:** [`EquipmentLiveStatusService.java`](file:///d:/DILIP%20KARTHIK/PROGRAMMING/PROJECTS/lab-resource-platform/backend/lab-resource-platform/src/main/java/com/labresource/platform/equipment/service/EquipmentLiveStatusService.java) dynamically computes status (`AVAILABLE`, `IN_USE`, `MAINTENANCE`, `OFFLINE`).
-  - **WebSockets:** [`EquipmentWebSocketConfig.java`](file:///d:/DILIP%20KARTHIK/PROGRAMMING/PROJECTS/lab-resource-platform/backend/lab-resource-platform/src/main/java/com/labresource/platform/equipment/websocket/EquipmentWebSocketConfig.java) registers `/ws/equipment` with token-based handshake authentication (`EquipmentWebSocketHandshakeInterceptor.java`).
+  - **Operating Hours:** [`EquipmentOperatingHours.java`](../backend/lab-resource-platform/src/main/java/com/labresource/platform/equipment/entity/EquipmentOperatingHours.java) maps custom weekly schedules (e.g., Mon–Fri 09:00–17:00, Saturday half-days) or defaults to 09:00–17:00.
+  - **Live Status Engine:** [`EquipmentLiveStatusService.java`](../backend/lab-resource-platform/src/main/java/com/labresource/platform/equipment/service/EquipmentLiveStatusService.java) dynamically computes status (`AVAILABLE`, `IN_USE`, `MAINTENANCE`, `OFFLINE`).
+  - **WebSockets:** [`EquipmentWebSocketConfig.java`](../backend/lab-resource-platform/src/main/java/com/labresource/platform/equipment/websocket/EquipmentWebSocketConfig.java) registers `/ws/equipment` with token-based handshake authentication (`EquipmentWebSocketHandshakeInterceptor.java`).
   - **Check-In / Check-Out:** `BookingService.java` manages `startBookingUsage()` and `completeBookingUsage()` recording actual session durations in `utilization`.
 - **Frontend T8:**
-  - [`Monitoring.jsx`](file:///d:/DILIP%20KARTHIK/PROGRAMMING/PROJECTS/lab-resource-platform/frontend/src/pages/Monitoring.jsx) renders live equipment telemetry, active utilization, and status filters.
-  - [`equipmentSocket.js`](file:///d:/DILIP%20KARTHIK/PROGRAMMING/PROJECTS/lab-resource-platform/frontend/src/access/equipmentSocket.js) provides resilient WebSocket client connectivity with heartbeat and auto-reconnect.
+  - [`Monitoring.jsx`](../frontend/src/pages/Monitoring.jsx) renders live equipment telemetry, active utilization, and status filters.
+  - [`equipmentSocket.js`](../frontend/src/access/equipmentSocket.js) provides resilient WebSocket client connectivity with heartbeat and auto-reconnect.
 - **Evidence:** `EquipmentLiveStatusRepositoryTests` (6 passed), `EquipmentWebSocketSecurityTests` (10 passed), `equipmentSocket.test.js` (138 lines), `monitoringModel.test.js` (117 lines).
 
 #### Session 2: Utilization Analytics, Idle Alerts & Heatmaps — `COMPLETED`
 - **Backend T2 & T3:**
-  - **Analytics Service:** [`UtilizationAnalyticsService.java`](file:///d:/DILIP%20KARTHIK/PROGRAMMING/PROJECTS/lab-resource-platform/backend/lab-resource-platform/src/main/java/com/labresource/platform/analytics/service/UtilizationAnalyticsService.java) calculates capacity hours, actual usage hours, and utilization rates across equipment, departments, and institutions.
+  - **Analytics Service:** [`UtilizationAnalyticsService.java`](../backend/lab-resource-platform/src/main/java/com/labresource/platform/analytics/service/UtilizationAnalyticsService.java) calculates capacity hours, actual usage hours, and utilization rates across equipment, departments, and institutions.
   - **Idle Alert Algorithm:** Sweep-line calculation over mandatory 7-day windows, strictly clipped to operating hours. Classifies `CRITICAL` ($\ge 90\%$ idle) and `WARNING` ($\ge 70\%$ idle).
   - **Heatmap Generation:** $7 \times 24$ slot matrix computing normalized intensity scores ($0.0 - 1.0$) based on historical booking concurrency.
   - **Demand Analysis:** Identifies peak hours, unfulfilled requests, and rejected demand.
-  - **Daily Snapshots:** [`DailyUtilizationSnapshotService.java`](file:///d:/DILIP%20KARTHIK/PROGRAMMING/PROJECTS/lab-resource-platform/backend/lab-resource-platform/src/main/java/com/labresource/platform/analytics/service/DailyUtilizationSnapshotService.java) and scheduler for background rollups.
+  - **Daily Snapshots:** [`DailyUtilizationSnapshotService.java`](../backend/lab-resource-platform/src/main/java/com/labresource/platform/analytics/service/DailyUtilizationSnapshotService.java) and scheduler for background rollups.
   - **Endpoints:** `/api/analytics/utilization/*`, `/api/analytics/idle-alerts`, `/api/analytics/peak-usage/{id}`, `/api/analytics/heatmap/{id}`, `/api/analytics/demand/{id}`.
 - **Frontend T9:**
-  - [`UtilizationAnalyticsDashboard.jsx`](file:///d:/DILIP%20KARTHIK/PROGRAMMING/PROJECTS/lab-resource-platform/frontend/src/components/analytics/UtilizationAnalyticsDashboard.jsx)
-  - [`UtilizationHeatmap.jsx`](file:///d:/DILIP%20KARTHIK/PROGRAMMING/PROJECTS/lab-resource-platform/frontend/src/components/analytics/UtilizationHeatmap.jsx), [`IdleTimeAlerts.jsx`](file:///d:/DILIP%20KARTHIK/PROGRAMMING/PROJECTS/lab-resource-platform/frontend/src/components/analytics/IdleTimeAlerts.jsx), [`PeakUsageChart.jsx`](file:///d:/DILIP%20KARTHIK/PROGRAMMING/PROJECTS/lab-resource-platform/frontend/src/components/analytics/PeakUsageChart.jsx), [`DemandAnalysisView.jsx`](file:///d:/DILIP%20KARTHIK/PROGRAMMING/PROJECTS/lab-resource-platform/frontend/src/components/analytics/DemandAnalysisView.jsx), [`DepartmentUtilizationTable.jsx`](file:///d:/DILIP%20KARTHIK/PROGRAMMING/PROJECTS/lab-resource-platform/frontend/src/components/analytics/DepartmentUtilizationTable.jsx).
+  - [`UtilizationAnalyticsDashboard.jsx`](../frontend/src/components/analytics/UtilizationAnalyticsDashboard.jsx)
+  - [`UtilizationHeatmap.jsx`](../frontend/src/components/analytics/UtilizationHeatmap.jsx), [`IdleTimeAlerts.jsx`](../frontend/src/components/analytics/IdleTimeAlerts.jsx), [`PeakUsageChart.jsx`](../frontend/src/components/analytics/PeakUsageChart.jsx), [`DemandAnalysisView.jsx`](../frontend/src/components/analytics/DemandAnalysisView.jsx), [`DepartmentUtilizationTable.jsx`](../frontend/src/components/analytics/DepartmentUtilizationTable.jsx).
 - **Evidence:** `AnalyticsControllerTests` (4 passed), `DailyUtilizationSnapshotServiceTests` (4 passed), `UtilizationAnalyticsServiceTests` (26 passed), `analyticsModel.test.js`, `analyticsWorkflow.test.js`.
 
 #### Session 3: Equipment Waitlist, Recurring Bookings & Approvals — `COMPLETED`
 - **Backend T4:**
-  - **Waitlist Priority Queue:** [`WaitlistService.java`](file:///d:/DILIP%20KARTHIK/PROGRAMMING/PROJECTS/lab-resource-platform/backend/lab-resource-platform/src/main/java/com/labresource/platform/booking/waitlist/service/WaitlistService.java) manages FIFO entry, auto-promotion upon booking release (`BookingReleasedEvent`), and a 24-hour reservation claim window.
-  - **Recurring Bookings:** [`RecurringBookingService.java`](file:///d:/DILIP%20KARTHIK/PROGRAMMING/PROJECTS/lab-resource-platform/backend/lab-resource-platform/src/main/java/com/labresource/platform/booking/waitlist/service/RecurringBookingService.java) supports `DAILY`, `WEEKLY`, and `BIWEEKLY` recurrence patterns (2 to 12 occurrences) with dry-run conflict detection.
+  - **Waitlist Priority Queue:** [`WaitlistService.java`](../backend/lab-resource-platform/src/main/java/com/labresource/platform/booking/waitlist/service/WaitlistService.java) manages FIFO entry, auto-promotion upon booking release (`BookingReleasedEvent`), and a 24-hour reservation claim window.
+  - **Recurring Bookings:** [`RecurringBookingService.java`](../backend/lab-resource-platform/src/main/java/com/labresource/platform/booking/waitlist/service/RecurringBookingService.java) supports `DAILY`, `WEEKLY`, and `BIWEEKLY` recurrence patterns (2 to 12 occurrences) with dry-run conflict detection.
   - **Scheduling Recommendations:** Identifies lowest-utilization heatmap slots for alternate booking suggestions.
   - **Approval Controls:** Manager approval endpoints (`/api/bookings/{id}/approve`, `/api/bookings/{id}/reject`) restricted to authorized roles.
 - **Frontend T10:**
-  - [`PendingApprovalsQueue.jsx`](file:///d:/DILIP%20KARTHIK/PROGRAMMING/PROJECTS/lab-resource-platform/frontend/src/components/booking/PendingApprovalsQueue.jsx) for lab managers.
-  - [`WaitlistPanel.jsx`](file:///d:/DILIP%20KARTHIK/PROGRAMMING/PROJECTS/lab-resource-platform/frontend/src/components/booking/WaitlistPanel.jsx) with live position tracking and 1-click slot claim.
-  - [`SchedulingRecommendations.jsx`](file:///d:/DILIP%20KARTHIK/PROGRAMMING/PROJECTS/lab-resource-platform/frontend/src/components/booking/SchedulingRecommendations.jsx).
-  - Integrated modals in [`Bookings.jsx`](file:///d:/DILIP%20KARTHIK/PROGRAMMING/PROJECTS/lab-resource-platform/frontend/src/pages/Bookings.jsx).
+  - [`PendingApprovalsQueue.jsx`](../frontend/src/components/booking/PendingApprovalsQueue.jsx) for lab managers.
+  - [`WaitlistPanel.jsx`](../frontend/src/components/booking/WaitlistPanel.jsx) with live position tracking and 1-click slot claim.
+  - [`SchedulingRecommendations.jsx`](../frontend/src/components/booking/SchedulingRecommendations.jsx).
+  - Integrated modals in [`Bookings.jsx`](../frontend/src/pages/Bookings.jsx).
 - **Evidence:** `WaitlistControllerTests` (11 passed), `WaitlistServiceTests` (11 passed), `BookingUsageLifecycleTests` (4 passed), `waitlistWorkflow.test.js` (46 lines).
 
 #### Session 4: Inter-Institution Sharing & External Booking — `PENDING (EXACT NEXT TASK)`
@@ -234,7 +234,7 @@ Requirements are derived strictly from the official Infosys Springboard 7.0 proj
   Utilization analytics exist; role-tailored executive dashboards (Institution Admin, Dept Head) are pending.
 - **Backend T7 – Reports & Export APIs (PDF / Excel):** `PENDING`  
   No PDF (iText) or Excel (Apache POI) document generators exist.
-- **Frontend T8 – Maintenance UI:** `PARTIAL` ([`Maintenance.jsx`](file:///d:/DILIP%20KARTHIK/PROGRAMMING/PROJECTS/lab-resource-platform/frontend/src/pages/Maintenance.jsx) exists).
+- **Frontend T8 – Maintenance UI:** `PARTIAL` ([`Maintenance.jsx`](../frontend/src/pages/Maintenance.jsx) exists).
 - **Frontend T9 – Calibration & Technician UI:** `PARTIAL` (Embedded in Equipment page).
 - **Frontend T10 to T14:** `PENDING` (Cost/billing, executive dashboards, notifications center, export UI).
 
@@ -384,12 +384,12 @@ Suite Breakdown:
 ## 10. Team Change Assessment
 
 The project team has transitioned from three members to **two active members**:
-- **Active Member 1:** Narra Dilip Karthik (`karthiknarra1906@gmail.com` / GitHub: `kNarra1906`) — Primary developer and author of all git commits.
+- **Active Member 1:** Primary Developer (GitHub: `kNarra1906`) — Primary developer and author of all git commits.
 - **Active Member 2:** Continuing project teammate.
 - **Removed Member:** Inactive team member removed by team lead.
 
 ### Findings:
-1. **Commit Ownership:** 100% of all repository commits were authored and pushed by Karthik. No unmerged branches or orphaned pull requests exist from the removed member.
+1. **Commit Ownership:** 100% of all repository commits were authored and pushed by `kNarra1906`. No unmerged branches or orphaned pull requests exist from the removed member.
 2. **No Broken Dependencies:** There are zero unfinished code dependencies attributed to the removed member.
 3. **Task Tracker:** Columns `I` and `J` in `Task Tracker Lab_Resource_Utilization_Platform.xlsx` should be updated to allocate all remaining tasks between the two active members.
 4. **Access Control:** The repository owner should ensure the removed member's collaborator access is revoked under repository settings.
@@ -486,4 +486,4 @@ When continuing development with Gemini + Antigravity:
 8. **Explicit Approvals:** Always explain your implementation plan and obtain user approval before executing file writes or migrations.
 
 ---
-*Report generated and saved to [`docs/PROJECT_STATUS_AND_GEMINI_HANDOVER.md`](file:///d:/DILIP%20KARTHIK/PROGRAMMING/PROJECTS/lab-resource-platform/docs/PROJECT_STATUS_AND_GEMINI_HANDOVER.md).*
+*Report generated and saved to [`docs/PROJECT_STATUS_AND_GEMINI_HANDOVER.md`](./PROJECT_STATUS_AND_GEMINI_HANDOVER.md).*

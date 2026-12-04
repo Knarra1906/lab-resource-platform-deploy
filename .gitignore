@@ -32,6 +32,8 @@ Thumbs.db
 database/backups/
 **/database/backups/
 **/database/
+uploads/
+**/uploads/
 *.dump
 *.dump.*
 *.bak

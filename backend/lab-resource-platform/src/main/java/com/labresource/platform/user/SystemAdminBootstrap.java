@@ -29,8 +29,8 @@ public class SystemAdminBootstrap implements CommandLineRunner {
     private final InstitutionRepository institutionRepository;
     private final BCryptPasswordEncoder passwordEncoder;
 
-    @org.springframework.beans.factory.annotation.Value("${app.system-admin.recovery-password:Bunty@12345}")
-    private String recoveryPassword = "Bunty@12345";
+    @org.springframework.beans.factory.annotation.Value("${app.system-admin.recovery-password:}")
+    private String recoveryPassword = "";
 
     public SystemAdminBootstrap(
             UserRepository userRepository,
@@ -55,6 +55,11 @@ public class SystemAdminBootstrap implements CommandLineRunner {
         boolean hasSystemAdmin = userRoleRepository.existsByRoleId(systemAdminRole.getId());
         if (hasSystemAdmin) {
             log.info("SystemAdminBootstrap: Verified existing active platform System Administrator.");
+            return;
+        }
+
+        if (recoveryPassword == null || recoveryPassword.isBlank()) {
+            log.warn("SystemAdminBootstrap: No System Administrator found and app.system-admin.recovery-password is not configured; skipping automatic bootstrap.");
             return;
         }
 
