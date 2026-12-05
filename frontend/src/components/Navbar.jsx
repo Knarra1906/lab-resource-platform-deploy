@@ -570,10 +570,12 @@ export default function Navbar() {
           {isAuthenticated && user && (
             <div className="sidebar-user-card">
               <span className="sidebar-user-avatar" aria-hidden="true">
-                {(user.email?.[0] || 'U').toUpperCase()}
+                {((user.fullName || user.email)?.[0] || 'U').toUpperCase()}
               </span>
               <div className="sidebar-user-info">
-                <span className="sidebar-user-email" title={user.email}>{user.email}</span>
+                <span className="sidebar-user-email" title={user.email}>
+                  {user.fullName || user.email}
+                </span>
                 <span className="sidebar-user-role">
                   {user.roles?.[0]?.replaceAll('_', ' ') || 'User'}
                 </span>

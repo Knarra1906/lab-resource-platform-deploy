@@ -1,12 +1,14 @@
 
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useState,
 } from 'react'
 import api from '../api/axiosInstance'
 import { hasValidRoles } from '../access/roleAccess.js'
+import { mergeUpdatedUserSession } from '../access/profile.js'
 import {
   clearSession,
   persistSession,
@@ -67,11 +69,21 @@ export function AuthProvider({ children }) {
     setSession({ token: null, user: null })
   }
 
+  const updateUserSession = useCallback((updatedProfile) => {
+    setSession((current) => {
+      if (!current?.token || !current?.user) return current
+      const updatedUser = mergeUpdatedUserSession(current.user, updatedProfile)
+      persistSession(localStorage, current.token, updatedUser)
+      return { token: current.token, user: updatedUser }
+    })
+  }, [])
+
   const value = {
     user,
     login,
     completeOAuthLogin,
     logout,
+    updateUserSession,
     loading,
     isAuthenticated: Boolean(user && token && hasValidRoles(user.roles)),
   }

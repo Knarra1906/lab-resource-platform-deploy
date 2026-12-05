@@ -120,16 +120,63 @@ public class UserController {
         return ResponseEntity.ok(result);
     }
 
+    private static final Set<String> RESTRICTED_GOVERNANCE_FIELDS = Set.of(
+            "email", "role", "roles", "requestedRole", "institutionId",
+            "approvalStatus", "membershipStatus", "membershipApproved",
+            "password", "passwordHash"
+    );
+
+    @RequestMapping(value = "/me/profile", method = {RequestMethod.PATCH, RequestMethod.PUT})
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<?> updatePersonalProfile(
+            @RequestBody Map<String, Object> request,
+            Authentication authentication) {
+        if (request == null) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Request body is required."));
+        }
+        if (containsRestrictedField(request, true)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Email, role, institution, department, and approval status cannot be edited from personal profile.");
+        }
+
+        User user = userService.findByEmail(authentication.getName())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+
+        boolean updateFullName = request.containsKey("fullName") || request.containsKey("name");
+        boolean updatePhone = request.containsKey("phoneNumber");
+        if (!updateFullName && !updatePhone) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Provide fullName or phoneNumber to update."));
+        }
+
+        try {
+            String fullName = extractFullName(request);
+            String phoneNumber = updatePhone && request.get("phoneNumber") != null
+                    ? request.get("phoneNumber").toString()
+                    : null;
+            User updated = userService.updateProfile(
+                    user.getId(), null, false, phoneNumber, updatePhone, fullName, updateFullName);
+            return ResponseEntity.ok(userToMap(updated));
+        } catch (IllegalArgumentException | IllegalStateException ex) {
+            return ResponseEntity.badRequest().body(Map.of("message", ex.getMessage()));
+        }
+    }
+
     @PatchMapping("/me")
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<?> updateCurrentProfile(
             @RequestBody Map<String, Object> request,
             Authentication authentication) {
+        if (request != null && containsRestrictedField(request, false)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Email, role, institution, and approval status cannot be modified here.");
+        }
+
         User user = userService.findByEmail(authentication.getName())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
 
-        boolean updateDepartment = request.containsKey("departmentId");
-        boolean updatePhone = request.containsKey("phoneNumber");
+        boolean updateDepartment = request != null && request.containsKey("departmentId");
+        boolean updatePhone = request != null && request.containsKey("phoneNumber");
+        boolean updateFullName = request != null && (request.containsKey("fullName") || request.containsKey("name"));
 
         if (updateDepartment) {
             if (!resourceAccess.canAssignDepartment(user.getId(), authentication)) {
@@ -146,11 +193,27 @@ public class UserController {
             String phoneNumber = updatePhone && request.get("phoneNumber") != null
                     ? request.get("phoneNumber").toString()
                     : null;
-            User updated = userService.updateProfile(user.getId(), departmentId, updateDepartment, phoneNumber, updatePhone);
+            String fullName = updateFullName ? extractFullName(request) : null;
+            User updated = userService.updateProfile(
+                    user.getId(), departmentId, updateDepartment, phoneNumber, updatePhone, fullName, updateFullName);
             return ResponseEntity.ok(userToMap(updated));
         } catch (IllegalArgumentException | IllegalStateException ex) {
             return ResponseEntity.badRequest().body(Map.of("message", ex.getMessage()));
         }
+    }
+
+    private boolean containsRestrictedField(Map<String, Object> request, boolean includeDepartment) {
+        for (String field : RESTRICTED_GOVERNANCE_FIELDS) {
+            if (request.containsKey(field)) {
+                return true;
+            }
+        }
+        return includeDepartment && (request.containsKey("departmentId") || request.containsKey("department"));
+    }
+
+    private String extractFullName(Map<String, Object> request) {
+        Object raw = request.containsKey("fullName") ? request.get("fullName") : request.get("name");
+        return raw != null ? raw.toString() : null;
     }
 
     @GetMapping("/{id}")

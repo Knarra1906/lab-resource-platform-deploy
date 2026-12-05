@@ -11,11 +11,15 @@ import {
   canManageDepartments,
   validateDepartmentName,
 } from '../access/departmentWorkflow.js'
-import { getProfileDetails } from '../access/profile.js'
+import {
+  buildPersonalProfilePayload,
+  getProfileDetails,
+  validatePersonalProfileForm,
+} from '../access/profile.js'
 import { useAuth } from '../context/AuthContext'
 
 export default function Profile() {
-  const { user } = useAuth()
+  const { user, updateUserSession } = useAuth()
   const profile = getProfileDetails(user)
 
   // Saved department ID from authenticated session/database
@@ -32,11 +36,13 @@ export default function Profile() {
   const [deptMessage, setDeptMessage] = useState('')
   const [deptError, setDeptError] = useState('')
 
+  const [savedFullName, setSavedFullName] = useState(user?.fullName || '')
+  const [fullNameInput, setFullNameInput] = useState(user?.fullName || '')
   const [savedPhoneNumber, setSavedPhoneNumber] = useState(user?.phoneNumber || '')
   const [phoneInput, setPhoneInput] = useState(user?.phoneNumber || '')
-  const [updatingPhone, setUpdatingPhone] = useState(false)
-  const [phoneMessage, setPhoneMessage] = useState('')
-  const [phoneError, setPhoneError] = useState('')
+  const [updatingPersonal, setUpdatingPersonal] = useState(false)
+  const [personalMessage, setPersonalMessage] = useState('')
+  const [personalError, setPersonalError] = useState('')
 
   useEffect(() => {
     let active = true
@@ -59,37 +65,62 @@ export default function Profile() {
           const fetchedId = data.departmentId != null ? String(data.departmentId) : ''
           setSavedDepartmentId(fetchedId)
           setSelectedDepartmentId(fetchedId)
+          const fetchedName = data.fullName || ''
+          setSavedFullName(fetchedName)
+          setFullNameInput(fetchedName)
           const fetchedPhone = data.phoneNumber || ''
           setSavedPhoneNumber(fetchedPhone)
           setPhoneInput(fetchedPhone)
+          updateUserSession(data)
         }
       })
       .catch(() => {})
     return () => { active = false }
-  }, [user?.institutionId])
+  }, [user?.institutionId, updateUserSession])
 
-  async function handlePhoneUpdate(e) {
+  async function handlePersonalProfileSave(e) {
     e.preventDefault()
-    if (updatingPhone) return
-    const trimmed = phoneInput.trim()
-    if (trimmed.length > 30) {
-      setPhoneError('Phone number must be 30 characters or fewer.')
+    if (updatingPersonal) return
+
+    setPersonalMessage('')
+    setPersonalError('')
+
+    const validationError = validatePersonalProfileForm({
+      fullName: fullNameInput,
+      phoneNumber: phoneInput,
+    })
+    if (validationError) {
+      setPersonalError(validationError)
       return
     }
-    setUpdatingPhone(true)
-    setPhoneMessage('')
-    setPhoneError('')
+
+    setUpdatingPersonal(true)
     try {
-      const { data } = await api.patch('/api/users/me', { phoneNumber: trimmed || null })
+      const payload = buildPersonalProfilePayload({
+        fullName: fullNameInput,
+        phoneNumber: phoneInput,
+      })
+      const { data } = await api.patch('/api/users/me/profile', payload)
+      const confirmedName = data?.fullName || payload.fullName
       const confirmedPhone = data?.phoneNumber || ''
+      setSavedFullName(confirmedName)
+      setFullNameInput(confirmedName)
       setSavedPhoneNumber(confirmedPhone)
       setPhoneInput(confirmedPhone)
-      setPhoneMessage(confirmedPhone ? 'Phone number saved successfully.' : 'Phone number cleared.')
+      updateUserSession(data || { fullName: confirmedName, phoneNumber: confirmedPhone || null })
+      setPersonalMessage('Personal details updated successfully.')
     } catch (err) {
-      setPhoneError(err.response?.data?.message || 'Failed to update phone number.')
+      setPersonalError(err.response?.data?.message || 'Failed to update personal details.')
     } finally {
-      setUpdatingPhone(false)
+      setUpdatingPersonal(false)
     }
+  }
+
+  function handleResetPersonalDetails() {
+    setFullNameInput(savedFullName)
+    setPhoneInput(savedPhoneNumber)
+    setPersonalMessage('')
+    setPersonalError('')
   }
 
   function handleDepartmentChange(e) {
@@ -143,6 +174,9 @@ export default function Profile() {
   const isSystemAdmin = Array.isArray(user?.roles) && user.roles.includes('SYSTEM_ADMIN')
   const canEditDept = canEditUserDepartment(user?.roles) && !isSystemAdmin
   const isDeptDirty = selectedDepartmentId !== savedDepartmentId
+  const isPersonalDirty =
+    fullNameInput.trim() !== (savedFullName || '').trim()
+    || phoneInput.trim() !== (savedPhoneNumber || '').trim()
 
   return (
     <div className="module-page">
@@ -239,10 +273,33 @@ export default function Profile() {
           </div>
         ) : null}
 
-        <form onSubmit={handlePhoneUpdate} style={{ marginTop: '1rem', marginBottom: '1rem' }}>
-          <div className="form-field">
-            <label htmlFor="profile-phone-input">Phone Number (optional, enables SMS alerts)</label>
-            <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', marginTop: '0.25rem', flexWrap: 'wrap' }}>
+        <form onSubmit={handlePersonalProfileSave} className="profile-personal-form" noValidate>
+          <div className="profile-personal-header">
+            <h3>Personal Details</h3>
+            <p className="muted-text">Update your display name and optional phone number. Email, role, institution, and department are governed by administrators.</p>
+          </div>
+
+          <div className="profile-personal-grid">
+            <div className="form-field">
+              <label htmlFor="profile-fullname-input">Full Name</label>
+              <input
+                id="profile-fullname-input"
+                type="text"
+                maxLength={120}
+                placeholder="Your full name"
+                value={fullNameInput}
+                onChange={(e) => {
+                  setFullNameInput(e.target.value)
+                  setPersonalMessage('')
+                  setPersonalError('')
+                }}
+                disabled={updatingPersonal}
+                required
+              />
+            </div>
+
+            <div className="form-field">
+              <label htmlFor="profile-phone-input">Phone Number (optional, enables SMS alerts)</label>
               <input
                 id="profile-phone-input"
                 type="tel"
@@ -251,36 +308,36 @@ export default function Profile() {
                 value={phoneInput}
                 onChange={(e) => {
                   setPhoneInput(e.target.value)
-                  setPhoneMessage('')
-                  setPhoneError('')
+                  setPersonalMessage('')
+                  setPersonalError('')
                 }}
-                disabled={updatingPhone}
+                disabled={updatingPersonal}
               />
-              <button
-                className="button button-primary"
-                type="submit"
-                disabled={updatingPhone || phoneInput.trim() === savedPhoneNumber}
-              >
-                {updatingPhone ? 'Saving…' : 'Save phone'}
-              </button>
-              {phoneInput.trim() !== savedPhoneNumber && (
-                <button
-                  className="button button-secondary"
-                  type="button"
-                  onClick={() => {
-                    setPhoneInput(savedPhoneNumber)
-                    setPhoneMessage('')
-                    setPhoneError('')
-                  }}
-                  disabled={updatingPhone}
-                >
-                  Cancel
-                </button>
-              )}
             </div>
           </div>
-          {phoneMessage && <p className="auth-success" role="status" style={{ marginTop: '0.5rem' }}>{phoneMessage}</p>}
-          {phoneError && <p className="module-alert" role="alert" style={{ marginTop: '0.5rem' }}>{phoneError}</p>}
+
+          <div className="profile-personal-actions">
+            <button
+              className="button button-primary"
+              type="submit"
+              disabled={updatingPersonal || !isPersonalDirty}
+            >
+              {updatingPersonal ? 'Saving…' : 'Save changes'}
+            </button>
+            {isPersonalDirty && (
+              <button
+                className="button button-secondary"
+                type="button"
+                onClick={handleResetPersonalDetails}
+                disabled={updatingPersonal}
+              >
+                Cancel
+              </button>
+            )}
+          </div>
+
+          {personalMessage && <p className="auth-success" role="status" style={{ marginTop: '0.75rem' }}>{personalMessage}</p>}
+          {personalError && <p className="module-alert" role="alert" style={{ marginTop: '0.75rem' }}>{personalError}</p>}
         </form>
 
         <Link to="/password-reset" className="button button-secondary">Reset password</Link>

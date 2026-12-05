@@ -480,18 +480,45 @@ public class UserService {
 
     @Transactional
     public User updateProfile(Long userId, Long departmentId) {
-        return updateProfile(userId, departmentId, true, null, false);
+        return updateProfile(userId, departmentId, true, null, false, null, false);
     }
 
     @Transactional
     public User updateProfile(Long userId, Long departmentId, boolean updateDepartment, String phoneNumber, boolean updatePhone) {
+        return updateProfile(userId, departmentId, updateDepartment, phoneNumber, updatePhone, null, false);
+    }
+
+    @Transactional
+    public User updateProfile(Long userId,
+                              Long departmentId,
+                              boolean updateDepartment,
+                              String phoneNumber,
+                              boolean updatePhone,
+                              String fullName,
+                              boolean updateFullName) {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new IllegalArgumentException("User not found."));
 
+        if (updateFullName) {
+            String normalizedName = fullName != null ? fullName.trim() : "";
+            if (normalizedName.isEmpty()) {
+                throw new IllegalArgumentException("Full name is required and cannot be blank.");
+            }
+            if (normalizedName.length() > 120) {
+                throw new IllegalArgumentException("Full name must be 120 characters or fewer.");
+            }
+            user.setFullName(normalizedName);
+        }
+
         if (updatePhone) {
             String normalizedPhone = phoneNumber != null && !phoneNumber.isBlank() ? phoneNumber.trim() : null;
-            if (normalizedPhone != null && normalizedPhone.length() > 30) {
-                throw new IllegalArgumentException("Phone number must be 30 characters or fewer.");
+            if (normalizedPhone != null) {
+                if (normalizedPhone.length() > 30) {
+                    throw new IllegalArgumentException("Phone number must be 30 characters or fewer.");
+                }
+                if (!normalizedPhone.matches("^[+0-9()\\-\\s.]{5,30}$")) {
+                    throw new IllegalArgumentException("Please enter a valid phone number.");
+                }
             }
             user.setPhoneNumber(normalizedPhone);
         }
