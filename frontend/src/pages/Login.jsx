@@ -2,7 +2,11 @@ import { useEffect, useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import BrandIcon from '../components/BrandIcon'
 import { useAuth } from '../context/AuthContext'
-import { API_BASE_URL } from '../api/axiosInstance'
+import { API_BASE_URL, warmUpBackend } from '../api/axiosInstance'
+import {
+  COLD_START_HINT_MESSAGE,
+  SLOW_REQUEST_HINT_MS,
+} from '../api/coldStartConfig.js'
 import { googleAuthorizationUrl, getOAuthCallbackResult, oauthFailureMessage } from '../access/oauthLogin.js'
 import { getLoginDestination } from '../access/homeAccess.js'
 import { validateLoginForm, mapLoginError } from '../access/loginValidation.js'
@@ -20,14 +24,26 @@ export default function Login() {
     return oauthError ? oauthFailureMessage(oauthError) : ''
   })
   const [submitting, setSubmitting] = useState(false)
+  const [wakingHint, setWakingHint] = useState(false)
   const googleOAuthEnabled = import.meta.env.VITE_GOOGLE_OAUTH_ENABLED === 'true'
 
   useEffect(() => {
+    warmUpBackend()
     const { error: oauthError } = getOAuthCallbackResult(window.location.hash)
     if (oauthError) {
       window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`)
     }
   }, [])
+
+  useEffect(() => {
+    if (!submitting) {
+      return undefined
+    }
+    const timer = window.setTimeout(() => {
+      setWakingHint(true)
+    }, SLOW_REQUEST_HINT_MS)
+    return () => window.clearTimeout(timer)
+  }, [submitting])
 
   const destination = getLoginDestination(location.state?.from)
 
@@ -40,6 +56,7 @@ export default function Login() {
     if (submitting) return
 
     setError('')
+    setWakingHint(false)
 
     const validationError = validateLoginForm({ email, password })
     if (validationError) {
@@ -59,6 +76,7 @@ export default function Login() {
     } catch (requestError) {
       setError(mapLoginError(requestError))
     } finally {
+      setWakingHint(false)
       setSubmitting(false)
     }
   }
@@ -82,6 +100,13 @@ export default function Login() {
         {error && (
           <div className="auth-alert" role="alert">
             {error}
+          </div>
+        )}
+
+        {submitting && wakingHint && !error && (
+          <div className="auth-wake-hint" role="status" aria-live="polite">
+            <span className="auth-wake-dot" aria-hidden="true" />
+            <span>{COLD_START_HINT_MESSAGE}</span>
           </div>
         )}
 

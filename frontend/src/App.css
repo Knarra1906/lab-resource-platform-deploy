@@ -5484,6 +5484,35 @@
   text-decoration: underline;
 }
 
+.auth-wake-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--accent-ocean) 35%, transparent);
+  background: var(--accent-ocean-light);
+  color: var(--accent-ocean-hover);
+  font-size: 0.85rem;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+:root[data-theme="dark"] .auth-wake-hint {
+  background: color-mix(in srgb, var(--accent-ocean) 18%, var(--surface));
+  color: #7dd3fc;
+  border-color: color-mix(in srgb, var(--accent-ocean) 45%, transparent);
+}
+
+.auth-wake-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: currentColor;
+  flex-shrink: 0;
+  opacity: 0.85;
+}
+
 /* Shared feedback & module tabs */
 .module-actions-row {
   display: flex;

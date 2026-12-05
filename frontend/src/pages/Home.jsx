@@ -1,7 +1,11 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
-import api from '../api/axiosInstance'
+import api, { warmUpBackend } from '../api/axiosInstance'
+import {
+  COLD_START_HINT_MESSAGE,
+  SLOW_REQUEST_HINT_MS,
+} from '../api/coldStartConfig.js'
 import { getRoleGuidance, getRoleHomeItems, ROLE_LABELS } from '../access/homeAccess.js'
 
 const publicFeatures = [
@@ -33,11 +37,32 @@ const publicFeatures = [
 
 export default function Home() {
   const { isAuthenticated, loading, user } = useAuth()
+  const [wakingHint, setWakingHint] = useState(false)
+
+  useEffect(() => {
+    warmUpBackend()
+  }, [])
+
+  useEffect(() => {
+    if (!loading) {
+      return undefined
+    }
+    const timer = window.setTimeout(() => {
+      setWakingHint(true)
+    }, SLOW_REQUEST_HINT_MS)
+    return () => window.clearTimeout(timer)
+  }, [loading])
 
   if (loading) {
     return (
       <div className="route-loading" role="status">
-        Checking your session…
+        <div>Checking your session…</div>
+        {wakingHint && (
+          <p className="auth-wake-hint" style={{ marginTop: 12 }}>
+            <span className="auth-wake-dot" aria-hidden="true" />
+            <span>{COLD_START_HINT_MESSAGE}</span>
+          </p>
+        )}
       </div>
     )
   }
